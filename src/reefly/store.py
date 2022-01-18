@@ -1,0 +1,164 @@
+"""SQLite store: connection, migrations, transactions, audit.
+
+Conventions shared by every domain module:
+
+* Mutations run inside :meth:`Store.mutate`, which takes
+  ``BEGIN IMMEDIATE`` so concurrent writers serialise instead of
+  interleaving half-finished changes.
+* Every mutation writes an ``audit_log`` row naming the actor.
+* The database file is created ``0600`` -- it holds operational records
+  (animal health, sales, memberships) that are not world-readable.
+"""
+
+from __future__ import annotations
+
+import os
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from reefly.errors import StoreError
+from reefly.schema import LATEST_VERSION, MIGRATIONS
+from reefly.values import now_iso, require_actor
+
+Row = dict[str, Any]
+
+
+def _restrict(path: Path) -> None:
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+class Store:
+    """A migrated SQLite database handle."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        if str(path) != ":memory:":
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            existed = self.path.exists()
+        else:
+            existed = True
+        try:
+            self.conn = sqlite3.connect(str(path), isolation_level=None)
+        except sqlite3.Error as exc:
+            raise StoreError(f"cannot open database {path}: {exc}") from exc
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        self.conn.execute("PRAGMA journal_mode = WAL")
+        self.conn.execute("PRAGMA busy_timeout = 5000")
+        if not existed:
+            _restrict(self.path)
+        self._migrate()
+
+    # -- schema ---------------------------------------------------------
+
+    def schema_version(self) -> int:
+        row = self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' "
+            "AND name='schema_version'"
+        ).fetchone()
+        if row is None:
+            return 0
+        value = self.conn.execute("SELECT version FROM schema_version").fetchone()
+        return int(value[0]) if value else 0
+
+    def _migrate(self) -> None:
+        try:
+            current = self.schema_version()
+        except sqlite3.DatabaseError as exc:
+            raise StoreError(f"database is corrupt or not SQLite: {exc}") from exc
+        if current > LATEST_VERSION:
+            raise StoreError(
+                f"database schema version {current} is newer than this "
+                f"reefly supports ({LATEST_VERSION}); upgrade reefly",
+                code="schema_too_new",
+            )
+        if current == LATEST_VERSION:
+            return
+        # executescript implicitly commits any open transaction first, so
+        # the transaction lives inside the script itself.
+        script = ["BEGIN IMMEDIATE;"]
+        script.append(
+            "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);"
+        )
+        for version, sql in MIGRATIONS:
+            if version > current:
+                script.append(sql)
+        script.append("DELETE FROM schema_version;")
+        script.append(
+            # LATEST_VERSION is an int constant from schema.py, never user input.
+            f"INSERT INTO schema_version (version) VALUES ({LATEST_VERSION});"  # noqa: S608
+        )
+        script.append("COMMIT;")
+        try:
+            self.conn.executescript("\n".join(script))
+        except sqlite3.Error as exc:
+            if self.conn.in_transaction:
+                self.conn.execute("ROLLBACK")
+            raise StoreError(f"migration failed: {exc}") from exc
+
+    # -- queries ----------------------------------------------------------
+
+    def all(self, sql: str, params: tuple[Any, ...] = ()) -> list[Row]:
+        return [dict(r) for r in self.conn.execute(sql, params).fetchall()]
+
+    def one(self, sql: str, params: tuple[Any, ...] = ()) -> Row | None:
+        row = self.conn.execute(sql, params).fetchone()
+        return dict(row) if row is not None else None
+
+    def scalar(self, sql: str, params: tuple[Any, ...] = ()) -> Any:
+        row = self.conn.execute(sql, params).fetchone()
+        return row[0] if row is not None else None
+
+    def table_exists(self, name: str) -> bool:
+        return (
+            self.scalar(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                (name,),
+            )
+            is not None
+        )
+
+    # -- mutations --------------------------------------------------------
+
+    @contextmanager
+    def mutate(self, actor: str | None) -> Iterator[sqlite3.Connection]:
+        """Run a mutation atomically; the actor is mandatory."""
+        require_actor(actor)
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield self.conn
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+        else:
+            self.conn.execute("COMMIT")
+
+    def audit(
+        self,
+        conn: sqlite3.Connection,
+        actor: str,
+        action: str,
+        entity: str,
+        entity_code: str,
+        detail: str = "",
+    ) -> None:
+        conn.execute(
+            "INSERT INTO audit_log (at, actor, action, entity, entity_code,"
+            " detail) VALUES (?, ?, ?, ?, ?, ?)",
+            (now_iso(), actor, action, entity, entity_code, detail),
+        )
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def __enter__(self) -> Store:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
