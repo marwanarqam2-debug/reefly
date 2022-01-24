@@ -1,0 +1,73 @@
+# Reefly
+
+Public aquarium operations from the command line: exhibits, tanks,
+species profiles, specimens, quarantine, water chemistry, feeding,
+health, life-support equipment, visitor operations and reporting --
+in one stdlib-only Python CLI backed by SQLite.
+
+Reefly is built for the people who keep animals alive: aquarists,
+life-support technicians, vets and duty managers. Rules that matter for
+animal welfare are enforced by the tool, not by convention -- a species
+cannot be placed in a tank whose salinity class or temperature band it
+cannot tolerate, a tank cannot exceed its bioload capacity, quarantine
+releases respect observation periods, and every change is written to an
+audit log naming who made it.
+
+## Install
+
+Requires Python 3.10+. No runtime dependencies.
+
+```bash
+pip install .
+reefly --version
+```
+
+## Quick start
+
+```bash
+export REEFLY_DB=/var/lib/reefly/reefly.db
+export REEFLY_ACTOR=keeper-ana
+
+reefly init
+reefly exhibit create REEF --name "Coral Reef Gallery" --visitor-capacity 400
+reefly tank create REEF-1 --exhibit REEF --name "Main Reef Tank" \
+    --volume-litres 120000 --salinity-class marine \
+    --temp-min-c 23 --temp-max-c 27 --bioload-capacity-kg 250
+reefly species create CLOWN --common-name "Ocellaris Clownfish" \
+    --scientific-name "Amphiprion ocellaris" --salinity-class marine \
+    --temp-min-c 24 --temp-max-c 26 --ph-min 7.9 --ph-max 8.4 \
+    --salinity-min-ppt 30 --salinity-max-ppt 36 --diet omnivore \
+    --temperament semi-aggressive --adult-size-cm 11 --min-group-size 2
+reefly tank show REEF-1
+reefly --json exhibit list
+reefly health
+```
+
+## Conventions
+
+- Global options come first: `--db`, `--actor`, `--json`.
+- Mutations require an actor (`--actor` or `$REEFLY_ACTOR`) for the
+  audit trail. The database file is created with `0600` permissions.
+- Money is integer USD cents internally; amounts are entered as
+  decimals (`12.50`).
+- Exit codes: `0` answered, `1` negative answer (not found / failed
+  check), `2` unusable input. Errors carry stable machine-readable
+  codes, e.g. `error [tank_occupied]: ...`.
+- Schema migrations are append-only; old databases upgrade in place.
+
+## Development
+
+```bash
+pip install ".[dev]"
+ruff check src tests
+ruff format src tests
+mypy src
+python -m pytest -q --cov=src/reefly --cov-fail-under=90
+```
+
+See `docs/ARCHITECTURE.md` for the module map and design rules, and
+`CHANGELOG.md` for release history.
+
+## License
+
+MIT, Copyright (c) 2022 Marwan Othman.

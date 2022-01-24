@@ -1,0 +1,37 @@
+# Reefly architecture
+
+Reefly is a single-process, stdlib-only Python CLI. One SQLite file is
+the whole state; there is no server and no network surface.
+
+## Layers
+
+- `reefly.errors` -- typed errors with stable codes and the exit-code
+  contract (0 answered / 1 negative answer / 2 unusable input).
+- `reefly.values` -- shared validation: codes, choices, ranges, dates,
+  money (integer USD cents), actor requirement.
+- `reefly.schema` -- append-only migrations. Never edit a released
+  migration; add the next one. New tables are foreign-key safe.
+- `reefly.store` -- connection handling, migration runner, `mutate()`
+  transaction context (`BEGIN IMMEDIATE`), audit writer. The database
+  file is created `0600`.
+- Domain modules (`exhibits`, `tanks`, `species`, ...) -- each owns its
+  tables, validation, state machines and cross-entity rules. They take
+  a `Store` plus an actor and return plain dicts.
+- `reefly.render` -- aligned tables, key/value blocks, JSON.
+- `reefly.cli` -- argparse wiring only; no domain rules live here.
+
+## Rules every domain module follows
+
+1. Validate through `reefly.values`; raise typed errors with codes.
+2. Mutate only inside `store.mutate(actor)` and write an audit row in
+   the same transaction.
+3. State machines are explicit transition maps; illegal moves raise
+   `invalid_transition`, never silently coerce.
+4. Cross-entity rules (tank fit, bioload capacity, quarantine release)
+   are checked inside the transaction that would violate them.
+5. Money is integer cents; dates are ISO; timestamps are UTC `Z`.
+
+## Testing
+
+Tests use in-memory stores seeded through `tests/helpers.py`, plus CLI
+end-to-end tests for exit codes and JSON. Coverage gate: 90%.
