@@ -1,0 +1,336 @@
+"""Command-line interface.
+
+Global options (``--db``, ``--actor``, ``--json``) come before the
+subcommand. Exit codes: 0 answered, 1 negative answer, 2 unusable
+input. Mutating commands require an actor (``--actor`` or the
+``REEFLY_ACTOR`` environment variable) so the audit log always names
+who made a change.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from collections.abc import Callable
+
+from reefly import __version__, exhibits, species, tanks
+from reefly.errors import ReeflyError
+from reefly.render import key_values, table, to_json
+from reefly.schema import LATEST_VERSION
+from reefly.store import Row, Store
+
+Handler = Callable[[Store, argparse.Namespace], tuple[object, str]]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="reefly",
+        description="Public aquarium operations: exhibits, tanks, species,"
+        " specimens, quarantine, water chemistry and life support.",
+    )
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument(
+        "--db",
+        default=os.environ.get("REEFLY_DB", "reefly.db"),
+        help="database path (default: $REEFLY_DB or reefly.db)",
+    )
+    parser.add_argument(
+        "--actor",
+        default=os.environ.get("REEFLY_ACTOR"),
+        help="who is making changes (default: $REEFLY_ACTOR)",
+    )
+    parser.add_argument("--json", action="store_true", help="emit JSON")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("init", help="create/migrate the database")
+    sub.add_parser("health", help="check database integrity and schema")
+
+    exhibit = sub.add_parser("exhibit", help="exhibits/galleries")
+    exhibit_sub = exhibit.add_subparsers(dest="action", required=True)
+    create = exhibit_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--theme", default="")
+    create.add_argument("--visitor-capacity", type=int, default=0)
+    create.add_argument("--opened-on")
+    create.add_argument("--notes", default="")
+    listing = exhibit_sub.add_parser("list")
+    listing.add_argument("--status")
+    show = exhibit_sub.add_parser("show")
+    show.add_argument("code")
+    status = exhibit_sub.add_parser("status")
+    status.add_argument("code")
+    status.add_argument("new_status")
+    status.add_argument("--reason", default="")
+
+    tank = sub.add_parser("tank", help="tanks and systems")
+    tank_sub = tank.add_subparsers(dest="action", required=True)
+    create = tank_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--exhibit", required=True)
+    create.add_argument("--name", required=True)
+    create.add_argument("--volume-litres", type=float, required=True)
+    create.add_argument("--salinity-class", required=True)
+    create.add_argument("--temp-min-c", type=float, required=True)
+    create.add_argument("--temp-max-c", type=float, required=True)
+    create.add_argument("--bioload-capacity-kg", type=float, required=True)
+    create.add_argument("--status", default="active")
+    create.add_argument("--commissioned-on")
+    create.add_argument("--notes", default="")
+    listing = tank_sub.add_parser("list")
+    listing.add_argument("--exhibit")
+    listing.add_argument("--status")
+    listing.add_argument("--salinity-class")
+    show = tank_sub.add_parser("show")
+    show.add_argument("code")
+    status = tank_sub.add_parser("status")
+    status.add_argument("code")
+    status.add_argument("new_status")
+    status.add_argument("--reason", default="")
+
+    sp = sub.add_parser("species", help="species profiles")
+    sp_sub = sp.add_subparsers(dest="action", required=True)
+    create = sp_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--common-name", required=True)
+    create.add_argument("--scientific-name", required=True)
+    create.add_argument("--salinity-class", required=True)
+    create.add_argument("--temp-min-c", type=float, required=True)
+    create.add_argument("--temp-max-c", type=float, required=True)
+    create.add_argument("--ph-min", type=float, required=True)
+    create.add_argument("--ph-max", type=float, required=True)
+    create.add_argument("--salinity-min-ppt", type=float, required=True)
+    create.add_argument("--salinity-max-ppt", type=float, required=True)
+    create.add_argument("--diet", required=True)
+    create.add_argument("--temperament", required=True)
+    create.add_argument("--adult-size-cm", type=float, required=True)
+    create.add_argument("--conservation-status", default="least-concern")
+    create.add_argument("--min-group-size", type=int, default=1)
+    create.add_argument("--bioload-kg", type=float, default=0.1)
+    create.add_argument("--notes", default="")
+    listing = sp_sub.add_parser("list")
+    listing.add_argument("--salinity-class")
+    listing.add_argument("--conservation-status")
+    show = sp_sub.add_parser("show")
+    show.add_argument("code")
+    incompatible = sp_sub.add_parser("incompatible")
+    incompatible.add_argument("species_a")
+    incompatible.add_argument("species_b")
+    incompatible.add_argument("--reason", default="")
+    compatible = sp_sub.add_parser("compatible")
+    compatible.add_argument("species_a")
+    compatible.add_argument("species_b")
+
+    audit = sub.add_parser("audit", help="audit trail")
+    audit.add_argument("--entity")
+    audit.add_argument("--code")
+    audit.add_argument("--limit", type=int, default=50)
+    return parser
+
+
+def _rows(rows: list[Row], columns: list[tuple[str, str]]) -> tuple[object, str]:
+    return rows, table(rows, columns)
+
+
+def _one(row: Row) -> tuple[object, str]:
+    return row, key_values([(k, v) for k, v in row.items()])
+
+
+def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    actor = args.actor or ""
+    command = args.command
+    if command == "init":
+        payload = {
+            "database": str(store.path),
+            "schema_version": store.schema_version(),
+        }
+        return payload, key_values(list(payload.items()))
+    if command == "health":
+        integrity = store.scalar("PRAGMA integrity_check")
+        fk = store.all("PRAGMA foreign_key_check")
+        payload = {
+            "integrity": integrity,
+            "foreign_key_violations": len(fk),
+            "schema_version": store.schema_version(),
+            "latest_schema_version": LATEST_VERSION,
+            "healthy": integrity == "ok" and not fk,
+        }
+        return payload, key_values(list(payload.items()))
+    if command == "audit":
+        clauses, params = [], []
+        if args.entity:
+            clauses.append("entity = ?")
+            params.append(args.entity)
+        if args.code:
+            clauses.append("entity_code = ?")
+            params.append(args.code.upper())
+        sql = "SELECT * FROM audit_log"
+        if clauses:
+            sql += " WHERE " + " AND ".join(clauses)
+        sql += " ORDER BY id DESC LIMIT ?"
+        params.append(max(1, min(args.limit, 1000)))
+        rows = store.all(sql, tuple(params))
+        return _rows(
+            rows,
+            [
+                ("id", "ID"),
+                ("at", "AT"),
+                ("actor", "ACTOR"),
+                ("action", "ACTION"),
+                ("entity", "ENTITY"),
+                ("entity_code", "CODE"),
+                ("detail", "DETAIL"),
+            ],
+        )
+    if command == "exhibit":
+        if args.action == "create":
+            return _one(
+                exhibits.create_exhibit(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    theme=args.theme,
+                    visitor_capacity=args.visitor_capacity,
+                    opened_on=args.opened_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                exhibits.list_exhibits(store, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("status", "STATUS"),
+                    ("tank_count", "TANKS"),
+                    ("total_volume_litres", "VOLUME_L"),
+                ],
+            )
+        if args.action == "show":
+            return _one(exhibits.exhibit_summary(store, args.code))
+        if args.action == "status":
+            return _one(
+                exhibits.set_exhibit_status(
+                    store, actor, args.code, args.new_status, reason=args.reason
+                )
+            )
+    if command == "tank":
+        if args.action == "create":
+            return _one(
+                tanks.create_tank(
+                    store,
+                    actor,
+                    code=args.code,
+                    exhibit_code=args.exhibit,
+                    name=args.name,
+                    volume_litres=args.volume_litres,
+                    salinity_class=args.salinity_class,
+                    temp_min_c=args.temp_min_c,
+                    temp_max_c=args.temp_max_c,
+                    bioload_capacity_kg=args.bioload_capacity_kg,
+                    status=args.status,
+                    commissioned_on=args.commissioned_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                tanks.list_tanks(
+                    store,
+                    exhibit_code=args.exhibit,
+                    status=args.status,
+                    salinity_class=args.salinity_class,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("name", "NAME"),
+                    ("salinity_class", "CLASS"),
+                    ("volume_litres", "VOLUME_L"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "show":
+            return _one(tanks.tank_summary(store, args.code))
+        if args.action == "status":
+            return _one(
+                tanks.set_tank_status(
+                    store, actor, args.code, args.new_status, reason=args.reason
+                )
+            )
+    if command == "species":
+        if args.action == "create":
+            return _one(
+                species.create_species(
+                    store,
+                    actor,
+                    code=args.code,
+                    common_name=args.common_name,
+                    scientific_name=args.scientific_name,
+                    salinity_class=args.salinity_class,
+                    temp_min_c=args.temp_min_c,
+                    temp_max_c=args.temp_max_c,
+                    ph_min=args.ph_min,
+                    ph_max=args.ph_max,
+                    salinity_min_ppt=args.salinity_min_ppt,
+                    salinity_max_ppt=args.salinity_max_ppt,
+                    diet=args.diet,
+                    temperament=args.temperament,
+                    adult_size_cm=args.adult_size_cm,
+                    conservation_status=args.conservation_status,
+                    min_group_size=args.min_group_size,
+                    bioload_kg=args.bioload_kg,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                species.list_species(
+                    store,
+                    salinity_class=args.salinity_class,
+                    conservation_status=args.conservation_status,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("common_name", "COMMON"),
+                    ("scientific_name", "SCIENTIFIC"),
+                    ("salinity_class", "CLASS"),
+                    ("diet", "DIET"),
+                    ("conservation_status", "CONSERVATION"),
+                ],
+            )
+        if args.action == "show":
+            row = species.get_species(store, args.code)
+            row["incompatible_with"] = species.incompatibilities(store, args.code)
+            return _one(row)
+        if args.action == "incompatible":
+            return _one(
+                species.add_incompatibility(
+                    store, actor, args.species_a, args.species_b, reason=args.reason
+                )
+            )
+        if args.action == "compatible":
+            return _one(
+                species.remove_incompatibility(
+                    store, actor, args.species_a, args.species_b
+                )
+            )
+    raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        with Store(args.db) as store:
+            payload, text = dispatch(store, args)
+    except ReeflyError as exc:
+        if args.json:
+            print(to_json(exc.as_dict()), file=sys.stderr)
+        else:
+            print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
+        return exc.exit_code
+    print(to_json(payload) if args.json else text)
+    return 0
