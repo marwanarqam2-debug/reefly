@@ -105,4 +105,76 @@ MIGRATIONS: list[tuple[int, str]] = [
     ),
 ]
 
+MIGRATIONS.append(
+    (
+        2,
+        """
+        CREATE TABLE specimens (
+            code TEXT PRIMARY KEY,
+            species_code TEXT NOT NULL REFERENCES species (code),
+            tank_code TEXT REFERENCES tanks (code),
+            name TEXT NOT NULL DEFAULT '',
+            quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 1),
+            sex TEXT NOT NULL DEFAULT 'unknown'
+                CHECK (sex IN ('male', 'female', 'mixed', 'unknown')),
+            life_stage TEXT NOT NULL DEFAULT 'adult'
+                CHECK (life_stage IN ('egg', 'larva', 'juvenile', 'subadult',
+                                      'adult', 'senior')),
+            status TEXT NOT NULL DEFAULT 'resident'
+                CHECK (status IN ('resident', 'quarantine', 'deceased',
+                                  'transferred-out', 'released')),
+            acquired_on TEXT NOT NULL,
+            source TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX specimens_tank_idx ON specimens (tank_code, status);
+        CREATE INDEX specimens_species_idx ON specimens (species_code, status);
+
+        CREATE TABLE quarantine_cases (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            intake_on TEXT NOT NULL,
+            observation_days INTEGER NOT NULL CHECK (observation_days >= 1),
+            status TEXT NOT NULL DEFAULT 'observing'
+                CHECK (status IN ('observing', 'cleared', 'released',
+                                  'rejected')),
+            symptoms TEXT NOT NULL DEFAULT '',
+            cleared_on TEXT,
+            released_on TEXT,
+            destination_tank_code TEXT REFERENCES tanks (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX quarantine_specimen_idx
+            ON quarantine_cases (specimen_code, status);
+
+        CREATE TABLE transfers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            from_tank_code TEXT REFERENCES tanks (code),
+            to_tank_code TEXT REFERENCES tanks (code),
+            reason TEXT NOT NULL DEFAULT '',
+            actor TEXT NOT NULL,
+            at TEXT NOT NULL
+        );
+        CREATE INDEX transfers_specimen_idx ON transfers (specimen_code);
+
+        CREATE TABLE mortality_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            died_on TEXT NOT NULL,
+            cause TEXT NOT NULL DEFAULT '',
+            necropsy TEXT NOT NULL DEFAULT '',
+            actor TEXT NOT NULL,
+            at TEXT NOT NULL
+        );
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
