@@ -14,7 +14,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from reefly import __version__, exhibits, species, tanks
+from reefly import __version__, exhibits, quarantine, species, specimens, tanks
 from reefly.errors import ReeflyError
 from reefly.render import key_values, table, to_json
 from reefly.schema import LATEST_VERSION
@@ -121,6 +121,56 @@ def build_parser() -> argparse.ArgumentParser:
     compatible = sp_sub.add_parser("compatible")
     compatible.add_argument("species_a")
     compatible.add_argument("species_b")
+
+    specimen = sub.add_parser("specimen", help="individual animals and groups")
+    specimen_sub = specimen.add_subparsers(dest="action", required=True)
+    create = specimen_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--species", required=True)
+    create.add_argument("--tank", required=True)
+    create.add_argument("--quantity", type=int, default=1)
+    create.add_argument("--name", default="")
+    create.add_argument("--sex", default="unknown")
+    create.add_argument("--life-stage", default="adult")
+    create.add_argument("--acquired-on")
+    create.add_argument("--source", default="")
+    create.add_argument("--notes", default="")
+    create.add_argument("--quarantine-days", type=int)
+    listing = specimen_sub.add_parser("list")
+    listing.add_argument("--tank")
+    listing.add_argument("--species")
+    listing.add_argument("--status")
+    show = specimen_sub.add_parser("show")
+    show.add_argument("code")
+    transfer = specimen_sub.add_parser("transfer")
+    transfer.add_argument("code")
+    transfer.add_argument("--to", required=True)
+    transfer.add_argument("--reason", default="")
+    death = specimen_sub.add_parser("death")
+    death.add_argument("code")
+    death.add_argument("--quantity", type=int, default=1)
+    death.add_argument("--died-on")
+    death.add_argument("--cause", default="")
+    death.add_argument("--necropsy", default="")
+
+    qt = sub.add_parser("quarantine", help="quarantine intake and release")
+    qt_sub = qt.add_subparsers(dest="action", required=True)
+    listing = qt_sub.add_parser("list")
+    listing.add_argument("--status")
+    symptoms = qt_sub.add_parser("symptoms")
+    symptoms.add_argument("specimen")
+    symptoms.add_argument("--symptoms", required=True)
+    clear = qt_sub.add_parser("clear")
+    clear.add_argument("specimen")
+    clear.add_argument("--cleared-on")
+    clear.add_argument("--notes", default="")
+    release = qt_sub.add_parser("release")
+    release.add_argument("specimen")
+    release.add_argument("--to", required=True)
+    release.add_argument("--released-on")
+    reject = qt_sub.add_parser("reject")
+    reject.add_argument("specimen")
+    reject.add_argument("--reason", default="")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -316,6 +366,105 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                 species.remove_incompatibility(
                     store, actor, args.species_a, args.species_b
                 )
+            )
+    if command == "specimen":
+        if args.action == "create":
+            return _one(
+                specimens.create_specimen(
+                    store,
+                    actor,
+                    code=args.code,
+                    species_code=args.species,
+                    tank_code=args.tank,
+                    quantity=args.quantity,
+                    name=args.name,
+                    sex=args.sex,
+                    life_stage=args.life_stage,
+                    acquired_on=args.acquired_on,
+                    source=args.source,
+                    notes=args.notes,
+                    quarantine_days=args.quarantine_days,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                specimens.list_specimens(
+                    store,
+                    tank_code=args.tank,
+                    species_code=args.species,
+                    status=args.status,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("species_code", "SPECIES"),
+                    ("common_name", "COMMON"),
+                    ("tank_code", "TANK"),
+                    ("quantity", "QTY"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "show":
+            return _one(specimens.specimen_history(store, args.code))
+        if args.action == "transfer":
+            return _one(
+                specimens.transfer_specimen(
+                    store, actor, args.code, args.to, reason=args.reason
+                )
+            )
+        if args.action == "death":
+            return _one(
+                specimens.record_death(
+                    store,
+                    actor,
+                    args.code,
+                    quantity=args.quantity,
+                    died_on=args.died_on,
+                    cause=args.cause,
+                    necropsy=args.necropsy,
+                )
+            )
+    if command == "quarantine":
+        if args.action == "list":
+            return _rows(
+                quarantine.list_cases(store, status=args.status),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("species_code", "SPECIES"),
+                    ("tank_code", "TANK"),
+                    ("intake_on", "INTAKE"),
+                    ("status", "STATUS"),
+                    ("earliest_clearance_on", "CLEAR_FROM"),
+                    ("days_remaining", "DAYS_LEFT"),
+                ],
+            )
+        if args.action == "symptoms":
+            return _one(
+                quarantine.record_symptoms(store, actor, args.specimen, args.symptoms)
+            )
+        if args.action == "clear":
+            return _one(
+                quarantine.clear_case(
+                    store,
+                    actor,
+                    args.specimen,
+                    cleared_on=args.cleared_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "release":
+            return _one(
+                quarantine.release_case(
+                    store,
+                    actor,
+                    args.specimen,
+                    args.to,
+                    released_on=args.released_on,
+                )
+            )
+        if args.action == "reject":
+            return _one(
+                quarantine.reject_case(store, actor, args.specimen, reason=args.reason)
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
