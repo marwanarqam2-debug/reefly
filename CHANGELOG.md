@@ -3,6 +3,20 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.2.0
+
+- Specimens (individuals and groups) with placement rules: tank fit,
+  resident incompatibility, bioload capacity and minimum group size are
+  all enforced inside the placement transaction.
+- Quarantine intake with observation periods (longer by default for
+  threatened species), symptom records blocking clearance, clearance
+  only after the full period, and release that re-runs placement rules
+  against the destination tank. Rejected intakes leave the collection.
+- Transfers between tanks with a permanent transfer log; mortality
+  records with partial-group deaths and necropsy notes.
+- Schema migration 2 (specimens, quarantine_cases, transfers,
+  mortality_records); occupied tanks now refuse maintenance.
+
 ## 0.1.0
 
 - Initial scaffold: stdlib-only Python package, SQLite store with
