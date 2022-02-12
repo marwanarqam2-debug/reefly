@@ -177,4 +177,51 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        3,
+        """
+        CREATE TABLE water_tests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            tested_at TEXT NOT NULL,
+            tester TEXT NOT NULL,
+            temperature_c REAL,
+            ph REAL,
+            ammonia_mg_l REAL,
+            nitrite_mg_l REAL,
+            nitrate_mg_l REAL,
+            salinity_ppt REAL,
+            alkalinity_dkh REAL,
+            calcium_mg_l REAL,
+            dissolved_oxygen_mg_l REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX water_tests_tank_idx ON water_tests (tank_code, tested_at);
+
+        CREATE TABLE water_alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            test_id INTEGER NOT NULL REFERENCES water_tests (id),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            parameter TEXT NOT NULL,
+            value REAL NOT NULL,
+            severity TEXT NOT NULL CHECK (severity IN ('warning', 'critical')),
+            species_code TEXT REFERENCES species (code),
+            message TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved')),
+            acknowledged_by TEXT,
+            acknowledged_at TEXT,
+            resolved_by TEXT,
+            resolved_at TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX water_alerts_tank_idx
+            ON water_alerts (tank_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
