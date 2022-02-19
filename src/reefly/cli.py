@@ -14,7 +14,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from reefly import __version__, exhibits, quarantine, species, specimens, tanks
+from reefly import __version__, exhibits, quarantine, species, specimens, tanks, water
 from reefly.errors import ReeflyError
 from reefly.render import key_values, table, to_json
 from reefly.schema import LATEST_VERSION
@@ -171,6 +171,39 @@ def build_parser() -> argparse.ArgumentParser:
     reject = qt_sub.add_parser("reject")
     reject.add_argument("specimen")
     reject.add_argument("--reason", default="")
+
+    water_cmd = sub.add_parser("water", help="water chemistry tests and alerts")
+    water_sub = water_cmd.add_subparsers(dest="action", required=True)
+    record = water_sub.add_parser("record")
+    record.add_argument("tank")
+    record.add_argument("--tested-on")
+    record.add_argument("--temperature", type=float)
+    record.add_argument("--ph", type=float)
+    record.add_argument("--ammonia", type=float)
+    record.add_argument("--nitrite", type=float)
+    record.add_argument("--nitrate", type=float)
+    record.add_argument("--salinity", type=float)
+    record.add_argument("--alkalinity", type=float)
+    record.add_argument("--calcium", type=float)
+    record.add_argument("--dissolved-oxygen", type=float)
+    record.add_argument("--notes", default="")
+    listing = water_sub.add_parser("list")
+    listing.add_argument("tank")
+    listing.add_argument("--limit", type=int, default=20)
+    alerts = water_sub.add_parser("alerts")
+    alerts.add_argument("--tank")
+    alerts.add_argument("--status")
+    alerts.add_argument("--severity")
+    ack = water_sub.add_parser("ack")
+    ack.add_argument("alert_id", type=int)
+    resolve = water_sub.add_parser("resolve")
+    resolve.add_argument("alert_id", type=int)
+    resolve.add_argument("--resolution", required=True)
+    trend = water_sub.add_parser("trend")
+    trend.add_argument("tank")
+    trend.add_argument("parameter")
+    trend.add_argument("--days", type=int, default=30)
+    water_sub.add_parser("due")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -465,6 +498,81 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         if args.action == "reject":
             return _one(
                 quarantine.reject_case(store, actor, args.specimen, reason=args.reason)
+            )
+    if command == "water":
+        if args.action == "record":
+            return _one(
+                water.record_test(
+                    store,
+                    actor,
+                    args.tank,
+                    tested_on=args.tested_on,
+                    notes=args.notes,
+                    temperature=args.temperature,
+                    ph=args.ph,
+                    ammonia=args.ammonia,
+                    nitrite=args.nitrite,
+                    nitrate=args.nitrate,
+                    salinity=args.salinity,
+                    alkalinity=args.alkalinity,
+                    calcium=args.calcium,
+                    dissolved_oxygen=args.dissolved_oxygen,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                water.list_tests(store, args.tank, limit=args.limit),
+                [
+                    ("id", "ID"),
+                    ("tested_at", "TESTED"),
+                    ("tester", "TESTER"),
+                    ("temperature_c", "TEMP_C"),
+                    ("ph", "PH"),
+                    ("ammonia_mg_l", "NH3"),
+                    ("nitrite_mg_l", "NO2"),
+                    ("nitrate_mg_l", "NO3"),
+                    ("salinity_ppt", "SAL_PPT"),
+                ],
+            )
+        if args.action == "alerts":
+            return _rows(
+                water.list_alerts(
+                    store,
+                    tank_code=args.tank,
+                    status=args.status,
+                    severity=args.severity,
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("parameter", "PARAM"),
+                    ("value", "VALUE"),
+                    ("severity", "SEVERITY"),
+                    ("species_code", "SPECIES"),
+                    ("status", "STATUS"),
+                    ("message", "MESSAGE"),
+                ],
+            )
+        if args.action == "ack":
+            return _one(water.acknowledge_alert(store, actor, args.alert_id))
+        if args.action == "resolve":
+            return _one(
+                water.resolve_alert(
+                    store, actor, args.alert_id, resolution=args.resolution
+                )
+            )
+        if args.action == "trend":
+            return _one(water.trend(store, args.tank, args.parameter, days=args.days))
+        if args.action == "due":
+            return _rows(
+                water.due_tests(store),
+                [
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("last_tested_on", "LAST_TEST"),
+                    ("days_since_test", "DAYS_SINCE"),
+                    ("interval_days", "INTERVAL_D"),
+                ],
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
