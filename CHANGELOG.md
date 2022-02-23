@@ -3,6 +3,19 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.3.0
+
+- Water chemistry tests (temperature, pH, ammonia, nitrite, nitrate,
+  salinity, alkalinity, calcium, dissolved oxygen) with two layers of
+  alerting: generic husbandry thresholds (marine reef bands for
+  alkalinity/calcium) and per-resident-species range checks.
+- Alerts deduplicate while open, can be acknowledged, require a note
+  for manual resolution, and auto-resolve when a later test shows the
+  parameter back in range.
+- Parameter trends and an overdue-testing list (quarantine daily,
+  active weekly, maintenance monthly).
+- Schema migration 3 (water_tests, water_alerts).
+
 ## 0.2.0
 
 - Specimens (individuals and groups) with placement rules: tank fit,

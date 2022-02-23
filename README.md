@@ -38,6 +38,8 @@ reefly species create CLOWN --common-name "Ocellaris Clownfish" \
     --temp-min-c 24 --temp-max-c 26 --ph-min 7.9 --ph-max 8.4 \
     --salinity-min-ppt 30 --salinity-max-ppt 36 --diet omnivore \
     --temperament semi-aggressive --adult-size-cm 11 --min-group-size 2
+reefly water record REEF-1 --temperature 25 --ph 8.1 --ammonia 0 --salinity 34
+reefly water alerts --status open
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health
