@@ -135,3 +135,71 @@ def test_cli_species_and_audit(tmp_path, capsys) -> None:  # type: ignore[no-unt
     assert main(["--db", db, "--json", "audit", "--entity", "tank"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert rows and rows[0]["entity"] == "tank"
+
+
+def test_cli_water_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
+    db = str(tmp_path / "reefly.db")
+    assert run(db, "exhibit", "create", "REEF", "--name", "Reef") == 0
+    assert (
+        run(
+            db,
+            "tank",
+            "create",
+            "REEF-1",
+            "--exhibit",
+            "REEF",
+            "--name",
+            "Main",
+            "--volume-litres",
+            "1000",
+            "--salinity-class",
+            "marine",
+            "--temp-min-c",
+            "23",
+            "--temp-max-c",
+            "27",
+            "--bioload-capacity-kg",
+            "10",
+        )
+        == 0
+    )
+    assert (
+        run(
+            db,
+            "water",
+            "record",
+            "REEF-1",
+            "--ammonia",
+            "0.2",
+            "--ph",
+            "8.1",
+        )
+        == 0
+    )
+    assert run(db, "water", "list", "REEF-1") == 0
+    assert run(db, "water", "alerts", "--status", "open") == 0
+    assert run(db, "water", "ack", "1") == 0
+    assert (
+        run(
+            db,
+            "water",
+            "resolve",
+            "1",
+            "--resolution",
+            "water change",
+        )
+        == 0
+    )
+    assert run(db, "water", "trend", "REEF-1", "ammonia") == 0
+    assert run(db, "water", "due") == 0
+    assert (
+        run(
+            db,
+            "specimen",
+            "list",
+            "--tank",
+            "REEF-1",
+        )
+        == 0
+    )
+    assert run(db, "quarantine", "list") == 0

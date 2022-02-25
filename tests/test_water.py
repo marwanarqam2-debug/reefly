@@ -115,3 +115,35 @@ def test_trend_and_due() -> None:
     assert "REEF-1" not in due  # tested 5 days ago, weekly interval
     due_later = {d["tank_code"] for d in water.due_tests(store, on="2026-01-23")}
     assert "REEF-1" in due_later
+
+
+def test_marine_bands_and_low_oxygen() -> None:
+    store = seeded()
+    row = water.record_test(
+        store,
+        ACTOR,
+        "REEF-1",
+        alkalinity=5.5,
+        calcium=500,
+        dissolved_oxygen=3.0,
+        nitrate=60,
+    )
+    alerts = {a["parameter"]: a for a in water.list_alerts(store)}
+    assert alerts["alkalinity"]["severity"] == "critical"
+    assert alerts["calcium"]["severity"] == "warning"
+    assert alerts["dissolved_oxygen"]["severity"] == "critical"
+    assert alerts["nitrate"]["severity"] == "warning"
+    assert row["alerts_created"] == 4
+    critical = water.list_alerts(store, severity="critical")
+    assert {a["parameter"] for a in critical} == {
+        "alkalinity",
+        "dissolved_oxygen",
+    }
+    assert len(water.list_tests(store, "REEF-1")) == 1
+
+
+def test_fresh_tank_skips_marine_bands() -> None:
+    store = make_store()
+    seed_tank(store, code="FRESH-1", name="Amazon", salinity_class="fresh")
+    row = water.record_test(store, ACTOR, "FRESH-1", alkalinity=3, calcium=100)
+    assert row["alerts_created"] == 0
