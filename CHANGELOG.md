@@ -3,6 +3,17 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.4.0
+
+- Feeding: feed items with stock, reorder level and expiry; feeding
+  plans per tank or specimen group on a repeating schedule with
+  pause/resume/end; recording a feeding consumes stock and refuses
+  expired or insufficient stock, flagging ration deviations of 50%+.
+- Diet-weighted suggested ration from resident bioload, due/overdue
+  plan list, feeding history, and a stock report with days of cover,
+  low-stock and expiring-soon flags.
+- Schema migration 4 (feed_items, feeding_plans, feeding_events).
+
 ## 0.3.0
 
 - Water chemistry tests (temperature, pH, ammonia, nitrite, nitrate,
