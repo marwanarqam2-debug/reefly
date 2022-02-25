@@ -224,4 +224,63 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        4,
+        """
+        CREATE TABLE feed_items (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('pellet', 'flake', 'frozen', 'live',
+                                'gel', 'vegetable', 'supplement')),
+            stock_grams REAL NOT NULL DEFAULT 0 CHECK (stock_grams >= 0),
+            reorder_grams REAL NOT NULL DEFAULT 0
+                CHECK (reorder_grams >= 0),
+            expires_on TEXT,
+            supplier TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE feeding_plans (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            specimen_code TEXT REFERENCES specimens (code),
+            feed_code TEXT NOT NULL REFERENCES feed_items (code),
+            ration_grams REAL NOT NULL CHECK (ration_grams > 0),
+            interval_days INTEGER NOT NULL DEFAULT 1
+                CHECK (interval_days >= 1),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'paused', 'ended')),
+            starts_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            last_fed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX feeding_plans_due_idx
+            ON feeding_plans (status, next_due_on);
+        CREATE INDEX feeding_plans_tank_idx ON feeding_plans (tank_code);
+
+        CREATE TABLE feeding_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_id INTEGER NOT NULL REFERENCES feeding_plans (id),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            feed_code TEXT NOT NULL REFERENCES feed_items (code),
+            grams REAL NOT NULL CHECK (grams > 0),
+            fed_on TEXT NOT NULL,
+            fed_by TEXT NOT NULL,
+            deviation_percent REAL NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX feeding_events_tank_idx
+            ON feeding_events (tank_code, fed_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
