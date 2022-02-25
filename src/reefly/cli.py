@@ -14,7 +14,16 @@ import os
 import sys
 from collections.abc import Callable
 
-from reefly import __version__, exhibits, quarantine, species, specimens, tanks, water
+from reefly import (
+    __version__,
+    exhibits,
+    feeding,
+    quarantine,
+    species,
+    specimens,
+    tanks,
+    water,
+)
 from reefly.errors import ReeflyError
 from reefly.render import key_values, table, to_json
 from reefly.schema import LATEST_VERSION
@@ -204,6 +213,55 @@ def build_parser() -> argparse.ArgumentParser:
     trend.add_argument("parameter")
     trend.add_argument("--days", type=int, default=30)
     water_sub.add_parser("due")
+
+    feed = sub.add_parser("feed", help="feed stock")
+    feed_sub = feed.add_subparsers(dest="action", required=True)
+    create = feed_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--stock-grams", type=float, default=0)
+    create.add_argument("--reorder-grams", type=float, default=0)
+    create.add_argument("--expires-on")
+    create.add_argument("--supplier", default="")
+    create.add_argument("--notes", default="")
+    listing = feed_sub.add_parser("list")
+    listing.add_argument("--kind")
+    restock = feed_sub.add_parser("restock")
+    restock.add_argument("code")
+    restock.add_argument("--grams", type=float, required=True)
+    restock.add_argument("--expires-on")
+    restock.add_argument("--supplier", default="")
+    feed_sub.add_parser("stock-report")
+
+    plan = sub.add_parser("feeding", help="feeding plans and events")
+    plan_sub = plan.add_subparsers(dest="action", required=True)
+    create = plan_sub.add_parser("plan")
+    create.add_argument("--tank", required=True)
+    create.add_argument("--feed", required=True)
+    create.add_argument("--ration-grams", type=float, required=True)
+    create.add_argument("--interval-days", type=int, default=1)
+    create.add_argument("--specimen")
+    create.add_argument("--starts-on")
+    create.add_argument("--notes", default="")
+    listing = plan_sub.add_parser("plans")
+    listing.add_argument("--tank")
+    listing.add_argument("--status")
+    status = plan_sub.add_parser("status")
+    status.add_argument("plan_id", type=int)
+    status.add_argument("new_status")
+    status.add_argument("--reason", default="")
+    record = plan_sub.add_parser("record")
+    record.add_argument("plan_id", type=int)
+    record.add_argument("--grams", type=float)
+    record.add_argument("--fed-on")
+    record.add_argument("--notes", default="")
+    plan_sub.add_parser("due")
+    history = plan_sub.add_parser("history")
+    history.add_argument("--tank")
+    history.add_argument("--limit", type=int, default=50)
+    suggest = plan_sub.add_parser("suggest")
+    suggest.add_argument("tank")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -574,6 +632,122 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                     ("interval_days", "INTERVAL_D"),
                 ],
             )
+    if command == "feed":
+        if args.action == "create":
+            return _one(
+                feeding.create_feed(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    stock_grams=args.stock_grams,
+                    reorder_grams=args.reorder_grams,
+                    expires_on=args.expires_on,
+                    supplier=args.supplier,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                feeding.list_feeds(store, kind=args.kind),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("stock_grams", "STOCK_G"),
+                    ("reorder_grams", "REORDER_G"),
+                    ("expires_on", "EXPIRES"),
+                    ("low_stock", "LOW"),
+                ],
+            )
+        if args.action == "restock":
+            return _one(
+                feeding.restock_feed(
+                    store,
+                    actor,
+                    args.code,
+                    grams=args.grams,
+                    expires_on=args.expires_on,
+                    supplier=args.supplier,
+                )
+            )
+        if args.action == "stock-report":
+            return _one(feeding.stock_report(store))
+    if command == "feeding":
+        if args.action == "plan":
+            return _one(
+                feeding.create_plan(
+                    store,
+                    actor,
+                    tank_code=args.tank,
+                    feed_code=args.feed,
+                    ration_grams=args.ration_grams,
+                    interval_days=args.interval_days,
+                    specimen_code=args.specimen,
+                    starts_on=args.starts_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "plans":
+            return _rows(
+                feeding.list_plans(store, tank_code=args.tank, status=args.status),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("feed_code", "FEED"),
+                    ("ration_grams", "RATION_G"),
+                    ("interval_days", "EVERY_D"),
+                    ("status", "STATUS"),
+                    ("next_due_on", "NEXT_DUE"),
+                ],
+            )
+        if args.action == "status":
+            return _one(
+                feeding.set_plan_status(
+                    store, actor, args.plan_id, args.new_status, reason=args.reason
+                )
+            )
+        if args.action == "record":
+            return _one(
+                feeding.record_feeding(
+                    store,
+                    actor,
+                    args.plan_id,
+                    grams=args.grams,
+                    fed_on=args.fed_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                feeding.due_plans(store),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("feed_code", "FEED"),
+                    ("ration_grams", "RATION_G"),
+                    ("next_due_on", "DUE"),
+                    ("days_overdue", "OVERDUE_D"),
+                    ("stock_covers_ration", "STOCK_OK"),
+                ],
+            )
+        if args.action == "history":
+            return _rows(
+                feeding.feeding_history(store, tank_code=args.tank, limit=args.limit),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("feed_code", "FEED"),
+                    ("grams", "GRAMS"),
+                    ("fed_on", "FED_ON"),
+                    ("fed_by", "BY"),
+                    ("deviation_percent", "DEV_%"),
+                ],
+            )
+        if args.action == "suggest":
+            return _one(feeding.suggested_ration_grams(store, args.tank))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
