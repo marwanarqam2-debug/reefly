@@ -283,4 +283,93 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        5,
+        """
+        CREATE TABLE health_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            kind TEXT NOT NULL DEFAULT 'routine'
+                CHECK (kind IN ('routine', 'vet', 'intake', 'follow-up',
+                                'necropsy-review')),
+            condition TEXT NOT NULL
+                CHECK (condition IN ('excellent', 'good', 'fair', 'poor',
+                                     'critical')),
+            checked_on TEXT NOT NULL,
+            checked_by TEXT NOT NULL,
+            weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg > 0),
+            length_cm REAL CHECK (length_cm IS NULL OR length_cm > 0),
+            findings TEXT NOT NULL DEFAULT '',
+            next_due_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX health_checks_specimen_idx
+            ON health_checks (specimen_code, checked_on);
+
+        CREATE TABLE medications (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            unit TEXT NOT NULL DEFAULT 'ml'
+                CHECK (unit IN ('ml', 'g', 'mg', 'tablets')),
+            stock_amount REAL NOT NULL DEFAULT 0
+                CHECK (stock_amount >= 0),
+            reorder_amount REAL NOT NULL DEFAULT 0
+                CHECK (reorder_amount >= 0),
+            expires_on TEXT,
+            withdrawal_days INTEGER NOT NULL DEFAULT 0
+                CHECK (withdrawal_days >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE treatment_courses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            tank_code TEXT REFERENCES tanks (code),
+            medication_code TEXT NOT NULL REFERENCES medications (code),
+            diagnosis TEXT NOT NULL DEFAULT '',
+            dose_basis TEXT NOT NULL
+                CHECK (dose_basis IN ('per-litre', 'per-kg', 'flat')),
+            dose_rate REAL NOT NULL CHECK (dose_rate > 0),
+            dose_amount REAL NOT NULL CHECK (dose_amount > 0),
+            interval_days INTEGER NOT NULL DEFAULT 1
+                CHECK (interval_days >= 1),
+            total_doses INTEGER NOT NULL CHECK (total_doses >= 1),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed', 'stopped')),
+            starts_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            completed_on TEXT,
+            withdrawal_until TEXT,
+            stopped_reason TEXT NOT NULL DEFAULT '',
+            prescribed_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX treatment_courses_due_idx
+            ON treatment_courses (status, next_due_on);
+        CREATE INDEX treatment_courses_specimen_idx
+            ON treatment_courses (specimen_code, status);
+
+        CREATE TABLE treatment_doses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            course_id INTEGER NOT NULL
+                REFERENCES treatment_courses (id),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            medication_code TEXT NOT NULL REFERENCES medications (code),
+            amount REAL NOT NULL CHECK (amount > 0),
+            given_on TEXT NOT NULL,
+            given_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX treatment_doses_course_idx
+            ON treatment_doses (course_id, given_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
