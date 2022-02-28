@@ -18,6 +18,7 @@ from reefly import (
     __version__,
     exhibits,
     feeding,
+    health,
     quarantine,
     species,
     specimens,
@@ -262,6 +263,61 @@ def build_parser() -> argparse.ArgumentParser:
     history.add_argument("--limit", type=int, default=50)
     suggest = plan_sub.add_parser("suggest")
     suggest.add_argument("tank")
+
+    med = sub.add_parser("medication", help="medication stock")
+    med_sub = med.add_subparsers(dest="action", required=True)
+    create = med_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--unit", default="ml")
+    create.add_argument("--stock", type=float, default=0)
+    create.add_argument("--reorder", type=float, default=0)
+    create.add_argument("--expires-on")
+    create.add_argument("--withdrawal-days", type=int, default=0)
+    create.add_argument("--notes", default="")
+    med_sub.add_parser("list")
+    restock = med_sub.add_parser("restock")
+    restock.add_argument("code")
+    restock.add_argument("--amount", type=float, required=True)
+    restock.add_argument("--expires-on")
+
+    hl = sub.add_parser("health-check", help="animal health and treatment")
+    hl_sub = hl.add_subparsers(dest="action", required=True)
+    check = hl_sub.add_parser("record")
+    check.add_argument("specimen")
+    check.add_argument("--condition", required=True)
+    check.add_argument("--kind", default="routine")
+    check.add_argument("--checked-on")
+    check.add_argument("--weight-kg", type=float)
+    check.add_argument("--length-cm", type=float)
+    check.add_argument("--findings", default="")
+    check.add_argument("--next-check-days", type=int)
+    listing = hl_sub.add_parser("list")
+    listing.add_argument("specimen")
+    hl_sub.add_parser("due")
+    summary = hl_sub.add_parser("summary")
+    summary.add_argument("specimen")
+    prescribe = hl_sub.add_parser("prescribe")
+    prescribe.add_argument("--specimen", required=True)
+    prescribe.add_argument("--medication", required=True)
+    prescribe.add_argument("--dose-basis", required=True)
+    prescribe.add_argument("--dose-rate", type=float, required=True)
+    prescribe.add_argument("--interval-days", type=int, default=1)
+    prescribe.add_argument("--total-doses", type=int, default=1)
+    prescribe.add_argument("--starts-on")
+    prescribe.add_argument("--diagnosis", default="")
+    prescribe.add_argument("--notes", default="")
+    courses = hl_sub.add_parser("courses")
+    courses.add_argument("--specimen")
+    courses.add_argument("--status")
+    administer = hl_sub.add_parser("administer")
+    administer.add_argument("course_id", type=int)
+    administer.add_argument("--given-on")
+    administer.add_argument("--notes", default="")
+    stop = hl_sub.add_parser("stop")
+    stop.add_argument("course_id", type=int)
+    stop.add_argument("--reason", required=True)
+    hl_sub.add_parser("doses-due")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -748,6 +804,146 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "suggest":
             return _one(feeding.suggested_ration_grams(store, args.tank))
+
+    if command == "medication":
+        if args.action == "create":
+            return _one(
+                health.create_medication(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    unit=args.unit,
+                    stock_amount=args.stock,
+                    reorder_amount=args.reorder,
+                    expires_on=args.expires_on,
+                    withdrawal_days=args.withdrawal_days,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                health.list_medications(store),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("unit", "UNIT"),
+                    ("stock_amount", "STOCK"),
+                    ("expires_on", "EXPIRES"),
+                    ("low_stock", "LOW"),
+                ],
+            )
+        if args.action == "restock":
+            return _one(
+                health.restock_medication(
+                    store,
+                    actor,
+                    args.code,
+                    amount=args.amount,
+                    expires_on=args.expires_on,
+                )
+            )
+    if command == "health-check":
+        if args.action == "record":
+            return _one(
+                health.record_check(
+                    store,
+                    actor,
+                    args.specimen,
+                    condition=args.condition,
+                    kind=args.kind,
+                    checked_on=args.checked_on,
+                    weight_kg=args.weight_kg,
+                    length_cm=args.length_cm,
+                    findings=args.findings,
+                    next_check_days=args.next_check_days,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                health.list_checks(store, args.specimen),
+                [
+                    ("id", "ID"),
+                    ("kind", "KIND"),
+                    ("condition", "CONDITION"),
+                    ("checked_on", "CHECKED"),
+                    ("weight_kg", "KG"),
+                    ("next_due_on", "NEXT_DUE"),
+                ],
+            )
+        if args.action == "due":
+            return _rows(
+                health.checks_due(store),
+                [
+                    ("specimen_code", "SPECIMEN"),
+                    ("species_code", "SPECIES"),
+                    ("tank_code", "TANK"),
+                    ("last_condition", "LAST"),
+                    ("next_due_on", "DUE"),
+                    ("days_overdue", "OVERDUE_D"),
+                    ("never_checked", "NEVER"),
+                ],
+            )
+        if args.action == "summary":
+            return _one(health.specimen_health_summary(store, args.specimen))
+        if args.action == "prescribe":
+            return _one(
+                health.prescribe(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    medication_code=args.medication,
+                    dose_basis=args.dose_basis,
+                    dose_rate=args.dose_rate,
+                    interval_days=args.interval_days,
+                    total_doses=args.total_doses,
+                    starts_on=args.starts_on,
+                    diagnosis=args.diagnosis,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "courses":
+            return _rows(
+                health.list_courses(
+                    store, specimen_code=args.specimen, status=args.status
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("medication_code", "MED"),
+                    ("dose_amount", "DOSE"),
+                    ("doses_given", "GIVEN"),
+                    ("total_doses", "TOTAL"),
+                    ("status", "STATUS"),
+                    ("next_due_on", "NEXT_DUE"),
+                ],
+            )
+        if args.action == "administer":
+            return _one(
+                health.administer(
+                    store,
+                    actor,
+                    args.course_id,
+                    given_on=args.given_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "stop":
+            return _one(
+                health.stop_course(store, actor, args.course_id, reason=args.reason)
+            )
+        if args.action == "doses-due":
+            return _rows(
+                health.doses_due(store),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("medication_code", "MED"),
+                    ("dose_amount", "DOSE"),
+                    ("next_due_on", "DUE"),
+                    ("days_overdue", "OVERDUE_D"),
+                ],
+            )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
