@@ -3,6 +3,22 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.5.0
+
+- Animal health: condition checks (routine/vet/intake/follow-up) with
+  weight/length, condition-driven next-check scheduling, weight-change
+  tracking, and a due list that surfaces never-checked animals first.
+- Medications with stock, expiry and withdrawal periods; treatment
+  courses dosed per litre of tank water, per kilogram (weighed mass
+  preferred over species bioload) or flat, with the dose frozen at
+  prescription time.
+- Dose administration consumes stock, refuses expired medication,
+  completes the course after the final dose with a withdrawal-until
+  date, and supports early stop with a mandatory reason. Overdue
+  doses and a per-specimen health summary are reported.
+- Schema migration 5 (health_checks, medications, treatment_courses,
+  treatment_doses).
+
 ## 0.4.0
 
 - Feeding: feed items with stock, reorder level and expiry; feeding
