@@ -16,6 +16,7 @@ from collections.abc import Callable
 
 from reefly import (
     __version__,
+    equipment,
     exhibits,
     feeding,
     health,
@@ -318,6 +319,55 @@ def build_parser() -> argparse.ArgumentParser:
     stop.add_argument("course_id", type=int)
     stop.add_argument("--reason", required=True)
     hl_sub.add_parser("doses-due")
+
+    eq = sub.add_parser("equipment", help="life-support equipment")
+    eq_sub = eq.add_subparsers(dest="action", required=True)
+    create = eq_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--tank")
+    create.add_argument("--exhibit")
+    create.add_argument("--manufacturer", default="")
+    create.add_argument("--model", default="")
+    create.add_argument("--installed-on")
+    create.add_argument("--maintenance-interval-days", type=int)
+    create.add_argument("--critical", action="store_true", default=None)
+    create.add_argument("--purchase-cost")
+    create.add_argument("--notes", default="")
+    listing = eq_sub.add_parser("list")
+    listing.add_argument("--tank")
+    listing.add_argument("--status")
+    listing.add_argument("--kind")
+    show = eq_sub.add_parser("show")
+    show.add_argument("code")
+    status = eq_sub.add_parser("status")
+    status.add_argument("code")
+    status.add_argument("new_status")
+    status.add_argument("--reason", default="")
+    reading = eq_sub.add_parser("reading")
+    reading.add_argument("code")
+    reading.add_argument("--kind", required=True)
+    reading.add_argument("--value", type=float, required=True)
+    reading.add_argument("--expected-min", type=float)
+    reading.add_argument("--expected-max", type=float)
+    reading.add_argument("--read-on")
+    reading.add_argument("--notes", default="")
+    readings = eq_sub.add_parser("readings")
+    readings.add_argument("code")
+    readings.add_argument("--kind")
+    maint = eq_sub.add_parser("maintain")
+    maint.add_argument("code")
+    maint.add_argument("--kind", required=True)
+    maint.add_argument("--done-on")
+    maint.add_argument("--cost")
+    maint.add_argument("--downtime-hours", type=float, default=0)
+    maint.add_argument("--notes", default="")
+    maint.add_argument("--no-return", action="store_true")
+    history = eq_sub.add_parser("history")
+    history.add_argument("code")
+    eq_sub.add_parser("due")
+    eq_sub.add_parser("risk")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -944,6 +994,118 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                     ("days_overdue", "OVERDUE_D"),
                 ],
             )
+
+    if command == "equipment":
+        if args.action == "create":
+            return _one(
+                equipment.create_equipment(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    tank_code=args.tank,
+                    exhibit_code=args.exhibit,
+                    manufacturer=args.manufacturer,
+                    model=args.model,
+                    installed_on=args.installed_on,
+                    maintenance_interval_days=args.maintenance_interval_days,
+                    critical=args.critical,
+                    purchase_cost=args.purchase_cost,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                equipment.list_equipment(
+                    store, tank_code=args.tank, status=args.status, kind=args.kind
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("critical", "CRITICAL"),
+                    ("next_maintenance_on", "MAINT_DUE"),
+                ],
+            )
+        if args.action == "show":
+            return _one(equipment.equipment_summary(store, args.code))
+        if args.action == "status":
+            return _one(
+                equipment.set_status(
+                    store, actor, args.code, args.new_status, reason=args.reason
+                )
+            )
+        if args.action == "reading":
+            return _one(
+                equipment.record_reading(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    value=args.value,
+                    expected_min=args.expected_min,
+                    expected_max=args.expected_max,
+                    read_on=args.read_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "readings":
+            return _rows(
+                equipment.list_readings(store, args.code, kind=args.kind),
+                [
+                    ("id", "ID"),
+                    ("kind", "KIND"),
+                    ("value", "VALUE"),
+                    ("expected_min", "MIN"),
+                    ("expected_max", "MAX"),
+                    ("in_band", "IN_BAND"),
+                    ("read_on", "READ_ON"),
+                ],
+            )
+        if args.action == "maintain":
+            return _one(
+                equipment.record_maintenance(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    done_on=args.done_on,
+                    cost=args.cost,
+                    downtime_hours=args.downtime_hours,
+                    notes=args.notes,
+                    return_to_service=not args.no_return,
+                )
+            )
+        if args.action == "history":
+            return _rows(
+                equipment.maintenance_history(store, args.code),
+                [
+                    ("id", "ID"),
+                    ("kind", "KIND"),
+                    ("done_on", "DONE"),
+                    ("done_by", "BY"),
+                    ("cost", "COST"),
+                    ("downtime_hours", "DOWNTIME_H"),
+                ],
+            )
+        if args.action == "due":
+            return _rows(
+                equipment.maintenance_due(store),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("critical", "CRITICAL"),
+                    ("next_maintenance_on", "DUE"),
+                    ("days_overdue", "OVERDUE_D"),
+                ],
+            )
+        if args.action == "risk":
+            return _one(equipment.tank_risk_report(store))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
