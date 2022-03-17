@@ -372,4 +372,79 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        6,
+        """
+        CREATE TABLE equipment (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('pump', 'filter', 'chiller', 'heater',
+                                'uv-steriliser', 'skimmer', 'light',
+                                'sensor', 'ozone', 'backup-power')),
+            tank_code TEXT REFERENCES tanks (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            manufacturer TEXT NOT NULL DEFAULT '',
+            model TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'running'
+                CHECK (status IN ('running', 'degraded', 'down',
+                                  'maintenance', 'decommissioned')),
+            critical INTEGER NOT NULL DEFAULT 0 CHECK (critical IN (0, 1)),
+            installed_on TEXT NOT NULL,
+            maintenance_interval_days INTEGER NOT NULL
+                CHECK (maintenance_interval_days >= 1),
+            last_maintenance_on TEXT,
+            next_maintenance_on TEXT NOT NULL,
+            purchase_cost_cents INTEGER
+                CHECK (purchase_cost_cents IS NULL
+                       OR purchase_cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((tank_code IS NULL) != (exhibit_code IS NULL))
+        );
+        CREATE INDEX equipment_tank_idx ON equipment (tank_code, status);
+        CREATE INDEX equipment_due_idx
+            ON equipment (status, next_maintenance_on);
+
+        CREATE TABLE equipment_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            equipment_code TEXT NOT NULL REFERENCES equipment (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('flow-lpm', 'pressure-kpa', 'temp-delta-c',
+                                'lamp-hours', 'power-w', 'orp-mv')),
+            value REAL NOT NULL,
+            expected_min REAL,
+            expected_max REAL,
+            in_band INTEGER NOT NULL CHECK (in_band IN (0, 1)),
+            read_on TEXT NOT NULL,
+            read_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX equipment_readings_idx
+            ON equipment_readings (equipment_code, kind, read_on);
+
+        CREATE TABLE maintenance_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            equipment_code TEXT NOT NULL REFERENCES equipment (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('inspection', 'cleaning', 'media-change',
+                                'lamp-change', 'calibration', 'repair',
+                                'overhaul')),
+            done_on TEXT NOT NULL,
+            done_by TEXT NOT NULL,
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            downtime_hours REAL NOT NULL DEFAULT 0
+                CHECK (downtime_hours >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX maintenance_records_idx
+            ON maintenance_records (equipment_code, done_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
