@@ -40,6 +40,12 @@ reefly species create CLOWN --common-name "Ocellaris Clownfish" \
     --temperament semi-aggressive --adult-size-cm 11 --min-group-size 2
 reefly water record REEF-1 --temperature 25 --ph 8.1 --ammonia 0 --salinity 34
 reefly water alerts --status open
+reefly feed create PELLET --name "Marine pellet" --kind pellet --stock-grams 5000
+reefly feeding plan --tank REEF-1 --feed PELLET --ration-grams 120
+reefly feeding due
+reefly health-check due
+reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
+reefly equipment risk
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health

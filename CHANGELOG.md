@@ -3,6 +3,20 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.6.0
+
+- Life-support equipment (pumps, filters, chillers, heaters, UV,
+  skimmers, lights, sensors, ozone, backup power) owned by a tank or
+  an exhibit, with kind-default maintenance intervals and criticality.
+- Readings against expected bands: an out-of-band reading degrades a
+  running unit automatically. Failure states require a reason and
+  repair goes through maintenance, which reschedules from completion,
+  tracks cost/downtime and returns the unit to service.
+- Maintenance due list (critical first) and a tank risk report ranking
+  occupied tanks with critical life support down, degraded or overdue.
+- Schema migration 6 (equipment, equipment_readings,
+  maintenance_records).
+
 ## 0.5.0
 
 - Animal health: condition checks (routine/vet/intake/follow-up) with
