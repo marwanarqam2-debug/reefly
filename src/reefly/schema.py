@@ -447,4 +447,165 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        7,
+        """
+        CREATE TABLE ticket_types (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('adult', 'child', 'senior', 'student',
+                                    'member-guest', 'carer')),
+            price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+            valid_days INTEGER NOT NULL DEFAULT 1
+                CHECK (valid_days BETWEEN 1 AND 365),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE membership_plans (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+            duration_days INTEGER NOT NULL CHECK (duration_days >= 1),
+            max_household INTEGER NOT NULL CHECK (max_household >= 1),
+            guest_passes INTEGER NOT NULL DEFAULT 0
+                CHECK (guest_passes >= 0),
+            ticket_discount_percent INTEGER NOT NULL DEFAULT 0
+                CHECK (ticket_discount_percent BETWEEN 0 AND 100),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE members (
+            code TEXT PRIMARY KEY,
+            plan_code TEXT NOT NULL REFERENCES membership_plans (code),
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            household_size INTEGER NOT NULL DEFAULT 1
+                CHECK (household_size >= 1),
+            joined_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'lapsed', 'suspended',
+                                  'cancelled')),
+            guest_passes_remaining INTEGER NOT NULL DEFAULT 0
+                CHECK (guest_passes_remaining >= 0),
+            renewals INTEGER NOT NULL DEFAULT 0 CHECK (renewals >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (expires_on >= joined_on)
+        );
+        CREATE INDEX members_status_idx ON members (status, expires_on);
+        CREATE INDEX members_email_idx ON members (email, status);
+
+        CREATE TABLE ticket_sales (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket_type_code TEXT NOT NULL REFERENCES ticket_types (code),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+            discount_percent INTEGER NOT NULL DEFAULT 0
+                CHECK (discount_percent BETWEEN 0 AND 100),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            sold_on TEXT NOT NULL,
+            valid_from TEXT NOT NULL,
+            valid_until TEXT NOT NULL,
+            channel TEXT NOT NULL DEFAULT 'walkup'
+                CHECK (channel IN ('walkup', 'online', 'box-office',
+                                   'group', 'partner')),
+            buyer_name TEXT NOT NULL DEFAULT '',
+            member_code TEXT REFERENCES members (code),
+            status TEXT NOT NULL DEFAULT 'valid'
+                CHECK (status IN ('valid', 'partially-used', 'used',
+                                  'refunded')),
+            redeemed_quantity INTEGER NOT NULL DEFAULT 0
+                CHECK (redeemed_quantity >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            refund_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (valid_until >= valid_from),
+            CHECK (redeemed_quantity <= quantity)
+        );
+        CREATE INDEX ticket_sales_sold_idx ON ticket_sales (sold_on, status);
+        CREATE INDEX ticket_sales_member_idx ON ticket_sales (member_code);
+
+        CREATE TABLE group_bookings (
+            code TEXT PRIMARY KEY,
+            organisation TEXT NOT NULL,
+            contact_name TEXT NOT NULL DEFAULT '',
+            contact_email TEXT NOT NULL DEFAULT '',
+            exhibit_code TEXT REFERENCES exhibits (code),
+            visit_on TEXT NOT NULL,
+            adults INTEGER NOT NULL CHECK (adults >= 0),
+            children INTEGER NOT NULL DEFAULT 0 CHECK (children >= 0),
+            adult_price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (adult_price_cents >= 0),
+            child_price_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (child_price_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            deposit_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_paid_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'enquiry'
+                CHECK (status IN ('enquiry', 'confirmed', 'checked-in',
+                                  'completed', 'cancelled', 'no-show')),
+            actual_party_size INTEGER
+                CHECK (actual_party_size IS NULL OR actual_party_size >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (adults + children >= 1),
+            CHECK (deposit_paid_cents <= total_cents)
+        );
+        CREATE INDEX group_bookings_visit_idx
+            ON group_bookings (visit_on, status);
+
+        CREATE TABLE admissions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ticket', 'member', 'group', 'comp')),
+            party_size INTEGER NOT NULL CHECK (party_size >= 1),
+            admitted_on TEXT NOT NULL,
+            admitted_by TEXT NOT NULL,
+            sale_id INTEGER REFERENCES ticket_sales (id),
+            member_code TEXT REFERENCES members (code),
+            group_code TEXT REFERENCES group_bookings (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX admissions_day_idx ON admissions (admitted_on, kind);
+        CREATE INDEX admissions_member_idx ON admissions (member_code);
+
+        CREATE TABLE payments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ticket', 'membership', 'group-deposit',
+                                'refund', 'event', 'retail', 'donation')),
+            amount_cents INTEGER NOT NULL,
+            reference TEXT NOT NULL,
+            paid_on TEXT NOT NULL,
+            method TEXT NOT NULL
+                CHECK (method IN ('cash', 'card', 'online', 'transfer',
+                                  'comp')),
+            actor TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX payments_day_idx ON payments (paid_on, kind);
+        CREATE INDEX payments_ref_idx ON payments (reference);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
