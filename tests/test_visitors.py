@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from helpers import ACTOR, make_store, seed_exhibit
 
-from reefly import visitors
+from reefly import groups, visitors
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Store
 
@@ -336,7 +336,7 @@ def seed_group(store: Store, code: str = "SCHOOL-1", **overrides: object) -> dic
         "contact_email": "trips@riverside.example",
     }
     kwargs.update(overrides)
-    return visitors.create_group(store, ACTOR, **kwargs)
+    return groups.create_group(store, ACTOR, **kwargs)
 
 
 def test_group_booking_flow() -> None:
@@ -346,17 +346,15 @@ def test_group_booking_flow() -> None:
     assert group["total_cents"] == 4 * 1500 + 26 * 800
     assert group["deposit_due_cents"] == round(group["total_cents"] * 0.2)
     with pytest.raises(ConflictError) as exc:
-        visitors.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
+        groups.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
     assert exc.value.code == "deposit_short"
-    visitors.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="100.00")
-    confirmed = visitors.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
+    groups.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="100.00")
+    confirmed = groups.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
     assert confirmed["status"] == "confirmed"
     with pytest.raises(ConflictError) as exc:
-        visitors.set_group_status(
-            store, ACTOR, "SCHOOL-1", "checked-in", on="2026-07-14"
-        )
+        groups.set_group_status(store, ACTOR, "SCHOOL-1", "checked-in", on="2026-07-14")
     assert exc.value.code == "wrong_day"
-    checked = visitors.set_group_status(
+    checked = groups.set_group_status(
         store,
         ACTOR,
         "SCHOOL-1",
@@ -366,12 +364,12 @@ def test_group_booking_flow() -> None:
     )
     assert checked["actual_party_size"] == 28
     assert visitors.admitted_on(store, "2026-07-15") == 28
-    done = visitors.set_group_status(
+    done = groups.set_group_status(
         store, ACTOR, "SCHOOL-1", "completed", on="2026-07-15"
     )
     assert done["status"] == "completed"
     with pytest.raises(ConflictError):
-        visitors.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="1.00")
+        groups.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="1.00")
 
 
 def test_group_validation_and_cancellation_refunds() -> None:
@@ -382,9 +380,9 @@ def test_group_validation_and_cancellation_refunds() -> None:
         seed_group(store, contact_email="bad")
     seed_group(store)
     with pytest.raises(ConflictError):
-        visitors.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="9999.00")
-    visitors.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="100.00")
-    cancelled = visitors.set_group_status(
+        groups.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="9999.00")
+    groups.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="100.00")
+    cancelled = groups.set_group_status(
         store,
         ACTOR,
         "SCHOOL-1",
@@ -394,21 +392,21 @@ def test_group_validation_and_cancellation_refunds() -> None:
     )
     assert cancelled["refund_applied_cents"] == 10000  # >=14 days: full
     seed_group(store, code="SCHOOL-2")
-    visitors.pay_group_deposit(store, ACTOR, "SCHOOL-2", amount="100.00")
-    half = visitors.set_group_status(
+    groups.pay_group_deposit(store, ACTOR, "SCHOOL-2", amount="100.00")
+    half = groups.set_group_status(
         store, ACTOR, "SCHOOL-2", "cancelled", on="2026-07-05"
     )
     assert half["refund_applied_cents"] == 5000  # 10 days: half
     seed_group(store, code="SCHOOL-3")
-    visitors.pay_group_deposit(store, ACTOR, "SCHOOL-3", amount="100.00")
-    visitors.set_group_status(store, ACTOR, "SCHOOL-3", "confirmed")
+    groups.pay_group_deposit(store, ACTOR, "SCHOOL-3", amount="100.00")
+    groups.set_group_status(store, ACTOR, "SCHOOL-3", "confirmed")
     with pytest.raises(ConflictError):
-        visitors.set_group_status(store, ACTOR, "SCHOOL-3", "no-show", on="2026-07-15")
-    noshow = visitors.set_group_status(
+        groups.set_group_status(store, ACTOR, "SCHOOL-3", "no-show", on="2026-07-15")
+    noshow = groups.set_group_status(
         store, ACTOR, "SCHOOL-3", "no-show", on="2026-07-16"
     )
     assert noshow["status"] == "no-show"
-    assert visitors.list_groups(store, status="cancelled")
+    assert groups.list_groups(store, status="cancelled")
 
 
 def test_group_capacity_guard() -> None:
@@ -416,12 +414,12 @@ def test_group_capacity_guard() -> None:
     seed_exhibit(store)
     store.conn.execute("UPDATE exhibits SET visitor_capacity = 40 WHERE code = 'REEF'")
     seed_group(store)
-    visitors.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="100.00")
-    visitors.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
+    groups.pay_group_deposit(store, ACTOR, "SCHOOL-1", amount="100.00")
+    groups.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
     seed_group(store, code="SCHOOL-2", adults=2, children=18)
-    visitors.pay_group_deposit(store, ACTOR, "SCHOOL-2", amount="50.00")
+    groups.pay_group_deposit(store, ACTOR, "SCHOOL-2", amount="50.00")
     with pytest.raises(ConflictError) as exc:
-        visitors.set_group_status(store, ACTOR, "SCHOOL-2", "confirmed")
+        groups.set_group_status(store, ACTOR, "SCHOOL-2", "confirmed")
     assert exc.value.code == "capacity_exceeded"
 
 
@@ -443,7 +441,7 @@ def test_revenue_report() -> None:
         store, ACTOR, int(sale["id"]), refunded_on="2026-06-02", reason="x"
     )
     seed_group(store)
-    visitors.pay_group_deposit(
+    groups.pay_group_deposit(
         store, ACTOR, "SCHOOL-1", amount="100.00", paid_on="2026-06-03"
     )
     report = visitors.revenue_report(

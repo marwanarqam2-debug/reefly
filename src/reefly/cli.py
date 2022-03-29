@@ -19,6 +19,7 @@ from reefly import (
     equipment,
     exhibits,
     feeding,
+    groups,
     health,
     quarantine,
     species,
@@ -1497,7 +1498,7 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
     if command == "group":
         if args.action == "create":
             return _one(
-                visitors.create_group(
+                groups.create_group(
                     store,
                     actor,
                     code=args.code,
@@ -1515,7 +1516,7 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "list":
             return _rows(
-                visitors.list_groups(
+                groups.list_groups(
                     store,
                     status=args.status,
                     visit_from=args.visit_from,
@@ -1531,10 +1532,10 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                 ],
             )
         if args.action == "show":
-            return _one(visitors.group_summary(store, args.code))
+            return _one(groups.group_summary(store, args.code))
         if args.action == "deposit":
             return _one(
-                visitors.pay_group_deposit(
+                groups.pay_group_deposit(
                     store,
                     actor,
                     args.code,
@@ -1545,7 +1546,7 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "status":
             return _one(
-                visitors.set_group_status(
+                groups.set_group_status(
                     store,
                     actor,
                     args.code,
