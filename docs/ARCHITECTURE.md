@@ -14,7 +14,7 @@ the whole state; there is no server and no network surface.
 - `reefly.store` -- connection handling, migration runner, `mutate()`
   transaction context (`BEGIN IMMEDIATE`), audit writer. The database
   file is created `0600`.
-- Domain modules (`exhibits`, `tanks`, `species`, ...) -- each owns its
+- Domain modules (`exhibits`, `tanks`, `species`, `visitors`, ...) -- each owns its
   tables, validation, state machines and cross-entity rules. They take
   a `Store` plus an actor and return plain dicts.
 - `reefly.render` -- aligned tables, key/value blocks, JSON.
@@ -35,3 +35,11 @@ the whole state; there is no server and no network surface.
 
 Tests use in-memory stores seeded through `tests/helpers.py`, plus CLI
 end-to-end tests for exit codes and JSON. Coverage gate: 90%.
+
+## Visitor money
+
+Sales freeze unit price and discount at purchase time; refunds follow
+a published percentage policy by distance from the validity window.
+Every money movement lands in the `payments` ledger (signed cents),
+so revenue is one grouped sum and refunds are negative rows, never
+edits to the original sale beyond its status.

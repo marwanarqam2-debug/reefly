@@ -46,6 +46,10 @@ reefly feeding due
 reefly health-check due
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
+reefly ticket-type create ADULT --name "Adult" --category adult --price 25.00
+reefly ticket sell --type ADULT --quantity 2
+reefly visitor summary
+reefly visitor revenue
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health

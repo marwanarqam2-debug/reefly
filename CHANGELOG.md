@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.7.0
+
+- Visitor operations: ticket types by category with validity windows
+  and shelf-price changes that never rewrite frozen sale prices;
+  membership plans (duration, household limit, guest passes, ticket
+  discount) and members with join/renew/lapse/suspend/cancel, early
+  renewal keeping paid days and guest passes topping up.
+- Ticket sales with member discounts, member-guest tickets requiring
+  a live member, and a refund policy (100% a week out, 80% before
+  validity, 50% during, none after; partly redeemed never refunds).
+- Admissions for tickets, member parties (guests beyond the household
+  consume passes), groups and complimentary entry, all checked
+  against the summed capacity of open exhibits, with a daily summary
+  of admissions, expected groups and unredeemed valid tickets.
+- Group bookings enquiry -> confirmed (20% deposit required, capacity
+  guarded) -> checked-in on the visit day -> completed, plus no-show
+  and deposit refunds that shrink as the visit approaches.
+- One payments ledger for ticket, membership, group-deposit and
+  refund money, with a revenue report by kind and method.
+- Schema migration 7 (ticket_types, membership_plans, members,
+  ticket_sales, group_bookings, admissions, payments).
+
 ## 0.6.0
 
 - Life-support equipment (pumps, filters, chillers, heaters, UV,

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reefly"
-version = "0.6.0"
-description = "Public aquarium operations CLI: exhibits, tanks, species, specimens, quarantine, water chemistry and life support"
+version = "0.7.0"
+description = "Public aquarium operations CLI: exhibits, tanks, species, specimens, quarantine, water chemistry, life support and visitors"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
