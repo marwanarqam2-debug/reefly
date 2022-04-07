@@ -17,6 +17,7 @@ from collections.abc import Callable
 from reefly import (
     __version__,
     equipment,
+    events,
     exhibits,
     feeding,
     groups,
@@ -531,6 +532,89 @@ def build_parser() -> argparse.ArgumentParser:
     payments = visitor_sub.add_parser("payments")
     payments.add_argument("--kind")
     payments.add_argument("--limit", type=int, default=100)
+
+    event = sub.add_parser("event", help="events, shows and bookings")
+    event_sub = event.add_subparsers(dest="action", required=True)
+    create = event_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--title", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--date", required=True, dest="event_date")
+    create.add_argument("--start-time", required=True)
+    create.add_argument("--duration-minutes", type=int, default=45)
+    create.add_argument("--capacity", type=int, default=50)
+    create.add_argument("--price", default="0")
+    create.add_argument("--member-price")
+    create.add_argument("--exhibit")
+    create.add_argument("--tank")
+    create.add_argument("--presenter", default="")
+    create.add_argument("--min-age", type=int, default=0)
+    create.add_argument("--description", default="")
+    series = event_sub.add_parser("series")
+    series.add_argument("code_prefix")
+    series.add_argument("--occurrences", type=int, required=True)
+    series.add_argument("--interval-days", type=int, default=7)
+    series.add_argument("--title", required=True)
+    series.add_argument("--kind", required=True)
+    series.add_argument("--date", required=True, dest="event_date")
+    series.add_argument("--start-time", required=True)
+    series.add_argument("--duration-minutes", type=int, default=45)
+    series.add_argument("--capacity", type=int, default=50)
+    series.add_argument("--price", default="0")
+    series.add_argument("--member-price")
+    series.add_argument("--exhibit")
+    series.add_argument("--tank")
+    series.add_argument("--presenter", default="")
+    series.add_argument("--min-age", type=int, default=0)
+    series.add_argument("--description", default="")
+    listing = event_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--kind")
+    listing.add_argument("--exhibit")
+    listing.add_argument("--presenter")
+    listing.add_argument("--from", dest="date_from")
+    listing.add_argument("--to", dest="date_to")
+    upcoming = event_sub.add_parser("upcoming")
+    upcoming.add_argument("--on")
+    upcoming.add_argument("--days", type=int, default=14)
+    show = event_sub.add_parser("show")
+    show.add_argument("code")
+    reschedule = event_sub.add_parser("reschedule")
+    reschedule.add_argument("code")
+    reschedule.add_argument("--date", required=True, dest="event_date")
+    reschedule.add_argument("--start-time")
+    reschedule.add_argument("--reason", default="")
+    cancel = event_sub.add_parser("cancel")
+    cancel.add_argument("code")
+    cancel.add_argument("--reason", required=True)
+    cancel.add_argument("--on")
+    complete = event_sub.add_parser("complete")
+    complete.add_argument("code")
+    complete.add_argument("--on")
+    book = event_sub.add_parser("book")
+    book.add_argument("code")
+    book.add_argument("--party-size", type=int, default=1)
+    book.add_argument("--name", default="")
+    book.add_argument("--email", default="")
+    book.add_argument("--member")
+    book.add_argument("--booked-on")
+    book.add_argument("--no-waitlist", action="store_true")
+    book.add_argument("--method", default="card")
+    bookings = event_sub.add_parser("bookings")
+    bookings.add_argument("--event")
+    bookings.add_argument("--status")
+    bookings.add_argument("--member")
+    cancel_booking = event_sub.add_parser("cancel-booking")
+    cancel_booking.add_argument("booking_id", type=int)
+    cancel_booking.add_argument("--on")
+    cancel_booking.add_argument("--reason", default="")
+    check_in = event_sub.add_parser("check-in")
+    check_in.add_argument("booking_id", type=int)
+    check_in.add_argument("--on")
+    check_in.add_argument("--actual-party-size", type=int)
+    report = event_sub.add_parser("report")
+    report.add_argument("--from", dest="date_from")
+    report.add_argument("--to", dest="date_to")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -1602,6 +1686,155 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                     ("paid_on", "ON"),
                     ("method", "METHOD"),
                 ],
+            )
+
+    if command == "event":
+        if args.action in ("create", "series"):
+            kwargs = dict(
+                title=args.title,
+                kind=args.kind,
+                event_date=args.event_date,
+                start_time=args.start_time,
+                duration_minutes=args.duration_minutes,
+                capacity=args.capacity,
+                price=args.price,
+                member_price=args.member_price,
+                exhibit_code=args.exhibit,
+                tank_code=args.tank,
+                presenter=args.presenter,
+                min_age=args.min_age,
+                description=args.description,
+            )
+            if args.action == "create":
+                return _one(events.create_event(store, actor, code=args.code, **kwargs))
+            return _one(
+                events.create_series(
+                    store,
+                    actor,
+                    code_prefix=args.code_prefix,
+                    occurrences=args.occurrences,
+                    interval_days=args.interval_days,
+                    **kwargs,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                events.list_events(
+                    store,
+                    status=args.status,
+                    kind=args.kind,
+                    exhibit_code=args.exhibit,
+                    presenter=args.presenter,
+                    date_from=args.date_from,
+                    date_to=args.date_to,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("title", "TITLE"),
+                    ("kind", "KIND"),
+                    ("event_date", "DATE"),
+                    ("start_time", "START"),
+                    ("presenter", "PRESENTER"),
+                    ("booked_seats", "BOOKED"),
+                    ("seats_left", "LEFT"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "upcoming":
+            return _rows(
+                events.upcoming_events(store, on=args.on, days=args.days),
+                [
+                    ("code", "CODE"),
+                    ("title", "TITLE"),
+                    ("kind", "KIND"),
+                    ("event_date", "DATE"),
+                    ("start_time", "START"),
+                    ("seats_left", "LEFT"),
+                ],
+            )
+        if args.action == "show":
+            return _one(events.event_summary(store, args.code))
+        if args.action == "reschedule":
+            return _one(
+                events.reschedule_event(
+                    store,
+                    actor,
+                    args.code,
+                    event_date=args.event_date,
+                    start_time=args.start_time,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "cancel":
+            return _one(
+                events.cancel_event(
+                    store,
+                    actor,
+                    args.code,
+                    reason=args.reason,
+                    cancelled_on=args.on,
+                )
+            )
+        if args.action == "complete":
+            return _one(events.complete_event(store, actor, args.code, on=args.on))
+        if args.action == "book":
+            return _one(
+                events.book_event(
+                    store,
+                    actor,
+                    event_code=args.code,
+                    party_size=args.party_size,
+                    name=args.name,
+                    email=args.email,
+                    member_code=args.member,
+                    booked_on=args.booked_on,
+                    allow_waitlist=not args.no_waitlist,
+                    method=args.method,
+                )
+            )
+        if args.action == "bookings":
+            return _rows(
+                events.list_bookings(
+                    store,
+                    event_code=args.event,
+                    status=args.status,
+                    member_code=args.member,
+                ),
+                [
+                    ("id", "ID"),
+                    ("event_code", "EVENT"),
+                    ("party_size", "PARTY"),
+                    ("name", "NAME"),
+                    ("member_code", "MEMBER"),
+                    ("total", "TOTAL"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "cancel-booking":
+            return _one(
+                events.cancel_booking(
+                    store,
+                    actor,
+                    args.booking_id,
+                    cancelled_on=args.on,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "check-in":
+            return _one(
+                events.check_in_booking(
+                    store,
+                    actor,
+                    args.booking_id,
+                    on=args.on,
+                    actual_party_size=args.actual_party_size,
+                )
+            )
+        if args.action == "report":
+            return _one(
+                events.events_report(
+                    store, date_from=args.date_from, date_to=args.date_to
+                )
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
