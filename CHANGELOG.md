@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.8.0
+
+- Events and shows (talks, feeding shows, tours, workshops,
+  encounters, late openings, sleepovers) in an exhibit or at a tank,
+  with presenter, start time and duration. Overlapping events in one
+  exhibit and double-booked presenters are refused; capacity cannot
+  exceed the exhibit's visitor capacity.
+- Bookings freeze unit price (member price for live members), fill to
+  capacity and overflow to a waitlist promoted in order -- skipping
+  parties that do not fit -- whenever seats free up, charging on
+  promotion. Booking refunds are 100% at two days' notice, 50% at
+  one, none on the day; cancelling an event refunds everyone fully.
+- Rescheduling re-checks clashes and carries bookings over;
+  completion turns unclaimed bookings into no-shows. Weekly series
+  create occurrences individually, skipping and reporting clashes.
+- Events report by kind with occupancy and revenue; event money flows
+  through the shared payments ledger.
+- Refactor: group bookings split from `visitors` into `groups`.
+- Schema migration 8 (events, event_bookings).
+
 ## 0.7.0
 
 - Visitor operations: ticket types by category with validity windows
