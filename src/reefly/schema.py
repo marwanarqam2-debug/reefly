@@ -672,4 +672,100 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        9,
+        """
+        CREATE TABLE breeding_groups (
+            code TEXT PRIMARY KEY,
+            species_code TEXT NOT NULL REFERENCES species (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            male_specimen_code TEXT REFERENCES specimens (code),
+            female_specimen_code TEXT REFERENCES specimens (code),
+            group_specimen_code TEXT REFERENCES specimens (code),
+            status TEXT NOT NULL DEFAULT 'conditioning'
+                CHECK (status IN ('conditioning', 'paired', 'resting',
+                                  'retired')),
+            rest_days INTEGER NOT NULL DEFAULT 30 CHECK (rest_days >= 0),
+            started_on TEXT NOT NULL,
+            last_spawned_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((male_specimen_code IS NOT NULL
+                    AND female_specimen_code IS NOT NULL
+                    AND group_specimen_code IS NULL)
+                   OR (male_specimen_code IS NULL
+                       AND female_specimen_code IS NULL
+                       AND group_specimen_code IS NOT NULL))
+        );
+        CREATE INDEX breeding_groups_species_idx
+            ON breeding_groups (species_code, status);
+
+        CREATE TABLE spawning_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_code TEXT NOT NULL REFERENCES breeding_groups (code),
+            spawned_on TEXT NOT NULL,
+            method TEXT NOT NULL DEFAULT 'natural'
+                CHECK (method IN ('natural', 'induced', 'strip-spawned',
+                                  'unknown')),
+            egg_count INTEGER CHECK (egg_count IS NULL OR egg_count >= 0),
+            fertilisation_percent REAL
+                CHECK (fertilisation_percent IS NULL
+                       OR fertilisation_percent BETWEEN 0 AND 100),
+            incubation_days INTEGER NOT NULL DEFAULT 7
+                CHECK (incubation_days >= 0),
+            expected_hatch_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'incubating'
+                CHECK (status IN ('incubating', 'hatched', 'failed',
+                                  'discarded')),
+            hatched_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX spawning_group_idx
+            ON spawning_events (group_code, spawned_on);
+        CREATE INDEX spawning_status_idx
+            ON spawning_events (status, expected_hatch_on);
+
+        CREATE TABLE cohorts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            spawning_id INTEGER NOT NULL REFERENCES spawning_events (id),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            stage TEXT NOT NULL DEFAULT 'larva'
+                CHECK (stage IN ('egg', 'larva', 'fry', 'juvenile',
+                                 'graduated', 'lost')),
+            initial_count INTEGER NOT NULL CHECK (initial_count >= 1),
+            current_count INTEGER NOT NULL CHECK (current_count >= 0),
+            hatched_on TEXT NOT NULL,
+            stage_changed_on TEXT NOT NULL,
+            graduated_specimen_code TEXT REFERENCES specimens (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (current_count <= initial_count)
+        );
+        CREATE INDEX cohorts_stage_idx ON cohorts (stage, species_code);
+        CREATE INDEX cohorts_tank_idx ON cohorts (tank_code, stage);
+
+        CREATE TABLE cohort_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cohort_id INTEGER NOT NULL REFERENCES cohorts (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('mortality', 'cull', 'transfer-out',
+                                'recount', 'graduation', 'stage')),
+            quantity INTEGER NOT NULL,
+            count_after INTEGER NOT NULL CHECK (count_after >= 0),
+            event_on TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX cohort_events_idx ON cohort_events (cohort_id, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
