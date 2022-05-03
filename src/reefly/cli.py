@@ -16,6 +16,7 @@ from collections.abc import Callable
 
 from reefly import (
     __version__,
+    breeding,
     equipment,
     events,
     exhibits,
@@ -615,6 +616,78 @@ def build_parser() -> argparse.ArgumentParser:
     report = event_sub.add_parser("report")
     report.add_argument("--from", dest="date_from")
     report.add_argument("--to", dest="date_to")
+
+    breed = sub.add_parser("breeding", help="breeding groups and spawning")
+    breed_sub = breed.add_subparsers(dest="action", required=True)
+    create = breed_sub.add_parser("group")
+    create.add_argument("code")
+    create.add_argument("--species", required=True)
+    create.add_argument("--tank", required=True)
+    create.add_argument("--male")
+    create.add_argument("--female")
+    create.add_argument("--group-specimen")
+    create.add_argument("--rest-days", type=int, default=30)
+    create.add_argument("--started-on")
+    create.add_argument("--notes", default="")
+    listing = breed_sub.add_parser("groups")
+    listing.add_argument("--status")
+    listing.add_argument("--species")
+    listing.add_argument("--tank")
+    show = breed_sub.add_parser("show")
+    show.add_argument("code")
+    status = breed_sub.add_parser("status")
+    status.add_argument("code")
+    status.add_argument("new_status")
+    status.add_argument("--reason", default="")
+    spawn = breed_sub.add_parser("spawn")
+    spawn.add_argument("code")
+    spawn.add_argument("--spawned-on")
+    spawn.add_argument("--method", default="natural")
+    spawn.add_argument("--egg-count", type=int)
+    spawn.add_argument("--fertilisation-percent", type=float)
+    spawn.add_argument("--incubation-days", type=int, default=7)
+    spawn.add_argument("--notes", default="")
+    spawnings = breed_sub.add_parser("spawnings")
+    spawnings.add_argument("--group")
+    spawnings.add_argument("--status")
+    hatch = breed_sub.add_parser("hatch")
+    hatch.add_argument("spawning_id", type=int)
+    hatch.add_argument("--larval-tank", required=True)
+    hatch.add_argument("--initial-count", type=int, required=True)
+    hatch.add_argument("--hatched-on")
+    hatch.add_argument("--notes", default="")
+    fail = breed_sub.add_parser("fail")
+    fail.add_argument("spawning_id", type=int)
+    fail.add_argument("--status", default="failed")
+    fail.add_argument("--reason", required=True)
+    breed_sub.add_parser("overdue-hatches")
+    breed_sub.add_parser("report")
+
+    cohort = sub.add_parser("cohort", help="larval cohorts")
+    cohort_sub = cohort.add_subparsers(dest="action", required=True)
+    listing = cohort_sub.add_parser("list")
+    listing.add_argument("--stage")
+    listing.add_argument("--species")
+    listing.add_argument("--tank")
+    show = cohort_sub.add_parser("show")
+    show.add_argument("cohort_id", type=int)
+    advance = cohort_sub.add_parser("advance")
+    advance.add_argument("cohort_id", type=int)
+    advance.add_argument("--stage", required=True)
+    advance.add_argument("--on")
+    advance.add_argument("--notes", default="")
+    adjust = cohort_sub.add_parser("adjust")
+    adjust.add_argument("cohort_id", type=int)
+    adjust.add_argument("--kind", required=True)
+    adjust.add_argument("--quantity", type=int, required=True)
+    adjust.add_argument("--on")
+    adjust.add_argument("--reason", required=True)
+    graduate = cohort_sub.add_parser("graduate")
+    graduate.add_argument("cohort_id", type=int)
+    graduate.add_argument("--specimen", required=True)
+    graduate.add_argument("--to", required=True)
+    graduate.add_argument("--quantity", type=int)
+    graduate.add_argument("--on")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -1834,6 +1907,172 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 events.events_report(
                     store, date_from=args.date_from, date_to=args.date_to
+                )
+            )
+
+    if command == "breeding":
+        if args.action == "group":
+            return _one(
+                breeding.create_group(
+                    store,
+                    actor,
+                    code=args.code,
+                    species_code=args.species,
+                    tank_code=args.tank,
+                    male_specimen_code=args.male,
+                    female_specimen_code=args.female,
+                    group_specimen_code=args.group_specimen,
+                    rest_days=args.rest_days,
+                    started_on=args.started_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "groups":
+            return _rows(
+                breeding.list_groups(
+                    store,
+                    status=args.status,
+                    species_code=args.species,
+                    tank_code=args.tank,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("species_code", "SPECIES"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("last_spawned_on", "LAST_SPAWN"),
+                ],
+            )
+        if args.action == "show":
+            return _one(breeding.group_summary(store, args.code))
+        if args.action == "status":
+            return _one(
+                breeding.set_group_status(
+                    store,
+                    actor,
+                    args.code,
+                    args.new_status,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "spawn":
+            return _one(
+                breeding.record_spawning(
+                    store,
+                    actor,
+                    args.code,
+                    spawned_on=args.spawned_on,
+                    method=args.method,
+                    egg_count=args.egg_count,
+                    fertilisation_percent=args.fertilisation_percent,
+                    incubation_days=args.incubation_days,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "spawnings":
+            return _rows(
+                breeding.list_spawnings(
+                    store, group_code=args.group, status=args.status
+                ),
+                [
+                    ("id", "ID"),
+                    ("group_code", "GROUP"),
+                    ("species_code", "SPECIES"),
+                    ("spawned_on", "SPAWNED"),
+                    ("egg_count", "EGGS"),
+                    ("expected_hatch_on", "HATCH_BY"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "hatch":
+            return _one(
+                breeding.hatch_spawning(
+                    store,
+                    actor,
+                    args.spawning_id,
+                    larval_tank_code=args.larval_tank,
+                    initial_count=args.initial_count,
+                    hatched_on=args.hatched_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "fail":
+            return _one(
+                breeding.fail_spawning(
+                    store,
+                    actor,
+                    args.spawning_id,
+                    status=args.status,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "overdue-hatches":
+            return _rows(
+                breeding.overdue_hatches(store),
+                [
+                    ("id", "ID"),
+                    ("group_code", "GROUP"),
+                    ("species_code", "SPECIES"),
+                    ("expected_hatch_on", "HATCH_BY"),
+                    ("days_overdue", "OVERDUE_D"),
+                ],
+            )
+        if args.action == "report":
+            return _one(breeding.breeding_report(store))
+    if command == "cohort":
+        if args.action == "list":
+            return _rows(
+                breeding.list_cohorts(
+                    store,
+                    stage=args.stage,
+                    species_code=args.species,
+                    tank_code=args.tank,
+                ),
+                [
+                    ("id", "ID"),
+                    ("species_code", "SPECIES"),
+                    ("tank_code", "TANK"),
+                    ("stage", "STAGE"),
+                    ("initial_count", "INITIAL"),
+                    ("current_count", "NOW"),
+                    ("survival_percent", "SURVIVAL_%"),
+                ],
+            )
+        if args.action == "show":
+            return _one(breeding.cohort_summary(store, args.cohort_id))
+        if args.action == "advance":
+            return _one(
+                breeding.advance_cohort(
+                    store,
+                    actor,
+                    args.cohort_id,
+                    stage=args.stage,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "adjust":
+            return _one(
+                breeding.adjust_cohort_count(
+                    store,
+                    actor,
+                    args.cohort_id,
+                    kind=args.kind,
+                    quantity=args.quantity,
+                    on=args.on,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "graduate":
+            return _one(
+                breeding.graduate_cohort(
+                    store,
+                    actor,
+                    args.cohort_id,
+                    specimen_code=args.specimen,
+                    destination_tank_code=args.to,
+                    quantity=args.quantity,
+                    on=args.on,
                 )
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
