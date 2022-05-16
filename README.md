@@ -53,6 +53,9 @@ reefly visitor revenue
 reefly event create FEED-1 --title "Reef feeding" --kind feeding-show \
     --date 2026-07-10 --start-time 11:00 --exhibit REEF --presenter Ana
 reefly event upcoming
+reefly breeding groups
+reefly cohort list
+reefly breeding report
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health

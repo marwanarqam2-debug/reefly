@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.9.0
+
+- Breeding groups: a sexed pair or a mixed group of resident
+  broodstock of one species in one tank, validated for species, tank,
+  sex role and maturity, with broodstock belonging to at most one
+  active group. Conditioning -> paired -> resting, with a rest period
+  after each spawn that the next spawning must respect.
+- Spawning events with method, egg count, fertilisation percent and
+  incubation days; overdue hatches surface, failure/discard needs a
+  reason, and hatching cannot exceed the egg count or land in a
+  wrong-salinity larval tank.
+- Larval cohorts counted through larva -> fry -> juvenile in order,
+  with mortality/cull/transfer-out/recount events carrying reasons,
+  survival always current over initial, and empty cohorts closing
+  as lost.
+- Graduation moves juveniles into a named specimen group through the
+  full placement rules (tank fit, incompatibility, bioload, minimum
+  group size) inside one transaction.
+- Breeding report by species and cohort stage with hatch success and
+  juvenile survival.
+- Schema migration 9 (breeding_groups, spawning_events, cohorts,
+  cohort_events).
+
 ## 0.8.0
 
 - Events and shows (talks, feeding shows, tours, workshops,
