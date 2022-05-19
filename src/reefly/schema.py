@@ -768,4 +768,127 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        10,
+        """
+        CREATE TABLE keepers (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'keeper'
+                CHECK (role IN ('senior-keeper', 'keeper', 'diver',
+                                'educator', 'technician', 'vet-tech',
+                                'manager')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'on-leave', 'inactive')),
+            hired_on TEXT NOT NULL,
+            dive_cert_level TEXT NOT NULL DEFAULT 'none'
+                CHECK (dive_cert_level IN ('none', 'open-water',
+                                           'advanced', 'rescue',
+                                           'divemaster')),
+            dive_cert_expires_on TEXT,
+            first_aid_expires_on TEXT,
+            max_weekly_hours REAL NOT NULL DEFAULT 40
+                CHECK (max_weekly_hours > 0 AND max_weekly_hours <= 80),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((dive_cert_level = 'none'
+                    AND dive_cert_expires_on IS NULL)
+                   OR (dive_cert_level != 'none'
+                       AND dive_cert_expires_on IS NOT NULL))
+        );
+        CREATE INDEX keepers_status_idx ON keepers (status, role);
+
+        CREATE TABLE keeper_shifts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            shift_date TEXT NOT NULL,
+            start_minute INTEGER NOT NULL
+                CHECK (start_minute BETWEEN 0 AND 1439),
+            end_minute INTEGER NOT NULL
+                CHECK (end_minute BETWEEN 1 AND 1440),
+            kind TEXT NOT NULL DEFAULT 'day'
+                CHECK (kind IN ('day', 'evening', 'night', 'on-call')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'completed', 'absent',
+                                  'cancelled')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (end_minute > start_minute)
+        );
+        CREATE INDEX keeper_shifts_keeper_idx
+            ON keeper_shifts (keeper_code, shift_date, status);
+        CREATE INDEX keeper_shifts_day_idx
+            ON keeper_shifts (shift_date, status);
+
+        CREATE TABLE keeper_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'general'
+                CHECK (kind IN ('feeding', 'water-test', 'cleaning',
+                                'dive', 'maintenance', 'health-check',
+                                'education', 'general')),
+            priority TEXT NOT NULL DEFAULT 'normal'
+                CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'in-progress', 'blocked',
+                                  'done', 'cancelled')),
+            keeper_code TEXT REFERENCES keepers (code),
+            tank_code TEXT REFERENCES tanks (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            due_on TEXT NOT NULL,
+            due_minute INTEGER
+                CHECK (due_minute IS NULL
+                       OR due_minute BETWEEN 0 AND 1439),
+            recurrence_days INTEGER
+                CHECK (recurrence_days IS NULL
+                       OR recurrence_days BETWEEN 1 AND 365),
+            blocked_reason TEXT NOT NULL DEFAULT '',
+            completed_on TEXT,
+            completed_by TEXT REFERENCES keepers (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX keeper_tasks_keeper_idx
+            ON keeper_tasks (keeper_code, status, due_on);
+        CREATE INDEX keeper_tasks_due_idx
+            ON keeper_tasks (status, due_on);
+
+        CREATE TABLE dive_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            buddy_code TEXT REFERENCES keepers (code),
+            dive_date TEXT NOT NULL,
+            start_minute INTEGER NOT NULL
+                CHECK (start_minute BETWEEN 0 AND 1439),
+            duration_minutes INTEGER NOT NULL DEFAULT 60
+                CHECK (duration_minutes BETWEEN 1 AND 240),
+            purpose TEXT NOT NULL DEFAULT 'cleaning'
+                CHECK (purpose IN ('cleaning', 'inspection', 'feeding',
+                                   'repair', 'survey')),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'completed', 'aborted')),
+            visibility_m REAL
+                CHECK (visibility_m IS NULL OR visibility_m >= 0),
+            water_temp_c REAL,
+            findings TEXT NOT NULL DEFAULT '',
+            abort_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (buddy_code IS NULL OR buddy_code != keeper_code)
+        );
+        CREATE INDEX dive_sessions_tank_idx
+            ON dive_sessions (tank_code, dive_date, status);
+        CREATE INDEX dive_sessions_keeper_idx
+            ON dive_sessions (keeper_code, dive_date, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

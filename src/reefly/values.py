@@ -155,3 +155,22 @@ def percent(part: float, whole: float) -> float:
     if whole == 0:
         return 0.0
     return round(100.0 * part / whole, 1)
+
+
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def parse_time_minutes(value: str, field: str = "time") -> int:
+    """Parse an ``HH:MM`` 24-hour time into minutes after midnight."""
+    match = TIME_RE.match(value.strip())
+    if match is None:
+        raise ValidationError(
+            f"{field} must be a 24-hour time (HH:MM); got {value!r}",
+            code="invalid_time",
+        )
+    return int(match.group(1)) * 60 + int(match.group(2))
+
+
+def format_minutes(minutes: int) -> str:
+    """Render minutes after midnight back as ``HH:MM``."""
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
