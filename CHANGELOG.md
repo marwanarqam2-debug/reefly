@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.10.0
+
+- Keeper operations: staff records with role (senior-keeper, keeper,
+  diver, educator, technician, vet-tech, manager), dive certification
+  level and expiry, first-aid expiry and a contracted weekly-hours cap.
+  Certification renewal and an expiring-certifications report; a keeper
+  with open tasks cannot go on leave or inactive.
+- Shifts checked for same-day overlap, a minimum 8-hour rest either
+  side of midnight, the weekly-hours cap and the hire date; roster and
+  weekly-hours/utilisation reports.
+- Keeper tasks (feeding, water-test, cleaning, dive, maintenance,
+  health-check, education, general) with priority, tank/exhibit target
+  and due time. Dive tasks need a certification live on the due date;
+  completion by a non-assignee needs a senior role; blocked/cancelled
+  need reasons; completing a recurring task spawns its next occurrence
+  (counted from completion when late). Overdue and workload reports.
+- Dive/cleaning sessions: certified diver, certified buddy required in
+  tanks of 50,000 litres or more, no keeper in two tanks at once,
+  completion records visibility, water temperature and findings, abort
+  needs a reason, and a per-tank dive-effort report.
+- Schema migration 10 (keepers, keeper_shifts, keeper_tasks,
+  dive_sessions).
+
 ## 0.9.0
 
 - Breeding groups: a sexed pair or a mixed group of resident

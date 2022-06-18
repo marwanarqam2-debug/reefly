@@ -2,7 +2,8 @@
 
 Public aquarium operations from the command line: exhibits, tanks,
 species profiles, specimens, quarantine, water chemistry, feeding,
-health, life-support equipment, visitor operations and reporting --
+health, life-support equipment, visitor operations, keeper
+operations and reporting --
 in one stdlib-only Python CLI backed by SQLite.
 
 Reefly is built for the people who keep animals alive: aquarists,
@@ -56,6 +57,16 @@ reefly event upcoming
 reefly breeding groups
 reefly cohort list
 reefly breeding report
+reefly keeper create BEN --name "Ben Diver" --role diver \
+    --dive-cert-level rescue --dive-cert-expires-on 2027-01-01
+reefly shift schedule --keeper BEN --date 2026-07-10 \
+    --start-time 08:00 --end-time 16:00 --exhibit REEF
+reefly task create --title "Scrub reef glass" --kind dive \
+    --keeper BEN --tank REEF-1 --due-on 2026-07-10 --recurrence-days 7
+reefly task overdue
+reefly dive plan --tank REEF-1 --keeper BEN --buddy ANA \
+    --date 2026-07-10 --start-time 10:00
+reefly dive report
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health

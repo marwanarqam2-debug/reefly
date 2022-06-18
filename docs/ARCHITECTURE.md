@@ -43,3 +43,11 @@ a published percentage policy by distance from the validity window.
 Every money movement lands in the `payments` ledger (signed cents),
 so revenue is one grouped sum and refunds are negative rows, never
 edits to the original sale beyond its status.
+
+## Keeper operations
+
+Keepers carry role and dive/first-aid certification expiries. The
+certification check is date-based (live on the task's due date or the
+dive date), shifts enforce overlap, minimum rest and the weekly-hours
+cap inside the scheduling transaction, and recurring tasks spawn their
+next occurrence atomically on completion.
