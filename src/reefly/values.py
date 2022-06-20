@@ -174,3 +174,18 @@ def parse_time_minutes(value: str, field: str = "time") -> int:
 def format_minutes(minutes: int) -> str:
     """Render minutes after midnight back as ``HH:MM``."""
     return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def add_months(day: str, months: int) -> str:
+    """Add calendar months to an ISO date, clamping the day of month."""
+    parsed = date.fromisoformat(day)
+    total = (parsed.year * 12 + parsed.month - 1) + months
+    year, month = divmod(total, 12)
+    month += 1
+    # Last day of the target month.
+    if month == 12:
+        next_month = date(year + 1, 1, 1)
+    else:
+        next_month = date(year, month + 1, 1)
+    last_day = (next_month - date(year, month, 1)).days
+    return date(year, month, min(parsed.day, last_day)).isoformat()

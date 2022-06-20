@@ -891,4 +891,120 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        11,
+        """
+        CREATE TABLE donors (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'individual'
+                CHECK (kind IN ('individual', 'household', 'business',
+                                'foundation')),
+            email TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '',
+            anonymous INTEGER NOT NULL DEFAULT 0
+                CHECK (anonymous IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'inactive')),
+            joined_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE campaigns (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            goal_cents INTEGER NOT NULL CHECK (goal_cents > 0),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'closed')),
+            purpose TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (ends_on IS NULL OR ends_on >= starts_on)
+        );
+
+        CREATE TABLE pledges (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            donor_code TEXT NOT NULL REFERENCES donors (code),
+            campaign_code TEXT REFERENCES campaigns (code),
+            total_cents INTEGER NOT NULL CHECK (total_cents > 0),
+            instalment_cents INTEGER NOT NULL
+                CHECK (instalment_cents > 0
+                       AND instalment_cents <= total_cents),
+            frequency TEXT NOT NULL DEFAULT 'monthly'
+                CHECK (frequency IN ('monthly', 'quarterly', 'annual')),
+            starts_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed', 'cancelled',
+                                  'defaulted')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX pledges_donor_idx ON pledges (donor_code, status);
+
+        CREATE TABLE sponsorships (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            donor_code TEXT NOT NULL REFERENCES donors (code),
+            specimen_code TEXT REFERENCES specimens (code),
+            tank_code TEXT REFERENCES tanks (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            monthly_cents INTEGER NOT NULL CHECK (monthly_cents > 0),
+            term_months INTEGER NOT NULL
+                CHECK (term_months BETWEEN 1 AND 60),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            last_paid_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'lapsed', 'cancelled',
+                                  'completed')),
+            exclusive INTEGER NOT NULL DEFAULT 0
+                CHECK (exclusive IN (0, 1)),
+            recognition_name TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((specimen_code IS NOT NULL) + (tank_code IS NOT NULL)
+                   + (exhibit_code IS NOT NULL) = 1)
+        );
+        CREATE INDEX sponsorships_donor_idx
+            ON sponsorships (donor_code, status);
+        CREATE INDEX sponsorships_due_idx
+            ON sponsorships (status, next_due_on);
+
+        CREATE TABLE donations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            receipt_number TEXT NOT NULL UNIQUE,
+            donor_code TEXT REFERENCES donors (code),
+            campaign_code TEXT REFERENCES campaigns (code),
+            pledge_id INTEGER REFERENCES pledges (id),
+            sponsorship_id INTEGER REFERENCES sponsorships (id),
+            kind TEXT NOT NULL DEFAULT 'one-off'
+                CHECK (kind IN ('one-off', 'pledge-instalment',
+                                'sponsorship')),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            donated_on TEXT NOT NULL,
+            method TEXT NOT NULL DEFAULT 'card'
+                CHECK (method IN ('cash', 'card', 'online', 'transfer')),
+            status TEXT NOT NULL DEFAULT 'received'
+                CHECK (status IN ('received', 'refunded')),
+            refund_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX donations_donor_idx
+            ON donations (donor_code, status, donated_on);
+        CREATE INDEX donations_campaign_idx
+            ON donations (campaign_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
