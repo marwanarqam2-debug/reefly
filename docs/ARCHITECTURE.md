@@ -51,3 +51,11 @@ certification check is date-based (live on the task's due date or the
 dive date), shifts enforce overlap, minimum rest and the weekly-hours
 cap inside the scheduling transaction, and recurring tasks spawn their
 next occurrence atomically on completion.
+
+## Giving
+
+Donations, pledge instalments and sponsorship payments all write a
+`donations` row with a sequential receipt and a matching `payments`
+ledger row in the same transaction; refunds add a negative ledger row.
+Campaign windows and sponsorship exclusivity are checked inside that
+transaction, and anonymous donors are masked at render/report time.

@@ -3,7 +3,7 @@
 Public aquarium operations from the command line: exhibits, tanks,
 species profiles, specimens, quarantine, water chemistry, feeding,
 health, life-support equipment, visitor operations, keeper
-operations and reporting --
+operations, giving and reporting --
 in one stdlib-only Python CLI backed by SQLite.
 
 Reefly is built for the people who keep animals alive: aquarists,
@@ -67,6 +67,13 @@ reefly task overdue
 reefly dive plan --tank REEF-1 --keeper BEN --buddy ANA \
     --date 2026-07-10 --start-time 10:00
 reefly dive report
+reefly donor create PAT --name "Pat Patron"
+reefly campaign create REEF26 --name "Save the Reef" --goal 10000.00
+reefly campaign status REEF26 active
+reefly donation record --amount 100.00 --donor PAT --campaign REEF26
+reefly pledge create --donor PAT --total 600.00 --instalment 100.00
+reefly sponsorship create --donor PAT --monthly 25.00 --tank REEF-1
+reefly giving report
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health

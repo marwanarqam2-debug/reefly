@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.11.0
+
+- Giving: donors (individual/household/business/foundation, anonymous
+  flag honoured in every recognition report), fundraising campaigns
+  with goal and window (draft -> active -> closed; donations only to an
+  active campaign inside its window), and donations with sequential
+  receipt numbers landing in the shared payments ledger. Refunds are
+  negative ledger rows with a reason, never edits.
+- Pledges paid in monthly/quarterly/annual instalments: the schedule is
+  derived from start date and frequency (final instalment shrinks),
+  payments cannot overrun the pledged total, completion is automatic,
+  and overdue pledges report expected-vs-received shortfall.
+- Sponsorships of one specimen, tank or exhibit for a monthly amount
+  over a fixed term: exclusive sponsorships block any other active
+  sponsorship of the target, payments advance the next due date and
+  complete the term, unpaid sponsorships lapse after a 30-day grace
+  period, and renewal extends lapsed/completed/active sponsorships.
+- Giving report by kind and campaign with top donors (anonymous donors
+  masked) and active pledge/sponsorship commitments.
+- Schema migration 11 (donors, campaigns, pledges, sponsorships,
+  donations).
+
 ## 0.10.0
 
 - Keeper operations: staff records with role (senior-keeper, keeper,
