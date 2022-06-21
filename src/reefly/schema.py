@@ -1007,4 +1007,101 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        12,
+        """
+        CREATE TABLE permits (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('animal-collection', 'water-discharge',
+                                'food-service', 'fire-safety', 'building',
+                                'transport', 'other')),
+            authority TEXT NOT NULL,
+            reference_number TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'expired',
+                                  'revoked')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            renewal_lead_days INTEGER NOT NULL DEFAULT 60
+                CHECK (renewal_lead_days BETWEEN 0 AND 730),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (expires_on > issued_on),
+            UNIQUE (authority, reference_number)
+        );
+        CREATE INDEX permits_expiry_idx ON permits (status, expires_on);
+
+        CREATE TABLE inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('internal', 'external', 'regulatory',
+                                'accreditation')),
+            inspector_name TEXT NOT NULL,
+            organisation TEXT NOT NULL DEFAULT '',
+            scheduled_on TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            permit_code TEXT REFERENCES permits (code),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'in-progress', 'completed',
+                                  'cancelled')),
+            result TEXT
+                CHECK (result IS NULL
+                       OR result IN ('pass', 'conditional', 'fail')),
+            score_percent REAL
+                CHECK (score_percent IS NULL
+                       OR score_percent BETWEEN 0 AND 100),
+            completed_on TEXT,
+            summary TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX inspections_schedule_idx
+            ON inspections (status, scheduled_on);
+
+        CREATE TABLE inspection_findings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            inspection_id INTEGER NOT NULL REFERENCES inspections (id),
+            severity TEXT NOT NULL
+                CHECK (severity IN ('minor', 'major', 'critical')),
+            area TEXT NOT NULL,
+            description TEXT NOT NULL,
+            tank_code TEXT REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'corrected', 'accepted-risk')),
+            raised_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            corrected_on TEXT,
+            corrected_by TEXT NOT NULL DEFAULT '',
+            evidence TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= raised_on)
+        );
+        CREATE INDEX findings_status_idx
+            ON inspection_findings (status, severity, due_on);
+        CREATE INDEX findings_inspection_idx
+            ON inspection_findings (inspection_id, status);
+
+        CREATE TABLE finding_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            finding_id INTEGER NOT NULL REFERENCES inspection_findings (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('raised', 'extension', 'correction',
+                                'acceptance')),
+            event_on TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX finding_events_idx ON finding_events (finding_id, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
