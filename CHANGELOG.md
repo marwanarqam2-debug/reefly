@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.12.0
+
+- Compliance: permits (animal-collection, water-discharge, food-service,
+  fire-safety, building, transport) with issuing authority, unique
+  reference per authority, expiry and per-permit renewal lead time.
+  Renewal extends and reactivates; suspended/revoked need reasons;
+  lapsed permits sweep to expired; expiring report flags days left.
+- Inspections (internal/external/regulatory/accreditation) scheduled
+  against an exhibit or permit, started, completed with result and
+  score (score required for non-internal, summary required for a fail),
+  or cancelled. A pass is refused while a critical finding is open,
+  and a critical finding raised after a pass downgrades it to
+  conditional.
+- Findings graded minor/major/critical with default correction
+  deadlines (90/30/7 days), tank targeting, correction with evidence,
+  extensions capped by severity, risk acceptance for minor/major only,
+  a full per-finding event log, overdue listing and repeat-finding
+  detection by area/tank across inspections.
+- Compliance status roll-up (bad permits, open critical findings,
+  overdue findings, open critical water alerts, inspections due within
+  30 days) and a compliance report with correction rate and average
+  correction time.
+- Schema migration 12 (permits, inspections, inspection_findings,
+  finding_events).
+
 ## 0.11.0
 
 - Giving: donors (individual/household/business/foundation, anonymous

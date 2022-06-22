@@ -59,3 +59,11 @@ Donations, pledge instalments and sponsorship payments all write a
 ledger row in the same transaction; refunds add a negative ledger row.
 Campaign windows and sponsorship exclusivity are checked inside that
 transaction, and anonymous donors are masked at render/report time.
+
+## Compliance
+
+Permits, inspections and findings form one chain: an inspection may be
+scheduled against the permit it audits, findings carry severity-based
+correction deadlines, and the compliance status is a pure roll-up over
+permits, findings and open critical water alerts -- no cached state to
+drift.

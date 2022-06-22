@@ -3,7 +3,7 @@
 Public aquarium operations from the command line: exhibits, tanks,
 species profiles, specimens, quarantine, water chemistry, feeding,
 health, life-support equipment, visitor operations, keeper
-operations, giving and reporting --
+operations, giving, compliance and reporting --
 in one stdlib-only Python CLI backed by SQLite.
 
 Reefly is built for the people who keep animals alive: aquarists,
@@ -74,6 +74,14 @@ reefly donation record --amount 100.00 --donor PAT --campaign REEF26
 reefly pledge create --donor PAT --total 600.00 --instalment 100.00
 reefly sponsorship create --donor PAT --monthly 25.00 --tank REEF-1
 reefly giving report
+reefly permit create ZOO-1 --name "Zoo licence" --kind animal-collection \
+    --authority "City Council" --reference CC-1 \
+    --issued-on 2026-01-01 --expires-on 2027-01-01
+reefly permit expiring
+reefly inspection schedule --kind regulatory --inspector "Dr Rao" \
+    --date 2026-07-15 --permit ZOO-1
+reefly finding overdue
+reefly compliance status
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health
