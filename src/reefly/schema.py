@@ -1104,4 +1104,118 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        13,
+        """
+        CREATE TABLE products (
+            sku TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('retail', 'cafe')),
+            price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+            reorder_level INTEGER NOT NULL DEFAULT 0
+                CHECK (reorder_level >= 0),
+            expires_on TEXT,
+            perishable INTEGER NOT NULL DEFAULT 0
+                CHECK (perishable IN (0, 1)),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX products_category_idx ON products (category, active);
+        CREATE INDEX products_expiry_idx ON products (expires_on, active);
+
+        CREATE TABLE stock_adjustments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sku TEXT NOT NULL REFERENCES products (sku),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('restock', 'shrinkage', 'waste',
+                                'correction')),
+            delta INTEGER NOT NULL CHECK (delta != 0),
+            unit_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents >= 0),
+            stock_after INTEGER NOT NULL CHECK (stock_after >= 0),
+            reason TEXT NOT NULL,
+            adjusted_on TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX stock_adjustments_sku_idx
+            ON stock_adjustments (sku, adjusted_on);
+        CREATE INDEX stock_adjustments_kind_idx
+            ON stock_adjustments (kind, adjusted_on);
+
+        CREATE TABLE retail_sales (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            receipt_number TEXT NOT NULL UNIQUE,
+            sold_on TEXT NOT NULL,
+            member_code TEXT REFERENCES members (code),
+            discount_percent INTEGER NOT NULL DEFAULT 0
+                CHECK (discount_percent BETWEEN 0 AND 50),
+            discount_reason TEXT NOT NULL DEFAULT '',
+            subtotal_cents INTEGER NOT NULL CHECK (subtotal_cents >= 0),
+            discount_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (discount_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            margin_cents INTEGER NOT NULL,
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            method TEXT NOT NULL DEFAULT 'card'
+                CHECK (method IN ('cash', 'card', 'online', 'transfer')),
+            status TEXT NOT NULL DEFAULT 'completed'
+                CHECK (status IN ('completed', 'partially-refunded',
+                                  'refunded')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (discount_cents <= subtotal_cents),
+            CHECK (total_cents = subtotal_cents - discount_cents),
+            CHECK (refund_cents <= total_cents)
+        );
+        CREATE INDEX retail_sales_day_idx ON retail_sales (sold_on, status);
+        CREATE INDEX retail_sales_member_idx ON retail_sales (member_code);
+
+        CREATE TABLE retail_sale_lines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sale_id INTEGER NOT NULL REFERENCES retail_sales (id),
+            sku TEXT NOT NULL REFERENCES products (sku),
+            category TEXT NOT NULL CHECK (category IN ('retail', 'cafe')),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            refunded_quantity INTEGER NOT NULL DEFAULT 0
+                CHECK (refunded_quantity >= 0),
+            unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+            unit_cost_cents INTEGER NOT NULL CHECK (unit_cost_cents >= 0),
+            perishable INTEGER NOT NULL DEFAULT 0
+                CHECK (perishable IN (0, 1)),
+            expires_on TEXT,
+            created_at TEXT NOT NULL,
+            UNIQUE (sale_id, sku),
+            CHECK (refunded_quantity <= quantity)
+        );
+        CREATE INDEX retail_lines_sku_idx ON retail_sale_lines (sku);
+        CREATE INDEX retail_lines_sale_idx ON retail_sale_lines (sale_id);
+
+        CREATE TABLE retail_refunds (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sale_id INTEGER NOT NULL REFERENCES retail_sales (id),
+            refunded_on TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents >= 0),
+            units INTEGER NOT NULL CHECK (units >= 1),
+            restocked_units INTEGER NOT NULL DEFAULT 0
+                CHECK (restocked_units >= 0),
+            reason TEXT NOT NULL,
+            method TEXT NOT NULL DEFAULT 'card'
+                CHECK (method IN ('cash', 'card', 'online', 'transfer')),
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX retail_refunds_sale_idx ON retail_refunds (sale_id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
