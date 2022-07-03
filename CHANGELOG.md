@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.13.0
+
+- Retail and cafe: products (SKU, retail/cafe category, price and unit
+  cost in cents, stock, reorder level, optional expiry/perishable flag,
+  active flag) with price updates, reasoned restocks (optionally setting
+  a new expiry), shrinkage/waste/correction adjustments that cannot take
+  stock negative, and deactivation that blocks selling.
+- Multi-line sales snapshot unit price/cost per line, refuse inactive,
+  expired or out-of-stock lines, merge repeated SKUs, apply a live
+  member's plan discount automatically (capped at 50%; manual discounts
+  above 20% need a reason), and write a `retail` row to the shared
+  payments ledger under a sequential `RET-` receipt.
+- Full and per-line partial refunds with a reason: amounts are
+  proportional to the discounted total so a full refund returns it
+  exactly, non-perishable unexpired lines restock while perishable or
+  expired lines do not, and the ledger gets a negative row. Sale status
+  moves completed -> partially-refunded -> refunded.
+- Reports: low stock, expiring/expired stock with value at cost, net
+  sales by day/category/product with revenue, COGS, margin percent and
+  best sellers, and a shrinkage/waste report valued at unit cost.
+- Schema migration 13 (products, stock_adjustments, retail_sales,
+  retail_sale_lines, retail_refunds).
+
 ## 0.12.0
 
 - Compliance: permits (animal-collection, water-discharge, food-service,

@@ -67,3 +67,15 @@ scheduled against the permit it audits, findings carry severity-based
 correction deadlines, and the compliance status is a pure roll-up over
 permits, findings and open critical water alerts -- no cached state to
 drift.
+
+## Retail and cafe
+
+Products carry price, unit cost, stock, a reorder level and an optional
+expiry; perishable lines cannot be sold after expiry and are never
+restocked from a refund. Sales snapshot unit price/cost per line,
+decrement stock and write a `retail` payments-ledger row under a
+sequential receipt; refunds are negative ledger rows against the same
+receipt and restock only non-perishable, unexpired lines. A live
+member's plan discount applies automatically (capped at 50%); manual
+discounts above 20% need a reason. Stock otherwise moves only through
+reasoned restock/shrinkage/waste/correction adjustments.

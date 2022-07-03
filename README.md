@@ -3,7 +3,7 @@
 Public aquarium operations from the command line: exhibits, tanks,
 species profiles, specimens, quarantine, water chemistry, feeding,
 health, life-support equipment, visitor operations, keeper
-operations, giving, compliance and reporting --
+operations, giving, compliance, retail/cafe and reporting --
 in one stdlib-only Python CLI backed by SQLite.
 
 Reefly is built for the people who keep animals alive: aquarists,
@@ -82,6 +82,12 @@ reefly inspection schedule --kind regulatory --inspector "Dr Rao" \
     --date 2026-07-15 --permit ZOO-1
 reefly finding overdue
 reefly compliance status
+reefly product create PLUSH --name "Clownfish plush" --price 20.00 --cost 8.00 --stock 25
+reefly product create SANDWICH --name "Tuna sandwich" --category cafe --price 9.50 --cost 4.00 --stock 12 --expires-on 2026-07-11
+reefly sale create --line PLUSH:1 --line SANDWICH:2
+reefly retail report
+reefly retail low-stock
+reefly retail expiring --days 3
 reefly tank show REEF-1
 reefly --json exhibit list
 reefly health
