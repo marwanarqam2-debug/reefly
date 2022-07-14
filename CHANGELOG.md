@@ -3,6 +3,32 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.14.0
+
+- Backup: consistent SQLite backup via the online backup API to a
+  `0600` file (overwrite refused without `--force`), with a JSON
+  manifest sidecar recording schema version, per-table row counts,
+  size, sha256, actor and creation time, plus an audit row in the
+  source database.
+- `backup verify` opens read-only and checks integrity, schema version
+  (newer-than-supported is a stable `schema_too_new` failure), foreign
+  keys and the manifest hash; failures exit 1. `backup restore`
+  verifies first and only writes into a new/empty target unless
+  `--force`, restoring with `0600` permissions.
+- Export: deterministic JSON (format version, schema version,
+  exported-at, per-table counts, rows in key order, tables in
+  foreign-key-safe order) for all tables or one `--table`, to a `0600`
+  file or stdout. Import validates format/schema version, table and
+  column names, scalar values and declared counts; it refuses a
+  non-empty database unless `--force` wipes and replaces in one
+  transaction, inserts in foreign-key order, verifies counts and
+  foreign keys, and writes an audit row. Round-trip tested.
+- Audit trail: `audit list` filters by actor, action, entity, code and
+  since/until window (newest first), `audit show` fetches one entry,
+  and `audit summary` counts entries by actor, action and entity. The
+  legacy flat `audit --entity/--code` form still works.
+- No schema change.
+
 ## 0.13.0
 
 - Retail and cafe: products (SKU, retail/cafe category, price and unit

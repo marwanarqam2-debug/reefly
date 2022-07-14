@@ -90,6 +90,11 @@ reefly retail low-stock
 reefly retail expiring --days 3
 reefly tank show REEF-1
 reefly --json exhibit list
+reefly backup create /var/backups/reefly.db
+reefly backup verify /var/backups/reefly.db
+reefly export --output reefly-export.json
+reefly audit list --actor keeper-ana --since 2026-07-01
+reefly audit summary
 reefly health
 ```
 

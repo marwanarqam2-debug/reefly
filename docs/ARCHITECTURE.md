@@ -79,3 +79,16 @@ receipt and restock only non-perishable, unexpired lines. A live
 member's plan discount applies automatically (capped at 50%); manual
 discounts above 20% need a reason. Stock otherwise moves only through
 reasoned restock/shrinkage/waste/correction adjustments.
+
+## Backup, export/import and audit
+
+Backups use the SQLite online backup API into a `0600` file with a JSON
+manifest sidecar (schema version, table counts, size, sha256); verify
+opens read-only and checks integrity, schema version, foreign keys and
+the manifest hash, and restore verifies before writing into a new/empty
+target. Export is deterministic JSON with format/schema versions and
+tables in foreign-key-safe order; import validates format, schema,
+tables, columns and counts, refuses a non-empty database unless forced
+(wipe-and-replace in one transaction), and verifies counts and foreign
+keys before committing. The audit trail is queryable by actor, action,
+entity, code and time window, with per-actor/action/entity summaries.
