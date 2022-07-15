@@ -18,6 +18,7 @@ from reefly import (
     __version__,
     breeding,
     compliance,
+    digest,
     equipment,
     events,
     exhibits,
@@ -1127,6 +1128,17 @@ def build_parser() -> argparse.ArgumentParser:
     waste.add_argument("--from", dest="date_from")
     waste.add_argument("--to", dest="date_to")
 
+    digest_cmd = sub.add_parser("digest", help="operations digest")
+    digest_cmd.add_argument("--date")
+    digest_cmd.add_argument("--top", type=int, default=5)
+    digest_sub = digest_cmd.add_subparsers(dest="action", required=False)
+    today = digest_sub.add_parser("today")
+    today.add_argument("--date")
+    today.add_argument("--top", type=int, default=5)
+    week = digest_sub.add_parser("week")
+    week.add_argument("--days", type=int, default=7)
+    week.add_argument("--to")
+
     backup = sub.add_parser("backup", help="database backup and restore")
     backup_sub = backup.add_subparsers(dest="action", required=True)
     create = backup_sub.add_parser("create")
@@ -1218,6 +1230,12 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             "healthy": integrity == "ok" and not fk,
         }
         return payload, key_values(list(payload.items()))
+    if command == "digest":
+        if getattr(args, "action", None) == "week":
+            payload = digest.range_digest(store, end=args.to, days=args.days)
+            return payload, digest.render_range(payload)
+        payload = digest.daily_digest(store, on=args.date, top=args.top)
+        return payload, digest.render_daily(payload)
     if command == "backup":
         if args.action == "create":
             return _one(ops.create_backup(store, actor, args.path, force=args.force))
