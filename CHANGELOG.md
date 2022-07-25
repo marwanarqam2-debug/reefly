@@ -3,6 +3,32 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.15.0
+
+- Operations digest: `digest today` / `digest --date` is one
+  cross-domain snapshot for a date, built from each domain's own
+  due/open queries: open water alerts by severity and water tests due,
+  feeding due/overdue, health checks and treatment doses due,
+  quarantine releases due, equipment maintenance due and equipment
+  down (critical flagged), keeper tasks overdue and due today, dives
+  planned, events today, admissions/tickets/memberships and revenue
+  for the day, retail sales with low-stock and expiring counts,
+  compliance (permits expiring or not live, overdue and open critical
+  findings), and breeding (overdue hatches, low-survival cohorts).
+  Each section carries a count and top items (`--top`).
+- Overall status with documented rules: `critical` for an open
+  critical water alert, critical equipment down, an open critical
+  finding or a non-live permit; `attention` for anything else due or
+  overdue; otherwise `ok`, with the reasons listed.
+- `digest week --days N` rolls up the window: revenue by kind
+  (tickets, memberships, events, retail, donations, deposits,
+  refunds) and net from the payments ledger, water alerts
+  opened/resolved and tests taken, tasks completed and overdue at the
+  end, visitors admitted, tickets/memberships sold, events held,
+  retail units and margin, donations, new specimens and deaths,
+  quarantine intakes/releases, and findings opened/corrected.
+- Text and `--json` rendering. No schema change.
+
 ## 0.14.0
 
 - Backup: consistent SQLite backup via the online backup API to a

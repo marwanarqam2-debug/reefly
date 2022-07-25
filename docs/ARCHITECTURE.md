@@ -92,3 +92,15 @@ tables, columns and counts, refuses a non-empty database unless forced
 (wipe-and-replace in one transaction), and verifies counts and foreign
 keys before committing. The audit trail is queryable by actor, action,
 entity, code and time window, with per-actor/action/entity summaries.
+
+## Operations digest
+
+`digest today` (or `digest --date`) is a read-only roll-up that reuses
+each domain's due/open queries -- water, feeding, health, quarantine,
+equipment, keepers, events, visitors, retail, compliance and breeding
+-- into counted sections with top items and one status line: `critical`
+for open critical water alerts, critical equipment down, open critical
+findings or non-live permits; `attention` for anything else due or
+overdue; otherwise `ok`. `digest week --days N` rolls revenue by kind
+from the payments ledger plus alerts, tasks, visitors, specimens,
+quarantine movement and findings over the window.

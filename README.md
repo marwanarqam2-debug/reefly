@@ -95,6 +95,8 @@ reefly backup verify /var/backups/reefly.db
 reefly export --output reefly-export.json
 reefly audit list --actor keeper-ana --since 2026-07-01
 reefly audit summary
+reefly digest today
+reefly digest week --days 7
 reefly health
 ```
 
