@@ -1218,4 +1218,134 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        14,
+        """
+        CREATE TABLE institutions (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('aquarium', 'zoo', 'research', 'breeder',
+                                'rescue', 'supplier', 'other')),
+            country TEXT NOT NULL DEFAULT '',
+            contact_name TEXT NOT NULL DEFAULT '',
+            contact_email TEXT NOT NULL DEFAULT '',
+            accreditation_expires_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'blocked')),
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX institutions_status_idx ON institutions (status, kind);
+
+        CREATE TABLE acquisitions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            species_code TEXT NOT NULL REFERENCES species (code),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            source_kind TEXT NOT NULL
+                CHECK (source_kind IN ('purchase', 'donation', 'loan-in',
+                                       'exchange', 'rescue',
+                                       'confiscation', 'bred')),
+            institution_code TEXT REFERENCES institutions (code),
+            unit_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents >= 0),
+            transport_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (transport_cost_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'proposed'
+                CHECK (status IN ('proposed', 'approved', 'ordered',
+                                  'in-transit', 'arrived', 'completed',
+                                  'rejected', 'cancelled')),
+            proposed_by TEXT NOT NULL,
+            proposed_on TEXT NOT NULL,
+            rationale TEXT NOT NULL DEFAULT '',
+            permit_reference TEXT NOT NULL DEFAULT '',
+            destination_tank_code TEXT REFERENCES tanks (code),
+            quarantine_tank_code TEXT REFERENCES tanks (code),
+            expected_on TEXT,
+            decided_by TEXT,
+            decided_on TEXT,
+            decision_reason TEXT NOT NULL DEFAULT '',
+            shipped_on TEXT,
+            arrived_on TEXT,
+            specimen_code TEXT REFERENCES specimens (code),
+            return_due_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX acquisitions_status_idx
+            ON acquisitions (status, expected_on);
+        CREATE INDEX acquisitions_species_idx
+            ON acquisitions (species_code, status);
+        CREATE INDEX acquisitions_destination_idx
+            ON acquisitions (destination_tank_code, status);
+
+        CREATE TABLE acquisition_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            acquisition_id INTEGER NOT NULL REFERENCES acquisitions (id),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX acquisition_events_idx
+            ON acquisition_events (acquisition_id, id);
+
+        CREATE TABLE deaccessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('loan-out', 'transfer-out', 'release',
+                                'return')),
+            institution_code TEXT REFERENCES institutions (code),
+            status TEXT NOT NULL DEFAULT 'proposed'
+                CHECK (status IN ('proposed', 'approved', 'scheduled',
+                                  'departed', 'completed', 'rejected',
+                                  'cancelled', 'returned')),
+            proposed_by TEXT NOT NULL,
+            proposed_on TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            permit_reference TEXT NOT NULL DEFAULT '',
+            transport_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (transport_cost_cents >= 0),
+            decided_by TEXT,
+            decided_on TEXT,
+            decision_reason TEXT NOT NULL DEFAULT '',
+            scheduled_on TEXT,
+            departed_on TEXT,
+            return_due_on TEXT,
+            returned_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX deaccessions_status_idx
+            ON deaccessions (status, scheduled_on);
+        CREATE INDEX deaccessions_specimen_idx
+            ON deaccessions (specimen_code, status);
+
+        CREATE TABLE deaccession_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            deaccession_id INTEGER NOT NULL REFERENCES deaccessions (id),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX deaccession_events_idx
+            ON deaccession_events (deaccession_id, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
