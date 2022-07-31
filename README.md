@@ -95,6 +95,13 @@ reefly backup verify /var/backups/reefly.db
 reefly export --output reefly-export.json
 reefly audit list --actor keeper-ana --since 2026-07-01
 reefly audit summary
+reefly institution create BAYAQ --name "Bay Aquarium"
+reefly acquisition propose --species CLOWN --quantity 4 --institution BAYAQ --unit-cost 25.00 --destination-tank REEF-1 --quarantine-tank QT-1
+reefly acquisition approve 1
+reefly acquisition receive 1 --specimen CLOWNS-2
+reefly deaccession propose --specimen CLOWNS-1 --kind loan-out --institution BAYAQ --reason "breeding loan" --return-due-on 2026-12-01
+reefly collection report
+reefly collection overdue-loans
 reefly digest today
 reefly digest week --days 7
 reefly health

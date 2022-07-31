@@ -3,6 +3,36 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.16.0
+
+- Collection management: partner institutions (aquarium/zoo/research/
+  breeder/rescue/supplier) with accreditation expiry and
+  active/suspended/blocked status; blocked or suspended institutions
+  can neither send nor receive animals, and an expired accreditation
+  cannot send threatened species.
+- Acquisitions as a reviewed workflow: propose -> approve/reject ->
+  order -> ship -> receive -> complete, with an event log. Four-eyes
+  approval (someone other than the proposer) for threatened species
+  or totals of $1,000+. Destination capacity is checked against
+  projected bioload -- residents plus approved/ordered/in-transit
+  acquisitions -- so headroom cannot be promised twice. Receiving
+  creates the specimen and opens its quarantine case atomically;
+  completion waits until quarantine releases it. Loan-ins carry a
+  return date; overdue expected arrivals are listable.
+- Deaccessions (loan-out/transfer-out/release/return): propose ->
+  approve -> schedule -> depart, four-eyes for threatened species,
+  open claims cannot exceed the group, departing splits a group and
+  refuses to strand the remainder below the species minimum group
+  size, and animals in quarantine or under active treatment cannot
+  leave. Loan returns re-enter through quarantine, splitting the
+  record when only part of the group was away.
+- Reports: overdue loans in both directions with days overdue, and a
+  collection report (pipeline by status, committed spend, arrivals/
+  departures and spend in a window, residents, species held,
+  threatened share, late arrivals).
+- Schema migration 14 (institutions, acquisitions, acquisition_events,
+  deaccessions, deaccession_events).
+
 ## 0.15.0
 
 - Operations digest: `digest today` / `digest --date` is one

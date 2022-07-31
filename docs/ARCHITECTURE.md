@@ -104,3 +104,15 @@ findings or non-live permits; `attention` for anything else due or
 overdue; otherwise `ok`. `digest week --days N` rolls revenue by kind
 from the payments ledger plus alerts, tasks, visitors, specimens,
 quarantine movement and findings over the window.
+
+## Collection management
+
+`collection.py` owns animals crossing the boundary: institutions,
+acquisitions and deaccessions, each a state machine with an event log
+and audit rows. Approval is four-eyes when a threatened species or at
+least $1,000 is involved. Destination capacity uses projected bioload
+(residents plus committed acquisitions), receiving an acquisition
+creates the specimen and its quarantine case in one transaction, and
+departing a deaccession splits group specimens while protecting the
+minimum group size of whoever stays. Loans in both directions carry
+return dates and feed the overdue-loans report.
