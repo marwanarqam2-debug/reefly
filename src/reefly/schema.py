@@ -1348,4 +1348,147 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        15,
+        """
+        CREATE TABLE incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('animal-escape', 'animal-injury',
+                                'staff-injury', 'visitor-injury',
+                                'water-leak', 'equipment-failure',
+                                'power-outage', 'chemical-spill',
+                                'security', 'weather', 'near-miss',
+                                'other')),
+            severity TEXT NOT NULL
+                CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+            status TEXT NOT NULL DEFAULT 'reported'
+                CHECK (status IN ('reported', 'contained', 'investigating',
+                                  'resolved', 'closed')),
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            specimen_code TEXT REFERENCES specimens (code),
+            equipment_code TEXT REFERENCES equipment (code),
+            reported_by TEXT NOT NULL,
+            occurred_on TEXT NOT NULL,
+            occurred_time TEXT NOT NULL DEFAULT '',
+            containment TEXT NOT NULL DEFAULT '',
+            contained_on TEXT,
+            root_cause TEXT NOT NULL DEFAULT '',
+            resolution TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            closed_on TEXT,
+            animals_affected INTEGER NOT NULL DEFAULT 0
+                CHECK (animals_affected >= 0),
+            people_affected INTEGER NOT NULL DEFAULT 0
+                CHECK (people_affected >= 0),
+            estimated_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (estimated_cost_cents >= 0),
+            regulatory_required INTEGER NOT NULL DEFAULT 0
+                CHECK (regulatory_required IN (0, 1)),
+            regulatory_reported_on TEXT,
+            follow_up_due_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX incidents_status_idx ON incidents (status, severity);
+        CREATE INDEX incidents_occurred_idx ON incidents (occurred_on, kind);
+        CREATE INDEX incidents_tank_idx ON incidents (tank_code, status);
+
+        CREATE TABLE incident_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id INTEGER NOT NULL REFERENCES incidents (id),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            note TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX incident_events_idx ON incident_events (incident_id, id);
+
+        CREATE TABLE incident_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            incident_id INTEGER NOT NULL REFERENCES incidents (id),
+            title TEXT NOT NULL,
+            owner_keeper_code TEXT REFERENCES keepers (code),
+            owner_name TEXT NOT NULL DEFAULT '',
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'in-progress', 'done',
+                                  'cancelled')),
+            completed_on TEXT,
+            completed_by TEXT NOT NULL DEFAULT '',
+            completion_note TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX incident_actions_idx
+            ON incident_actions (incident_id, status);
+        CREATE INDEX incident_actions_due_idx
+            ON incident_actions (status, due_on);
+
+        CREATE TABLE safety_drills (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('fire', 'evacuation', 'animal-escape',
+                                'power-loss', 'first-aid', 'flood',
+                                'chemical-spill')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            scheduled_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'completed', 'cancelled')),
+            completed_on TEXT,
+            participants INTEGER NOT NULL DEFAULT 0
+                CHECK (participants >= 0),
+            duration_minutes INTEGER CHECK (duration_minutes > 0),
+            result TEXT CHECK (result IN ('pass', 'conditional', 'fail')),
+            findings TEXT NOT NULL DEFAULT '',
+            conducted_by TEXT NOT NULL DEFAULT '',
+            next_due_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX safety_drills_kind_idx
+            ON safety_drills (kind, status, scheduled_on);
+
+        CREATE TABLE hazards (
+            code TEXT PRIMARY KEY,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            category TEXT NOT NULL
+                CHECK (category IN ('animal', 'water', 'electrical',
+                                    'chemical', 'slip-trip', 'height',
+                                    'machinery', 'public', 'other')),
+            description TEXT NOT NULL,
+            likelihood INTEGER NOT NULL CHECK (likelihood BETWEEN 1 AND 5),
+            severity INTEGER NOT NULL CHECK (severity BETWEEN 1 AND 5),
+            controls TEXT NOT NULL DEFAULT '',
+            residual_likelihood INTEGER
+                CHECK (residual_likelihood BETWEEN 1 AND 5),
+            residual_severity INTEGER
+                CHECK (residual_severity BETWEEN 1 AND 5),
+            owner_keeper_code TEXT REFERENCES keepers (code),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'mitigated', 'closed')),
+            identified_on TEXT NOT NULL,
+            review_due_on TEXT NOT NULL,
+            last_reviewed_on TEXT,
+            closed_on TEXT,
+            close_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX hazards_status_idx ON hazards (status, review_due_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
