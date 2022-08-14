@@ -116,3 +116,13 @@ creates the specimen and its quarantine case in one transaction, and
 departing a deaccession splits group specimens while protecting the
 minimum group size of whoever stays. Loans in both directions carry
 return dates and feed the overdue-loans report.
+
+## Safety
+
+`safety.py` tracks incidents through containment, investigation,
+resolution and closure, deriving regulatory reportability from kind
+and severity and refusing closure with open corrective actions or a
+missing regulatory report. Severity sets containment/resolution
+targets that feed the overdue report. Drills run on per-kind cadences
+with shortened retries after a fail, and hazards carry 5x5 risk scores
+whose band drives control and review requirements.

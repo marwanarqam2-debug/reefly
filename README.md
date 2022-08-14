@@ -102,6 +102,14 @@ reefly acquisition receive 1 --specimen CLOWNS-2
 reefly deaccession propose --specimen CLOWNS-1 --kind loan-out --institution BAYAQ --reason "breeding loan" --return-due-on 2026-12-01
 reefly collection report
 reefly collection overdue-loans
+reefly incident report --kind water-leak --severity high --title "Seam leak" --tank REEF-1
+reefly incident contain 1 --containment "isolated the seam"
+reefly incident action-add 1 --title "Re-seal seam" --due-on 2026-07-20 --owner-keeper BEN
+reefly incident overdue
+reefly drill schedule --kind animal-escape --on 2026-07-15
+reefly drill compliance
+reefly hazard create HZ-WET --category slip-trip --description "Wet floor by touch pool" --likelihood 3 --severity 2
+reefly safety report
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -3,6 +3,37 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.17.0
+
+- Safety incidents: twelve kinds (animal escape/injury, staff/visitor
+  injury, water leak, equipment failure, power outage, chemical
+  spill, security, weather, near-miss, other) across four severities,
+  moving reported -> contained -> investigating -> resolved -> closed
+  with an event log. Containment and resolution require written
+  records; high/critical incidents must be contained before resolving;
+  closing requires a root cause, no open corrective actions and, for
+  reportable incidents, a recorded regulatory report. Reportability is
+  derived: escapes, chemical spills and high/critical people injuries
+  always need the regulator told.
+- Containment/resolution targets per severity (critical same-day/7d,
+  high 1d/14d, medium 3d/30d, low 7d/60d) with an overdue report
+  covering containment, resolution, corrective actions, follow-ups and
+  outstanding regulatory reports. Corrective actions have a named or
+  keeper owner, due date and completion note.
+- Safety drills on per-kind cadences (animal-escape/power-loss 90d,
+  fire/evacuation/chemical-spill 180d, first-aid/flood 365d); failed
+  drills retry in 30 days, conditional in 60, both requiring findings;
+  compliance report flags kinds never run or past due.
+- Hazard register with 5x5 likelihood/severity scoring and risk bands;
+  extreme hazards need documented controls and a review within 30
+  days, reviews record residual risk, and an extreme residual risk
+  cannot be closed.
+- Safety report: incidents by kind/severity in a window, near-miss
+  share, mean days to contain/resolve, estimated cost, animals/people
+  affected, overdue counts, drill compliance and hazard bands.
+- Schema migration 15 (incidents, incident_events, incident_actions,
+  safety_drills, hazards).
+
 ## 0.16.0
 
 - Collection management: partner institutions (aquarium/zoo/research/
