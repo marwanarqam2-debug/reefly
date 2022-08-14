@@ -1491,4 +1491,132 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        16,
+        """
+        CREATE TABLE water_change_schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            percent REAL NOT NULL CHECK (percent > 0 AND percent <= 100),
+            interval_days INTEGER NOT NULL CHECK (interval_days >= 1),
+            source_salinity_ppt REAL
+                CHECK (source_salinity_ppt IS NULL
+                       OR source_salinity_ppt BETWEEN 0 AND 60),
+            source_temp_c REAL
+                CHECK (source_temp_c IS NULL
+                       OR source_temp_c BETWEEN -2 AND 40),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            last_done_on TEXT,
+            next_due_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX water_change_schedules_due_idx
+            ON water_change_schedules (active, next_due_on);
+        CREATE INDEX water_change_schedules_tank_idx
+            ON water_change_schedules (tank_code, active);
+
+        CREATE TABLE water_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            schedule_id INTEGER REFERENCES water_change_schedules (id),
+            performed_on TEXT NOT NULL,
+            performed_by TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'routine'
+                CHECK (kind IN ('routine', 'emergency', 'chemistry',
+                                'maintenance', 'acclimation')),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            percent REAL NOT NULL CHECK (percent > 0 AND percent <= 100),
+            source_salinity_ppt REAL,
+            source_temp_c REAL,
+            salinity_before_ppt REAL,
+            salinity_after_ppt REAL,
+            temperature_before_c REAL,
+            temperature_after_c REAL,
+            nitrate_before_mg_l REAL,
+            predicted_nitrate_mg_l REAL,
+            salt_kg REAL NOT NULL DEFAULT 0 CHECK (salt_kg >= 0),
+            reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX water_changes_tank_idx
+            ON water_changes (tank_code, performed_on);
+        CREATE INDEX water_changes_day_idx ON water_changes (performed_on);
+
+        CREATE TABLE dosing_products (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            parameter TEXT NOT NULL
+                CHECK (parameter IN ('alkalinity', 'calcium', 'magnesium',
+                                     'ph', 'salinity', 'nitrate',
+                                     'phosphate', 'iodine', 'iron')),
+            potency REAL NOT NULL CHECK (potency > 0),
+            unit TEXT NOT NULL DEFAULT 'ml'
+                CHECK (unit IN ('ml', 'g')),
+            stock_amount REAL NOT NULL DEFAULT 0 CHECK (stock_amount >= 0),
+            reorder_level REAL NOT NULL DEFAULT 0
+                CHECK (reorder_level >= 0),
+            expires_on TEXT,
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX dosing_products_parameter_idx
+            ON dosing_products (parameter, active);
+
+        CREATE TABLE dosing_plans (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            product_code TEXT NOT NULL REFERENCES dosing_products (code),
+            target_value REAL NOT NULL,
+            dose_amount REAL NOT NULL CHECK (dose_amount > 0),
+            interval_days INTEGER NOT NULL DEFAULT 1
+                CHECK (interval_days >= 1),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            last_dosed_on TEXT,
+            next_due_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX dosing_plans_due_idx
+            ON dosing_plans (active, next_due_on);
+        CREATE INDEX dosing_plans_tank_idx ON dosing_plans (tank_code, active);
+
+        CREATE TABLE dosing_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_id INTEGER REFERENCES dosing_plans (id),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            product_code TEXT NOT NULL REFERENCES dosing_products (code),
+            parameter TEXT NOT NULL,
+            dosed_on TEXT NOT NULL,
+            dosed_by TEXT NOT NULL,
+            amount REAL NOT NULL CHECK (amount > 0),
+            value_before REAL,
+            expected_change REAL NOT NULL DEFAULT 0,
+            predicted_value REAL,
+            measured_after REAL,
+            stock_after REAL NOT NULL CHECK (stock_after >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX dosing_events_tank_idx
+            ON dosing_events (tank_code, dosed_on);
+        CREATE INDEX dosing_events_product_idx
+            ON dosing_events (product_code, dosed_on);
+
+        CREATE TABLE salt_stock (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            kg REAL NOT NULL DEFAULT 0 CHECK (kg >= 0),
+            reorder_kg REAL NOT NULL DEFAULT 0 CHECK (reorder_kg >= 0),
+            updated_at TEXT NOT NULL
+        );
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
