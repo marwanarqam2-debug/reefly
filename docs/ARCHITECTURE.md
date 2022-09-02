@@ -126,3 +126,13 @@ missing regulatory report. Severity sets containment/resolution
 targets that feed the overdue report. Drills run on per-kind cadences
 with shortened retries after a fail, and hazards carry 5x5 risk scores
 whose band drives control and review requirements.
+
+## Water care
+
+`watercare.py` holds the life-support arithmetic: dilution prediction
+for water changes, salt kilograms from litres and salinity, and dose
+amounts from product potency per 100 litres, split over days at safe
+daily-rise caps. Schedules and dosing plans advance only when work is
+recorded against them; salt and product stock cannot be overdrawn,
+and routine changes are capped by percent and salinity/temperature
+swing.

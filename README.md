@@ -110,6 +110,16 @@ reefly drill schedule --kind animal-escape --on 2026-07-15
 reefly drill compliance
 reefly hazard create HZ-WET --category slip-trip --description "Wet floor by touch pool" --likelihood 3 --severity 2
 reefly safety report
+reefly salt restock --kg 2000 --reorder-kg 200
+reefly water-change schedule --tank REEF-1 --percent 10 --interval-days 7 --source-salinity 35
+reefly water-change calculate --tank REEF-1 --percent 20 --source-salinity 35 --nitrate 40
+reefly water-change record --tank REEF-1 --schedule 1
+reefly water-change due
+reefly dosing product-create ALK-PLUS --name "Alkalinity buffer" --parameter alkalinity --potency 0.1 --stock 50000
+reefly dosing calculate --tank REEF-1 --product ALK-PLUS --current 7.0 --target 8.5
+reefly dosing plan-create --tank REEF-1 --product ALK-PLUS --target 8.5 --dose-amount 6000
+reefly dosing record --plan 1 --value-before 8.0
+reefly watercare report
 reefly digest today
 reefly digest week --days 7
 reefly health

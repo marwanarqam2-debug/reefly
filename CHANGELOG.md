@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.18.0
+
+- Water care: water-change schedules per tank (percent, interval,
+  source salinity/temperature) with due/overdue listing; recording a
+  change against a schedule advances its next due date. Change
+  previews compute volume, salt kilograms and predicted nitrate/
+  salinity/temperature by dilution arithmetic before any water moves.
+- Recorded changes guard the animals: routine changes cap at 50%,
+  salinity/temperature swings cap at 2 ppt / 2 C, emergency and
+  chemistry changes need a reason, and salt is drawn from a tracked
+  stock that cannot be overdrawn.
+- Chemical dosing: products carry a potency (parameter rise per unit
+  per 100 L), stock, reorder level and expiry. Dose calculation
+  splits corrections over days at safe daily-rise caps per parameter
+  (alkalinity 1 dKH, calcium 20 mg/L, magnesium 50 mg/L, pH 0.2,
+  salinity 1 ppt, ...); dosing plans are rejected when their averaged
+  rise exceeds the cap, reef chemistry cannot be planned on
+  freshwater tanks, and expired/inactive/understocked products cannot
+  be dosed. Doses record expected rise, predicted value and measured
+  value so prediction error is visible.
+- Watercare report: changes and litres in a window by kind and per
+  tank (turnover percent), salt used and stock level, dosing totals
+  by product, mean prediction error, overdue schedules/plans and
+  low-stock products.
+- Schema migration 16 (water_change_schedules, water_changes,
+  dosing_products, dosing_plans, dosing_events, salt_stock).
+
 ## 0.17.0
 
 - Safety incidents: twelve kinds (animal escape/injury, staff/visitor
