@@ -1619,4 +1619,102 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        17,
+        """
+        CREATE TABLE light_fixtures (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('led', 'metal-halide', 't5', 'fluorescent',
+                                'plasma', 'natural')),
+            wattage REAL NOT NULL CHECK (wattage > 0),
+            par_at_surface REAL NOT NULL CHECK (par_at_surface >= 0),
+            kelvin INTEGER NOT NULL DEFAULT 10000
+                CHECK (kelvin BETWEEN 1000 AND 30000),
+            installed_on TEXT NOT NULL,
+            lamp_life_hours REAL NOT NULL CHECK (lamp_life_hours > 0),
+            hours_used REAL NOT NULL DEFAULT 0 CHECK (hours_used >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'failed', 'maintenance',
+                                  'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX light_fixtures_tank_idx
+            ON light_fixtures (tank_code, status);
+
+        CREATE TABLE light_schedules (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            name TEXT NOT NULL,
+            lights_on_minutes INTEGER NOT NULL
+                CHECK (lights_on_minutes BETWEEN 0 AND 1439),
+            lights_off_minutes INTEGER NOT NULL
+                CHECK (lights_off_minutes BETWEEN 0 AND 1439),
+            ramp_minutes INTEGER NOT NULL DEFAULT 30
+                CHECK (ramp_minutes >= 0),
+            peak_percent REAL NOT NULL DEFAULT 100
+                CHECK (peak_percent > 0 AND peak_percent <= 100),
+            moonlight_percent REAL NOT NULL DEFAULT 0
+                CHECK (moonlight_percent >= 0 AND moonlight_percent <= 100),
+            seasonal INTEGER NOT NULL DEFAULT 0 CHECK (seasonal IN (0, 1)),
+            active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+            effective_from TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX light_schedules_tank_idx
+            ON light_schedules (tank_code, active);
+
+        CREATE TABLE light_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            fixture_code TEXT REFERENCES light_fixtures (code),
+            measured_on TEXT NOT NULL,
+            par REAL NOT NULL CHECK (par >= 0),
+            depth_cm REAL NOT NULL DEFAULT 0 CHECK (depth_cm >= 0),
+            position TEXT NOT NULL DEFAULT '',
+            measured_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX light_readings_tank_idx
+            ON light_readings (tank_code, measured_on);
+
+        CREATE TABLE species_light_needs (
+            species_code TEXT PRIMARY KEY REFERENCES species (code),
+            par_min REAL NOT NULL CHECK (par_min >= 0),
+            par_max REAL NOT NULL CHECK (par_max >= par_min),
+            photoperiod_min_hours REAL NOT NULL
+                CHECK (photoperiod_min_hours >= 0),
+            photoperiod_max_hours REAL NOT NULL
+                CHECK (photoperiod_max_hours >= photoperiod_min_hours),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE lamp_replacements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fixture_code TEXT NOT NULL REFERENCES light_fixtures (code),
+            replaced_on TEXT NOT NULL,
+            replaced_by TEXT NOT NULL,
+            hours_at_replacement REAL NOT NULL
+                CHECK (hours_at_replacement >= 0),
+            reason TEXT NOT NULL DEFAULT 'scheduled',
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX lamp_replacements_fixture_idx
+            ON lamp_replacements (fixture_code, replaced_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
