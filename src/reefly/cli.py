@@ -28,6 +28,7 @@ from reefly import (
     groups,
     health,
     keepers,
+    lighting,
     ops,
     quarantine,
     retail,
@@ -1511,6 +1512,89 @@ def build_parser() -> argparse.ArgumentParser:
     report = watercare_sub.add_parser("report")
     report.add_argument("--from", dest="date_from")
     report.add_argument("--to", dest="date_to")
+    report.add_argument("--as-of")
+
+    lighting_cmd = sub.add_parser("lighting", help="lighting and photoperiod")
+    lighting_sub = lighting_cmd.add_subparsers(dest="action", required=True)
+    create = lighting_sub.add_parser("fixture-create")
+    create.add_argument("code")
+    create.add_argument("--tank", required=True)
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", default="led")
+    create.add_argument("--wattage", type=float, required=True)
+    create.add_argument("--par", type=float, required=True)
+    create.add_argument("--kelvin", type=int, default=10000)
+    create.add_argument("--installed-on")
+    create.add_argument("--lamp-life-hours", type=float)
+    create.add_argument("--notes", default="")
+    fixtures = lighting_sub.add_parser("fixtures")
+    fixtures.add_argument("--tank")
+    fixtures.add_argument("--status")
+    fixtures.add_argument("--kind")
+    fixtures.add_argument("--lamp-due", action="store_true")
+    show = lighting_sub.add_parser("fixture")
+    show.add_argument("code")
+    status = lighting_sub.add_parser("fixture-status")
+    status.add_argument("code")
+    status.add_argument("status")
+    status.add_argument("--reason", default="")
+    log_hours = lighting_sub.add_parser("log-hours")
+    log_hours.add_argument("code")
+    log_hours.add_argument("--hours", type=float, required=True)
+    log_hours.add_argument("--on")
+    replace = lighting_sub.add_parser("replace-lamp")
+    replace.add_argument("code")
+    replace.add_argument("--on")
+    replace.add_argument("--reason", default="scheduled")
+    replace.add_argument("--cost", default="0")
+    replace.add_argument("--notes", default="")
+    replacements = lighting_sub.add_parser("replacements")
+    replacements.add_argument("--fixture")
+    replacements.add_argument("--limit", type=int, default=100)
+    schedule = lighting_sub.add_parser("schedule-create")
+    schedule.add_argument("--tank", required=True)
+    schedule.add_argument("--name", required=True)
+    schedule.add_argument("--lights-on", required=True)
+    schedule.add_argument("--lights-off", required=True)
+    schedule.add_argument("--ramp-minutes", type=int, default=30)
+    schedule.add_argument("--peak-percent", type=float, default=100.0)
+    schedule.add_argument("--moonlight-percent", type=float, default=0.0)
+    schedule.add_argument("--seasonal", action="store_true")
+    schedule.add_argument("--no-activate", action="store_true")
+    schedule.add_argument("--effective-from")
+    schedule.add_argument("--notes", default="")
+    schedules = lighting_sub.add_parser("schedules")
+    schedules.add_argument("--tank")
+    schedules.add_argument("--active", action="store_true", dest="active_only")
+    for verb in ("schedule-activate", "schedule-deactivate"):
+        cmd = lighting_sub.add_parser(verb)
+        cmd.add_argument("schedule_id", type=int)
+    reading = lighting_sub.add_parser("reading")
+    reading.add_argument("--tank", required=True)
+    reading.add_argument("--par", type=float, required=True)
+    reading.add_argument("--fixture")
+    reading.add_argument("--depth-cm", type=float, default=0.0)
+    reading.add_argument("--position", default="")
+    reading.add_argument("--on")
+    reading.add_argument("--notes", default="")
+    readings = lighting_sub.add_parser("readings")
+    readings.add_argument("--tank")
+    readings.add_argument("--from", dest="date_from")
+    readings.add_argument("--to", dest="date_to")
+    readings.add_argument("--limit", type=int, default=100)
+    need = lighting_sub.add_parser("species-need")
+    need.add_argument("species")
+    need.add_argument("--par-min", type=float, required=True)
+    need.add_argument("--par-max", type=float, required=True)
+    need.add_argument("--photoperiod-min", type=float, required=True)
+    need.add_argument("--photoperiod-max", type=float, required=True)
+    need.add_argument("--notes", default="")
+    lighting_sub.add_parser("species-needs")
+    audit = lighting_sub.add_parser("audit")
+    audit.add_argument("tank")
+    audit.add_argument("--depth-cm", type=float, default=50.0)
+    audit.add_argument("--on")
+    report = lighting_sub.add_parser("report")
     report.add_argument("--as-of")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
@@ -4681,6 +4765,192 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                     as_of=args.as_of,
                 )
             )
+    if command == "lighting":
+        if args.action == "fixture-create":
+            return _one(
+                lighting.create_fixture(
+                    store,
+                    actor,
+                    code=args.code,
+                    tank_code=args.tank,
+                    name=args.name,
+                    kind=args.kind,
+                    wattage=args.wattage,
+                    par_at_surface=args.par,
+                    kelvin=args.kelvin,
+                    installed_on=args.installed_on,
+                    lamp_life_hours=args.lamp_life_hours,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "fixtures":
+            return _rows(
+                lighting.list_fixtures(
+                    store,
+                    tank_code=args.tank,
+                    status=args.status,
+                    kind=args.kind,
+                    lamp_due=args.lamp_due,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("kind", "KIND"),
+                    ("wattage", "WATTS"),
+                    ("effective_par", "PAR"),
+                    ("status", "STATUS"),
+                    ("lamp_state", "LAMP"),
+                    ("life_used_percent", "LIFE_%"),
+                ],
+            )
+        if args.action == "fixture":
+            return _one(lighting.get_fixture(store, args.code))
+        if args.action == "fixture-status":
+            return _one(
+                lighting.set_fixture_status(
+                    store, actor, args.code, status=args.status, reason=args.reason
+                )
+            )
+        if args.action == "log-hours":
+            return _one(
+                lighting.log_fixture_hours(
+                    store, actor, args.code, hours=args.hours, on=args.on
+                )
+            )
+        if args.action == "replace-lamp":
+            return _one(
+                lighting.replace_lamp(
+                    store,
+                    actor,
+                    args.code,
+                    on=args.on,
+                    reason=args.reason,
+                    cost_cents=args.cost,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "replacements":
+            return _rows(
+                lighting.list_lamp_replacements(
+                    store, fixture_code=args.fixture, limit=args.limit
+                ),
+                [
+                    ("id", "ID"),
+                    ("fixture_code", "FIXTURE"),
+                    ("replaced_on", "ON"),
+                    ("hours_at_replacement", "HOURS"),
+                    ("reason", "REASON"),
+                    ("cost_cents", "COST_CENTS"),
+                ],
+            )
+        if args.action == "schedule-create":
+            return _one(
+                lighting.create_schedule(
+                    store,
+                    actor,
+                    tank_code=args.tank,
+                    name=args.name,
+                    lights_on=args.lights_on,
+                    lights_off=args.lights_off,
+                    ramp_minutes=args.ramp_minutes,
+                    peak_percent=args.peak_percent,
+                    moonlight_percent=args.moonlight_percent,
+                    seasonal=args.seasonal,
+                    activate=not args.no_activate,
+                    effective_from=args.effective_from,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "schedules":
+            return _rows(
+                lighting.list_schedules(
+                    store, tank_code=args.tank, active_only=args.active_only
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("name", "NAME"),
+                    ("lights_on", "ON"),
+                    ("lights_off", "OFF"),
+                    ("photoperiod_hours", "PHOTO_H"),
+                    ("peak_percent", "PEAK_%"),
+                    ("active", "ACTIVE"),
+                ],
+            )
+        if args.action in ("schedule-activate", "schedule-deactivate"):
+            return _one(
+                lighting.set_schedule_active(
+                    store,
+                    actor,
+                    args.schedule_id,
+                    active=args.action == "schedule-activate",
+                )
+            )
+        if args.action == "reading":
+            return _one(
+                lighting.record_reading(
+                    store,
+                    actor,
+                    tank_code=args.tank,
+                    par=args.par,
+                    fixture_code=args.fixture,
+                    depth_cm=args.depth_cm,
+                    position=args.position,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "readings":
+            return _rows(
+                lighting.list_readings(
+                    store,
+                    tank_code=args.tank,
+                    date_from=args.date_from,
+                    date_to=args.date_to,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("measured_on", "ON"),
+                    ("par", "PAR"),
+                    ("depth_cm", "DEPTH_CM"),
+                    ("position", "POSITION"),
+                ],
+            )
+        if args.action == "species-need":
+            return _one(
+                lighting.set_species_need(
+                    store,
+                    actor,
+                    species_code=args.species,
+                    par_min=args.par_min,
+                    par_max=args.par_max,
+                    photoperiod_min_hours=args.photoperiod_min,
+                    photoperiod_max_hours=args.photoperiod_max,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "species-needs":
+            return _rows(
+                lighting.list_species_needs(store),
+                [
+                    ("species_code", "SPECIES"),
+                    ("common_name", "NAME"),
+                    ("par_min", "PAR_MIN"),
+                    ("par_max", "PAR_MAX"),
+                    ("photoperiod_min_hours", "PHOTO_MIN"),
+                    ("photoperiod_max_hours", "PHOTO_MAX"),
+                ],
+            )
+        if args.action == "audit":
+            return _one(
+                lighting.tank_light_audit(
+                    store, args.tank, depth_cm=args.depth_cm, on=args.on
+                )
+            )
+        if args.action == "report":
+            return _one(lighting.lighting_report(store, as_of=args.as_of))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
