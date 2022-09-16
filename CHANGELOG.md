@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.19.0
+
+- Lighting: fixtures per tank (LED, metal halide, T5, fluorescent,
+  plasma, natural) with wattage, PAR at surface, colour temperature
+  and rated lamp life by kind. Lamp output depreciates linearly to
+  70% at rated life; logged run-hours drive ok / due-soon / overdue
+  lamp states, and replacement resets the clock while keeping cost
+  history. Fixture status is a state machine (active / failed /
+  maintenance / retired, retirement needs a reason).
+- Photoperiod schedules are trapezoids (ramp, peak, moonlight) with
+  one active schedule per tank, sane-band validation (1-20h
+  photoperiod, ramp at most half the photoperiod, moonlight below
+  peak) and optional seasonal swing around the base photoperiod.
+- PAR readings per tank/fixture with depth, back-estimated to surface
+  PAR by Beer-Lambert attenuation per salinity class. Species light
+  needs (PAR and photoperiod bands) are checked in the tank light
+  audit against depreciation-adjusted delivered PAR at depth, the
+  daily light integral, and every resident species; the lighting
+  report totals wattage, estimated daily energy, lamps due and tanks
+  missing fixtures or schedules.
+- Schema migration 17 (light_fixtures, light_schedules,
+  light_readings, species_light_needs, lamp_replacements).
+
 ## 0.18.0
 
 - Water care: water-change schedules per tank (percent, interval,

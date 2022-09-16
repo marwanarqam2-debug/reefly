@@ -120,6 +120,13 @@ reefly dosing calculate --tank REEF-1 --product ALK-PLUS --current 7.0 --target 
 reefly dosing plan-create --tank REEF-1 --product ALK-PLUS --target 8.5 --dose-amount 6000
 reefly dosing record --plan 1 --value-before 8.0
 reefly watercare report
+reefly lighting fixture-create LED-1 --tank REEF-1 --name "Reef LED bar" --wattage 200 --par 400
+reefly lighting schedule-create --tank REEF-1 --name "Reef day" --lights-on 08:00 --lights-off 20:00 --moonlight-percent 2
+reefly lighting species-need CLOWN --par-min 50 --par-max 500 --photoperiod-min 10 --photoperiod-max 14
+reefly lighting reading --tank REEF-1 --par 180 --depth-cm 50 --fixture LED-1
+reefly lighting audit REEF-1
+reefly lighting fixtures --lamp-due
+reefly lighting report
 reefly digest today
 reefly digest week --days 7
 reefly health
