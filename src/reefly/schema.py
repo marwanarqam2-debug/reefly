@@ -1717,4 +1717,112 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        18,
+        """
+        CREATE TABLE behavior_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            observed_on TEXT NOT NULL,
+            observed_by TEXT NOT NULL,
+            behavior TEXT NOT NULL
+                CHECK (behavior IN ('feeding', 'swimming', 'resting',
+                                    'hiding', 'social', 'aggression',
+                                    'stereotypy', 'exploration',
+                                    'reproduction', 'other')),
+            duration_minutes REAL NOT NULL DEFAULT 0
+                CHECK (duration_minutes >= 0),
+            intensity INTEGER NOT NULL DEFAULT 3
+                CHECK (intensity BETWEEN 1 AND 5),
+            context TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX behavior_obs_specimen_idx
+            ON behavior_observations (specimen_code, observed_on);
+        CREATE INDEX behavior_obs_behavior_idx
+            ON behavior_observations (behavior, observed_on);
+
+        CREATE TABLE enrichment_items (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('food-puzzle', 'structure', 'toy', 'scent',
+                                'sound', 'visual', 'social',
+                                'habitat-change')),
+            tank_code TEXT REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'damaged', 'retired')),
+            introduced_on TEXT NOT NULL,
+            rotation_days INTEGER NOT NULL DEFAULT 14
+                CHECK (rotation_days >= 1),
+            last_rotated_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX enrichment_items_tank_idx
+            ON enrichment_items (tank_code, status);
+
+        CREATE TABLE enrichment_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_code TEXT NOT NULL REFERENCES enrichment_items (code),
+            specimen_code TEXT REFERENCES specimens (code),
+            tank_code TEXT REFERENCES tanks (code),
+            session_on TEXT NOT NULL,
+            duration_minutes REAL NOT NULL DEFAULT 0
+                CHECK (duration_minutes >= 0),
+            engagement INTEGER NOT NULL CHECK (engagement BETWEEN 0 AND 5),
+            outcome TEXT NOT NULL DEFAULT 'engaged'
+                CHECK (outcome IN ('engaged', 'ignored', 'avoided',
+                                   'aggressive')),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX enrichment_sessions_item_idx
+            ON enrichment_sessions (item_code, session_on);
+        CREATE INDEX enrichment_sessions_specimen_idx
+            ON enrichment_sessions (specimen_code, session_on);
+
+        CREATE TABLE welfare_assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            assessed_on TEXT NOT NULL,
+            assessed_by TEXT NOT NULL,
+            nutrition INTEGER NOT NULL CHECK (nutrition BETWEEN 1 AND 5),
+            environment INTEGER NOT NULL CHECK (environment BETWEEN 1 AND 5),
+            health INTEGER NOT NULL CHECK (health BETWEEN 1 AND 5),
+            behavior INTEGER NOT NULL CHECK (behavior BETWEEN 1 AND 5),
+            mental_state INTEGER NOT NULL CHECK (mental_state BETWEEN 1 AND 5),
+            overall REAL NOT NULL,
+            grade TEXT NOT NULL CHECK (grade IN ('A', 'B', 'C', 'D', 'E')),
+            next_due_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX welfare_assessments_specimen_idx
+            ON welfare_assessments (specimen_code, assessed_on);
+
+        CREATE TABLE welfare_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            assessment_id INTEGER REFERENCES welfare_assessments (id),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            title TEXT NOT NULL,
+            owner TEXT NOT NULL DEFAULT '',
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'done', 'cancelled')),
+            completed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX welfare_actions_status_idx
+            ON welfare_actions (status, due_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
