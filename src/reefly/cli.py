@@ -39,6 +39,7 @@ from reefly import (
     visitors,
     water,
     watercare,
+    welfare,
 )
 from reefly.errors import ReeflyError
 from reefly.render import key_values, table, to_json
@@ -1596,6 +1597,96 @@ def build_parser() -> argparse.ArgumentParser:
     audit.add_argument("--on")
     report = lighting_sub.add_parser("report")
     report.add_argument("--as-of")
+
+    welfare_cmd = sub.add_parser("welfare", help="animal welfare")
+    welfare_sub = welfare_cmd.add_subparsers(dest="action", required=True)
+    observe = welfare_sub.add_parser("observe")
+    observe.add_argument("specimen")
+    observe.add_argument("--behavior", required=True)
+    observe.add_argument("--duration-minutes", type=float, default=0.0)
+    observe.add_argument("--intensity", type=int, default=3)
+    observe.add_argument("--context", default="")
+    observe.add_argument("--on")
+    observe.add_argument("--notes", default="")
+    observations = welfare_sub.add_parser("observations")
+    observations.add_argument("--specimen")
+    observations.add_argument("--behavior")
+    observations.add_argument("--from", dest="date_from")
+    observations.add_argument("--to", dest="date_to")
+    observations.add_argument("--limit", type=int, default=100)
+    summary = welfare_sub.add_parser("behavior-summary")
+    summary.add_argument("specimen")
+    summary.add_argument("--days", type=int, default=30)
+    summary.add_argument("--as-of")
+    item = welfare_sub.add_parser("item-create")
+    item.add_argument("code")
+    item.add_argument("--name", required=True)
+    item.add_argument("--kind", required=True)
+    item.add_argument("--tank")
+    item.add_argument("--rotation-days", type=int, default=14)
+    item.add_argument("--introduced-on")
+    item.add_argument("--notes", default="")
+    items = welfare_sub.add_parser("items")
+    items.add_argument("--tank")
+    items.add_argument("--status")
+    items.add_argument("--rotation-due", action="store_true")
+    items.add_argument("--as-of")
+    rotate = welfare_sub.add_parser("item-rotate")
+    rotate.add_argument("code")
+    rotate.add_argument("--on")
+    rotate.add_argument("--tank")
+    item_status = welfare_sub.add_parser("item-status")
+    item_status.add_argument("code")
+    item_status.add_argument("status")
+    item_status.add_argument("--reason", default="")
+    session = welfare_sub.add_parser("session")
+    session.add_argument("--item", required=True)
+    session.add_argument("--engagement", type=int, required=True)
+    session.add_argument("--specimen")
+    session.add_argument("--tank")
+    session.add_argument("--duration-minutes", type=float, default=0.0)
+    session.add_argument("--outcome", default="engaged")
+    session.add_argument("--on")
+    session.add_argument("--notes", default="")
+    sessions = welfare_sub.add_parser("sessions")
+    sessions.add_argument("--item")
+    sessions.add_argument("--specimen")
+    sessions.add_argument("--limit", type=int, default=100)
+    assess = welfare_sub.add_parser("assess")
+    assess.add_argument("specimen")
+    assess.add_argument("--nutrition", type=int, required=True)
+    assess.add_argument("--environment", type=int, required=True)
+    assess.add_argument("--health", type=int, required=True)
+    assess.add_argument("--behavior", type=int, required=True)
+    assess.add_argument("--mental-state", type=int, required=True)
+    assess.add_argument("--on")
+    assess.add_argument("--owner", default="")
+    assess.add_argument("--notes", default="")
+    assessments = welfare_sub.add_parser("assessments")
+    assessments.add_argument("--specimen")
+    assessments.add_argument("--grade")
+    assessments.add_argument("--limit", type=int, default=100)
+    overdue = welfare_sub.add_parser("overdue-assessments")
+    overdue.add_argument("--as-of")
+    action = welfare_sub.add_parser("action-add")
+    action.add_argument("--specimen", required=True)
+    action.add_argument("--title", required=True)
+    action.add_argument("--due-on", required=True)
+    action.add_argument("--owner", default="")
+    action.add_argument("--notes", default="")
+    actions = welfare_sub.add_parser("actions")
+    actions.add_argument("--specimen")
+    actions.add_argument("--status")
+    actions.add_argument("--overdue", action="store_true", dest="overdue_only")
+    actions.add_argument("--as-of")
+    for verb in ("action-done", "action-cancel"):
+        cmd = welfare_sub.add_parser(verb)
+        cmd.add_argument("action_id", type=int)
+        cmd.add_argument("--on")
+        cmd.add_argument("--notes", default="")
+    report = welfare_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=30)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -4951,6 +5042,212 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(lighting.lighting_report(store, as_of=args.as_of))
+    if command == "welfare":
+        if args.action == "observe":
+            return _one(
+                welfare.record_observation(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    behavior=args.behavior,
+                    duration_minutes=args.duration_minutes,
+                    intensity=args.intensity,
+                    context=args.context,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "observations":
+            return _rows(
+                welfare.list_observations(
+                    store,
+                    specimen_code=args.specimen,
+                    behavior=args.behavior,
+                    date_from=args.date_from,
+                    date_to=args.date_to,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("observed_on", "ON"),
+                    ("behavior", "BEHAVIOR"),
+                    ("duration_minutes", "MINUTES"),
+                    ("intensity", "INTENSITY"),
+                ],
+            )
+        if args.action == "behavior-summary":
+            return _one(
+                welfare.behavior_summary(
+                    store, args.specimen, days=args.days, as_of=args.as_of
+                )
+            )
+        if args.action == "item-create":
+            return _one(
+                welfare.create_item(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    tank_code=args.tank,
+                    rotation_days=args.rotation_days,
+                    introduced_on=args.introduced_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "items":
+            return _rows(
+                welfare.list_items(
+                    store,
+                    tank_code=args.tank,
+                    status=args.status,
+                    rotation_due=args.rotation_due,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("next_rotation_on", "ROTATE_BY"),
+                    ("rotation_due", "DUE"),
+                    ("avg_engagement", "ENGAGEMENT"),
+                ],
+            )
+        if args.action == "item-rotate":
+            return _one(
+                welfare.rotate_item(
+                    store, actor, args.code, on=args.on, tank_code=args.tank
+                )
+            )
+        if args.action == "item-status":
+            return _one(
+                welfare.set_item_status(
+                    store, actor, args.code, status=args.status, reason=args.reason
+                )
+            )
+        if args.action == "session":
+            return _one(
+                welfare.record_session(
+                    store,
+                    actor,
+                    item_code=args.item,
+                    engagement=args.engagement,
+                    specimen_code=args.specimen,
+                    tank_code=args.tank,
+                    duration_minutes=args.duration_minutes,
+                    outcome=args.outcome,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "sessions":
+            return _rows(
+                welfare.list_sessions(
+                    store,
+                    item_code=args.item,
+                    specimen_code=args.specimen,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("item_code", "ITEM"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("session_on", "ON"),
+                    ("engagement", "ENGAGEMENT"),
+                    ("outcome", "OUTCOME"),
+                ],
+            )
+        if args.action == "assess":
+            return _one(
+                welfare.assess_welfare(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    nutrition=args.nutrition,
+                    environment=args.environment,
+                    health=args.health,
+                    behavior=args.behavior,
+                    mental_state=args.mental_state,
+                    on=args.on,
+                    notes=args.notes,
+                    action_owner=args.owner,
+                )
+            )
+        if args.action == "assessments":
+            return _rows(
+                welfare.list_assessments(
+                    store,
+                    specimen_code=args.specimen,
+                    grade=args.grade,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("assessed_on", "ON"),
+                    ("overall", "OVERALL"),
+                    ("grade", "GRADE"),
+                    ("next_due_on", "NEXT_DUE"),
+                ],
+            )
+        if args.action == "overdue-assessments":
+            return _rows(
+                welfare.overdue_assessments(store, as_of=args.as_of),
+                [
+                    ("specimen_code", "SPECIMEN"),
+                    ("species_code", "SPECIES"),
+                    ("last_grade", "GRADE"),
+                    ("next_due_on", "NEXT_DUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "action-add":
+            return _one(
+                welfare.add_action(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    title=args.title,
+                    due_on=args.due_on,
+                    owner=args.owner,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "actions":
+            return _rows(
+                welfare.list_actions(
+                    store,
+                    specimen_code=args.specimen,
+                    status=args.status,
+                    overdue_only=args.overdue_only,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("title", "TITLE"),
+                    ("owner", "OWNER"),
+                    ("due_on", "DUE"),
+                    ("status", "STATUS"),
+                    ("overdue", "OVERDUE"),
+                ],
+            )
+        if args.action in ("action-done", "action-cancel"):
+            return _one(
+                welfare.set_action_status(
+                    store,
+                    actor,
+                    args.action_id,
+                    status="done" if args.action == "action-done" else "cancelled",
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "report":
+            return _one(welfare.welfare_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
