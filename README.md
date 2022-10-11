@@ -127,6 +127,13 @@ reefly lighting reading --tank REEF-1 --par 180 --depth-cm 50 --fixture LED-1
 reefly lighting audit REEF-1
 reefly lighting fixtures --lamp-due
 reefly lighting report
+reefly welfare observe CLOWNS-1 --behavior feeding --duration-minutes 10
+reefly welfare behavior-summary CLOWNS-1 --days 30
+reefly welfare item-create PUZZLE-1 --name "Feeding puzzle" --kind food-puzzle --tank REEF-1 --rotation-days 7
+reefly welfare session --item PUZZLE-1 --specimen CLOWNS-1 --engagement 4
+reefly welfare assess CLOWNS-1 --nutrition 4 --environment 4 --health 5 --behavior 4 --mental-state 4
+reefly welfare overdue-assessments
+reefly welfare report
 reefly digest today
 reefly digest week --days 7
 reefly health

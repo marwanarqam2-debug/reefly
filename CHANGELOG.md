@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.20.0
+
+- Animal welfare: behaviour observations on a fixed ten-behaviour
+  ethogram with duration and intensity; per-specimen summaries flag
+  stereotypy share at 20%+, repeated aggression, narrow behaviour
+  repertoire (Shannon diversity below 1.0) and missing observations.
+- Enrichment items (food puzzle, structure, toy, scent, sound,
+  visual, social, habitat change) rotate on a per-item schedule with
+  due listing; sessions score engagement 0-5 with outcomes, refuse
+  zero-engagement "engaged" records and cross-tank specimen
+  mismatches, and items with repeated low engagement surface in the
+  report for retirement.
+- Five-domain welfare assessments (nutrition, environment, health,
+  behaviour, mental state) combine with published weights into an
+  A-E grade -- any domain at 1 caps the grade at D -- and set the
+  next assessment date from the grade (90 days at A down to 7 at E).
+  Domains scoring 2 or below spawn tracked actions with owner and
+  due date; overdue assessments (including never-assessed live
+  specimens) and overdue actions are listable, and the welfare
+  report aggregates grades, domain averages and stereotypy.
+- Schema migration 18 (behavior_observations, enrichment_items,
+  enrichment_sessions, welfare_assessments, welfare_actions).
+
 ## 0.19.0
 
 - Lighting: fixtures per tank (LED, metal halide, T5, fluorescent,
