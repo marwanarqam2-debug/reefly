@@ -1825,4 +1825,79 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        19,
+        """
+        CREATE TABLE utility_meters (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('electricity', 'water', 'gas')),
+            unit TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tariff_cents_per_unit REAL NOT NULL DEFAULT 0
+                CHECK (tariff_cents_per_unit >= 0),
+            emission_kg_per_unit REAL NOT NULL DEFAULT 0
+                CHECK (emission_kg_per_unit >= 0),
+            dial_digits INTEGER NOT NULL DEFAULT 0
+                CHECK (dial_digits BETWEEN 0 AND 12),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'faulty', 'retired')),
+            installed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX utility_meters_kind_idx
+            ON utility_meters (kind, status);
+
+        CREATE TABLE utility_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            meter_code TEXT NOT NULL REFERENCES utility_meters (code),
+            read_on TEXT NOT NULL,
+            value REAL NOT NULL CHECK (value >= 0),
+            estimated INTEGER NOT NULL DEFAULT 0 CHECK (estimated IN (0, 1)),
+            baseline INTEGER NOT NULL DEFAULT 0 CHECK (baseline IN (0, 1)),
+            consumption REAL,
+            days INTEGER,
+            cost_cents INTEGER,
+            co2_kg REAL,
+            read_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (meter_code, read_on)
+        );
+        CREATE INDEX utility_readings_meter_idx
+            ON utility_readings (meter_code, read_on);
+
+        CREATE TABLE utility_budgets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('electricity', 'water', 'gas')),
+            year_month TEXT NOT NULL,
+            budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
+            budget_units REAL CHECK (budget_units IS NULL OR budget_units >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (kind, year_month)
+        );
+
+        CREATE TABLE utility_tariff_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            meter_code TEXT NOT NULL REFERENCES utility_meters (code),
+            changed_on TEXT NOT NULL,
+            old_tariff_cents REAL NOT NULL,
+            new_tariff_cents REAL NOT NULL,
+            changed_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX utility_tariff_changes_meter_idx
+            ON utility_tariff_changes (meter_code, changed_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
