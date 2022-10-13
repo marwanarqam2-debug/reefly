@@ -36,6 +36,7 @@ from reefly import (
     species,
     specimens,
     tanks,
+    utilities,
     visitors,
     water,
     watercare,
@@ -1687,6 +1688,63 @@ def build_parser() -> argparse.ArgumentParser:
     report = welfare_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=30)
+
+    utility = sub.add_parser("utility", help="utilities and energy")
+    utility_sub = utility.add_subparsers(dest="action", required=True)
+    create = utility_sub.add_parser("meter-create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--unit")
+    create.add_argument("--exhibit")
+    create.add_argument("--tariff-cents", type=float, default=0.0)
+    create.add_argument("--emission-kg", type=float)
+    create.add_argument("--dial-digits", type=int, default=0)
+    create.add_argument("--installed-on")
+    create.add_argument("--initial-reading", type=float)
+    create.add_argument("--notes", default="")
+    meters = utility_sub.add_parser("meters")
+    meters.add_argument("--kind")
+    meters.add_argument("--status")
+    meters.add_argument("--exhibit")
+    show = utility_sub.add_parser("meter")
+    show.add_argument("code")
+    status = utility_sub.add_parser("meter-status")
+    status.add_argument("code")
+    status.add_argument("status")
+    status.add_argument("--reason", default="")
+    tariff = utility_sub.add_parser("tariff")
+    tariff.add_argument("code")
+    tariff.add_argument("--tariff-cents", type=float, required=True)
+    tariff.add_argument("--on")
+    tariff.add_argument("--notes", default="")
+    reading = utility_sub.add_parser("reading")
+    reading.add_argument("meter")
+    reading.add_argument("--value", type=float, required=True)
+    reading.add_argument("--on")
+    reading.add_argument("--estimated", action="store_true")
+    reading.add_argument("--baseline", action="store_true")
+    reading.add_argument("--notes", default="")
+    readings = utility_sub.add_parser("readings")
+    readings.add_argument("--meter")
+    readings.add_argument("--from", dest="date_from")
+    readings.add_argument("--to", dest="date_to")
+    readings.add_argument("--limit", type=int, default=100)
+    anomaly = utility_sub.add_parser("anomaly")
+    anomaly.add_argument("meter")
+    budget = utility_sub.add_parser("budget-set")
+    budget.add_argument("--kind", required=True)
+    budget.add_argument("--month", required=True)
+    budget.add_argument("--budget", required=True)
+    budget.add_argument("--budget-units", type=float)
+    budget.add_argument("--notes", default="")
+    budget_status = utility_sub.add_parser("budget-status")
+    budget_status.add_argument("--month", required=True)
+    consumption = utility_sub.add_parser("consumption")
+    consumption.add_argument("--from", dest="date_from", required=True)
+    consumption.add_argument("--to", dest="date_to", required=True)
+    report = utility_sub.add_parser("report")
+    report.add_argument("--month")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -5248,6 +5306,119 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(welfare.welfare_report(store, as_of=args.as_of, days=args.days))
+    if command == "utility":
+        if args.action == "meter-create":
+            return _one(
+                utilities.create_meter(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    unit=args.unit,
+                    exhibit_code=args.exhibit,
+                    tariff_cents_per_unit=args.tariff_cents,
+                    emission_kg_per_unit=args.emission_kg,
+                    dial_digits=args.dial_digits,
+                    installed_on=args.installed_on,
+                    initial_reading=args.initial_reading,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "meters":
+            return _rows(
+                utilities.list_meters(
+                    store,
+                    kind=args.kind,
+                    status=args.status,
+                    exhibit_code=args.exhibit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("unit", "UNIT"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("status", "STATUS"),
+                    ("last_reading_value", "LAST_VALUE"),
+                    ("last_reading_on", "LAST_ON"),
+                ],
+            )
+        if args.action == "meter":
+            return _one(utilities.get_meter(store, args.code))
+        if args.action == "meter-status":
+            return _one(
+                utilities.set_meter_status(
+                    store, actor, args.code, status=args.status, reason=args.reason
+                )
+            )
+        if args.action == "tariff":
+            return _one(
+                utilities.set_tariff(
+                    store,
+                    actor,
+                    args.code,
+                    tariff_cents_per_unit=args.tariff_cents,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "reading":
+            return _one(
+                utilities.record_reading(
+                    store,
+                    actor,
+                    meter_code=args.meter,
+                    value=args.value,
+                    on=args.on,
+                    estimated=args.estimated,
+                    baseline=args.baseline,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "readings":
+            return _rows(
+                utilities.list_readings(
+                    store,
+                    meter_code=args.meter,
+                    date_from=args.date_from,
+                    date_to=args.date_to,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("meter_code", "METER"),
+                    ("read_on", "ON"),
+                    ("value", "VALUE"),
+                    ("consumption", "USED"),
+                    ("cost_cents", "COST_CENTS"),
+                    ("co2_kg", "CO2_KG"),
+                ],
+            )
+        if args.action == "anomaly":
+            return _one(utilities.anomaly_check(store, args.meter))
+        if args.action == "budget-set":
+            return _one(
+                utilities.set_budget(
+                    store,
+                    actor,
+                    kind=args.kind,
+                    year_month=args.month,
+                    budget_cents=args.budget,
+                    budget_units=args.budget_units,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "budget-status":
+            return _one(utilities.budget_status(store, args.month))
+        if args.action == "consumption":
+            return _one(
+                utilities.consumption_report(
+                    store, date_from=args.date_from, date_to=args.date_to
+                )
+            )
+        if args.action == "report":
+            return _one(utilities.utilities_report(store, year_month=args.month))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
