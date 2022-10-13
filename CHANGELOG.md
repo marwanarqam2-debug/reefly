@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.21.0
+
+- Utilities: electricity/water/gas meters (optionally per exhibit)
+  with tariff in cents per unit, emission factor and dial digit
+  count. Cumulative readings compute consumption, cost in integer
+  cents and CO2e against the previous reading and freeze them onto
+  the row, so tariff changes (recorded with old/new values) never
+  rewrite history. Dial rollover is handled from the digit count; a
+  falling dial that rollover cannot explain is rejected unless
+  marked a fresh baseline after meter replacement.
+- Monthly budgets per utility kind compare actual cost and units
+  against budget with over-budget flags. The anomaly check compares
+  the latest period's daily rate with the median of earlier periods
+  (flag at 1.5x either way) -- how a slow leak or stuck heater shows
+  up before the bill. Consumption reports break down by kind and
+  exhibit; the monthly utilities report adds anomalies and meters
+  missing a reading this month.
+- Schema migration 19 (utility_meters, utility_readings,
+  utility_budgets, utility_tariff_changes).
+
 ## 0.20.0
 
 - Animal welfare: behaviour observations on a fixed ten-behaviour

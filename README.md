@@ -134,6 +134,11 @@ reefly welfare session --item PUZZLE-1 --specimen CLOWNS-1 --engagement 4
 reefly welfare assess CLOWNS-1 --nutrition 4 --environment 4 --health 5 --behavior 4 --mental-state 4
 reefly welfare overdue-assessments
 reefly welfare report
+reefly utility meter-create ELEC-1 --name "Main electricity" --kind electricity --tariff-cents 15 --initial-reading 1000
+reefly utility reading ELEC-1 --value 1600
+reefly utility budget-set --kind electricity --month 2026-07 --budget 5000.00
+reefly utility anomaly ELEC-1
+reefly utility report --month 2026-07
 reefly digest today
 reefly digest week --days 7
 reefly health
