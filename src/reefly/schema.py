@@ -1900,4 +1900,108 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        20,
+        """
+        CREATE TABLE air_zones (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('gallery', 'quarantine', 'life-support',
+                                'office', 'retail')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            volume_m3 REAL NOT NULL CHECK (volume_m3 >= 1),
+            temp_min_c REAL NOT NULL,
+            temp_max_c REAL NOT NULL,
+            rh_min_pct REAL NOT NULL CHECK (rh_min_pct BETWEEN 1 AND 100),
+            rh_max_pct REAL NOT NULL CHECK (rh_max_pct BETWEEN 1 AND 100),
+            co2_max_ppm REAL NOT NULL CHECK (co2_max_ppm >= 350),
+            ammonia_max_ppm REAL NOT NULL CHECK (ammonia_max_ppm > 0),
+            ach_target REAL NOT NULL CHECK (ach_target > 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance', 'closed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (temp_min_c < temp_max_c),
+            CHECK (rh_min_pct < rh_max_pct)
+        );
+        CREATE INDEX air_zones_exhibit_idx ON air_zones (exhibit_code, status);
+
+        CREATE TABLE air_units (
+            code TEXT PRIMARY KEY,
+            zone_code TEXT NOT NULL REFERENCES air_zones (code),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ahu', 'dehumidifier', 'heater', 'chiller',
+                                'fan', 'exhaust')),
+            airflow_m3h REAL NOT NULL DEFAULT 0 CHECK (airflow_m3h >= 0),
+            capacity_kw REAL NOT NULL DEFAULT 0 CHECK (capacity_kw >= 0),
+            filter_grade TEXT NOT NULL DEFAULT 'G4',
+            filter_interval_days INTEGER NOT NULL DEFAULT 90
+                CHECK (filter_interval_days >= 7),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'failed', 'maintenance',
+                                  'retired')),
+            installed_on TEXT NOT NULL,
+            filter_installed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX air_units_zone_idx ON air_units (zone_code, status);
+
+        CREATE TABLE air_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES air_zones (code),
+            read_on TEXT NOT NULL,
+            temperature_c REAL,
+            rh_pct REAL CHECK (rh_pct IS NULL OR rh_pct BETWEEN 1 AND 100),
+            co2_ppm REAL CHECK (co2_ppm IS NULL OR co2_ppm >= 0),
+            ammonia_ppm REAL CHECK (ammonia_ppm IS NULL OR ammonia_ppm >= 0),
+            dew_point_c REAL,
+            absolute_humidity_g_m3 REAL,
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (zone_code, read_on)
+        );
+        CREATE INDEX air_readings_zone_idx ON air_readings (zone_code, read_on);
+
+        CREATE TABLE air_alerts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reading_id INTEGER NOT NULL REFERENCES air_readings (id),
+            zone_code TEXT NOT NULL REFERENCES air_zones (code),
+            parameter TEXT NOT NULL,
+            value REAL NOT NULL,
+            limit_value REAL NOT NULL,
+            severity TEXT NOT NULL CHECK (severity IN ('warning', 'critical')),
+            message TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved')),
+            acknowledged_by TEXT,
+            acknowledged_at TEXT,
+            resolved_by TEXT,
+            resolved_at TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX air_alerts_zone_idx ON air_alerts (zone_code, status);
+
+        CREATE TABLE air_filter_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES air_units (code),
+            changed_on TEXT NOT NULL,
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            changed_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX air_filter_changes_unit_idx
+            ON air_filter_changes (unit_code, changed_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
