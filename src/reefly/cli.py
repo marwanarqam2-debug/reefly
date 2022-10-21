@@ -16,6 +16,7 @@ from collections.abc import Callable
 
 from reefly import (
     __version__,
+    air,
     breeding,
     collection,
     compliance,
@@ -1745,6 +1746,85 @@ def build_parser() -> argparse.ArgumentParser:
     consumption.add_argument("--to", dest="date_to", required=True)
     report = utility_sub.add_parser("report")
     report.add_argument("--month")
+
+    air_cmd = sub.add_parser("air", help="air, ventilation and indoor climate")
+    air_sub = air_cmd.add_subparsers(dest="action", required=True)
+    create = air_sub.add_parser("zone-create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", default="gallery")
+    create.add_argument("--exhibit")
+    create.add_argument("--volume-m3", type=float, default=1000.0)
+    create.add_argument("--temp-min-c", type=float, default=20.0)
+    create.add_argument("--temp-max-c", type=float, default=26.0)
+    create.add_argument("--rh-min", type=float, default=40.0)
+    create.add_argument("--rh-max", type=float, default=65.0)
+    create.add_argument("--co2-max", type=float, default=1000.0)
+    create.add_argument("--ammonia-max", type=float, default=25.0)
+    create.add_argument("--ach-target", type=float, default=6.0)
+    create.add_argument("--notes", default="")
+    zones = air_sub.add_parser("zones")
+    zones.add_argument("--kind")
+    zones.add_argument("--status")
+    show = air_sub.add_parser("zone")
+    show.add_argument("code")
+    status = air_sub.add_parser("zone-status")
+    status.add_argument("code")
+    status.add_argument("status")
+    status.add_argument("--reason", default="")
+    create = air_sub.add_parser("unit-create")
+    create.add_argument("code")
+    create.add_argument("--zone", required=True)
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", default="ahu")
+    create.add_argument("--airflow-m3h", type=float, default=0.0)
+    create.add_argument("--capacity-kw", type=float, default=0.0)
+    create.add_argument("--filter-grade", default="G4")
+    create.add_argument("--filter-interval-days", type=int, default=90)
+    create.add_argument("--installed-on")
+    create.add_argument("--notes", default="")
+    units = air_sub.add_parser("units")
+    units.add_argument("--zone")
+    units.add_argument("--status")
+    status = air_sub.add_parser("unit-status")
+    status.add_argument("code")
+    status.add_argument("status")
+    status.add_argument("--reason", default="")
+    reading = air_sub.add_parser("reading")
+    reading.add_argument("zone")
+    reading.add_argument("--temperature", type=float)
+    reading.add_argument("--rh", type=float)
+    reading.add_argument("--co2", type=float)
+    reading.add_argument("--ammonia", type=float)
+    reading.add_argument("--on")
+    reading.add_argument("--notes", default="")
+    readings = air_sub.add_parser("readings")
+    readings.add_argument("--zone")
+    readings.add_argument("--from", dest="date_from")
+    readings.add_argument("--to", dest="date_to")
+    readings.add_argument("--limit", type=int, default=100)
+    alerts = air_sub.add_parser("alerts")
+    alerts.add_argument("--zone")
+    alerts.add_argument("--status")
+    ack = air_sub.add_parser("alert-ack")
+    ack.add_argument("alert_id", type=int)
+    resolve = air_sub.add_parser("alert-resolve")
+    resolve.add_argument("alert_id", type=int)
+    resolve.add_argument("--resolution", required=True)
+    audit = air_sub.add_parser("audit")
+    audit.add_argument("zone")
+    audit.add_argument("--as-of")
+    due = air_sub.add_parser("filters-due")
+    due.add_argument("--as-of")
+    due.add_argument("--within-days", type=int, default=14)
+    change = air_sub.add_parser("filter-change")
+    change.add_argument("code")
+    change.add_argument("--on")
+    change.add_argument("--cost")
+    change.add_argument("--notes", default="")
+    report = air_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=30)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -5419,6 +5499,162 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(utilities.utilities_report(store, year_month=args.month))
+    if command == "air":
+        if args.action == "zone-create":
+            return _one(
+                air.create_zone(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    exhibit_code=args.exhibit,
+                    volume_m3=args.volume_m3,
+                    temp_min_c=args.temp_min_c,
+                    temp_max_c=args.temp_max_c,
+                    rh_min_pct=args.rh_min,
+                    rh_max_pct=args.rh_max,
+                    co2_max_ppm=args.co2_max,
+                    ammonia_max_ppm=args.ammonia_max,
+                    ach_target=args.ach_target,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "zones":
+            return _rows(
+                air.list_zones(store, kind=args.kind, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("status", "STATUS"),
+                    ("open_alerts", "OPEN_ALERTS"),
+                ],
+            )
+        if args.action == "zone":
+            return _one(air.get_zone(store, args.code))
+        if args.action == "zone-status":
+            return _one(
+                air.set_zone_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "unit-create":
+            return _one(
+                air.create_unit(
+                    store,
+                    actor,
+                    code=args.code,
+                    zone_code=args.zone,
+                    name=args.name,
+                    kind=args.kind,
+                    airflow_m3h=args.airflow_m3h,
+                    capacity_kw=args.capacity_kw,
+                    filter_grade=args.filter_grade,
+                    filter_interval_days=args.filter_interval_days,
+                    installed_on=args.installed_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "units":
+            return _rows(
+                air.list_units(store, zone_code=args.zone, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("zone_code", "ZONE"),
+                    ("kind", "KIND"),
+                    ("airflow_m3h", "AIRFLOW"),
+                    ("status", "STATUS"),
+                    ("filter_installed_on", "FILTER_ON"),
+                ],
+            )
+        if args.action == "unit-status":
+            return _one(
+                air.set_unit_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "reading":
+            return _one(
+                air.record_reading(
+                    store,
+                    actor,
+                    args.zone,
+                    temperature_c=args.temperature,
+                    rh_pct=args.rh,
+                    co2_ppm=args.co2,
+                    ammonia_ppm=args.ammonia,
+                    read_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "readings":
+            return _rows(
+                air.list_readings(
+                    store,
+                    zone_code=args.zone,
+                    date_from=args.date_from,
+                    date_to=args.date_to,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("zone_code", "ZONE"),
+                    ("read_on", "ON"),
+                    ("temperature_c", "TEMP_C"),
+                    ("rh_pct", "RH"),
+                    ("co2_ppm", "CO2"),
+                    ("dew_point_c", "DEW_C"),
+                ],
+            )
+        if args.action == "alerts":
+            return _rows(
+                air.list_alerts(store, zone_code=args.zone, status=args.status),
+                [
+                    ("id", "ID"),
+                    ("zone_code", "ZONE"),
+                    ("parameter", "PARAM"),
+                    ("value", "VALUE"),
+                    ("limit_value", "LIMIT"),
+                    ("severity", "SEVERITY"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "alert-ack":
+            return _one(air.acknowledge_alert(store, actor, args.alert_id))
+        if args.action == "alert-resolve":
+            return _one(
+                air.resolve_alert(
+                    store, actor, args.alert_id, resolution=args.resolution
+                )
+            )
+        if args.action == "audit":
+            return _one(air.zone_audit(store, args.zone, as_of=args.as_of))
+        if args.action == "filters-due":
+            return _rows(
+                air.filters_due(store, as_of=args.as_of, within_days=args.within_days),
+                [
+                    ("code", "CODE"),
+                    ("zone_code", "ZONE"),
+                    ("kind", "KIND"),
+                    ("filter_installed_on", "FILTER_ON"),
+                    ("days_left", "DAYS_LEFT"),
+                ],
+            )
+        if args.action == "filter-change":
+            return _one(
+                air.change_filter(
+                    store,
+                    actor,
+                    args.code,
+                    changed_on=args.on,
+                    cost=args.cost,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "report":
+            return _one(air.air_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
