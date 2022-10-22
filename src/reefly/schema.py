@@ -2004,4 +2004,115 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        21,
+        """
+        CREATE TABLE discharge_points (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('sewer', 'storm', 'sea', 'reuse')),
+            permit_ref TEXT NOT NULL DEFAULT '',
+            max_daily_litres REAL NOT NULL DEFAULT 0
+                CHECK (max_daily_litres >= 0),
+            ph_min REAL NOT NULL DEFAULT 6 CHECK (ph_min BETWEEN 0 AND 14),
+            ph_max REAL NOT NULL DEFAULT 9 CHECK (ph_max BETWEEN 0 AND 14),
+            bod_max_mg_l REAL CHECK (bod_max_mg_l IS NULL OR bod_max_mg_l >= 0),
+            tss_max_mg_l REAL CHECK (tss_max_mg_l IS NULL OR tss_max_mg_l >= 0),
+            ammonia_max_mg_l REAL
+                CHECK (ammonia_max_mg_l IS NULL OR ammonia_max_mg_l >= 0),
+            chlorine_max_mg_l REAL
+                CHECK (chlorine_max_mg_l IS NULL OR chlorine_max_mg_l >= 0),
+            temp_max_c REAL CHECK (temp_max_c IS NULL OR temp_max_c >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'closed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (ph_min < ph_max)
+        );
+
+        CREATE TABLE effluent_tests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            point_code TEXT NOT NULL REFERENCES discharge_points (code),
+            tested_on TEXT NOT NULL,
+            ph REAL CHECK (ph IS NULL OR ph BETWEEN 0 AND 14),
+            bod_mg_l REAL CHECK (bod_mg_l IS NULL OR bod_mg_l >= 0),
+            tss_mg_l REAL CHECK (tss_mg_l IS NULL OR tss_mg_l >= 0),
+            ammonia_mg_l REAL CHECK (ammonia_mg_l IS NULL OR ammonia_mg_l >= 0),
+            chlorine_mg_l REAL
+                CHECK (chlorine_mg_l IS NULL OR chlorine_mg_l >= 0),
+            temperature_c REAL CHECK (temperature_c IS NULL OR temperature_c >= 0),
+            passed INTEGER NOT NULL DEFAULT 1 CHECK (passed IN (0, 1)),
+            tested_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX effluent_tests_point_idx
+            ON effluent_tests (point_code, tested_on);
+
+        CREATE TABLE effluent_exceedances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            test_id INTEGER NOT NULL REFERENCES effluent_tests (id),
+            point_code TEXT NOT NULL REFERENCES discharge_points (code),
+            parameter TEXT NOT NULL,
+            value REAL NOT NULL,
+            limit_value REAL NOT NULL,
+            severity TEXT NOT NULL CHECK (severity IN ('warning', 'critical')),
+            message TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved')),
+            acknowledged_by TEXT,
+            acknowledged_at TEXT,
+            resolved_by TEXT,
+            resolved_at TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX effluent_exceedances_point_idx
+            ON effluent_exceedances (point_code, status);
+
+        CREATE TABLE discharge_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            point_code TEXT NOT NULL REFERENCES discharge_points (code),
+            discharged_on TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('water-change', 'backwash', 'cleaning',
+                                'storm-overflow', 'other')),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            tank_code TEXT REFERENCES tanks (code),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX discharge_events_point_idx
+            ON discharge_events (point_code, discharged_on);
+
+        CREATE TABLE waste_batches (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('general', 'recycling', 'organic',
+                                'hazardous', 'medical', 'electronic')),
+            weight_kg REAL NOT NULL CHECK (weight_kg > 0),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            generated_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'stored'
+                CHECK (status IN ('stored', 'awaiting-collection',
+                                  'collected', 'disposed')),
+            contractor TEXT NOT NULL DEFAULT '',
+            manifest_ref TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0 CHECK (cost_cents >= 0),
+            collected_on TEXT,
+            disposed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX waste_batches_status_idx
+            ON waste_batches (status, generated_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
