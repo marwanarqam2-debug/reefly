@@ -139,6 +139,12 @@ reefly utility reading ELEC-1 --value 1600
 reefly utility budget-set --kind electricity --month 2026-07 --budget 5000.00
 reefly utility anomaly ELEC-1
 reefly utility report --month 2026-07
+reefly air zone-create REEF-AIR --name "Reef gallery air" --exhibit REEF --volume-m3 2000 --ach-target 6
+reefly air unit-create AHU-1 --zone REEF-AIR --name "Main AHU" --airflow-m3h 13000
+reefly air reading REEF-AIR --temperature 22 --rh 50 --co2 650
+reefly air audit REEF-AIR
+reefly air filters-due
+reefly air report
 reefly digest today
 reefly digest week --days 7
 reefly health

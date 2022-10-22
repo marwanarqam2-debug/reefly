@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.22.0
+
+- Air and ventilation: air zones (gallery, quarantine, life-support,
+  office, retail) carry temperature, humidity, CO2 and ammonia bands
+  plus an air-changes-per-hour target for the zone volume. Readings
+  freeze computed dew point (Magnus) and absolute humidity onto the
+  row and raise severity-scored alerts for out-of-band values.
+- Condensation guard: each reading's dew point is compared with the
+  coldest active tank water in the zone's exhibit -- within 2C warns,
+  at or above it is critical, because that is when chilled viewing
+  panels fog and steelwork corrodes.
+- Air-handling units (AHU, dehumidifier, heater, chiller, fan,
+  exhaust) carry rated airflow and filter intervals; filter changes
+  record cost in integer cents and reset the clock. The zone audit
+  compares delivered airflow of running units with the ACH target,
+  lists failed units, overdue filters, stale readings and open
+  alerts, and gives an ok / attention / critical verdict. The air
+  report aggregates verdicts, alerts, stale and under-ventilated
+  zones, condensation watch and filter spend.
+- Schema migration 20 (air_zones, air_units, air_readings,
+  air_alerts, air_filter_changes).
+
 ## 0.21.0
 
 - Utilities: electricity/water/gas meters (optionally per exhibit)
