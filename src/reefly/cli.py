@@ -21,6 +21,7 @@ from reefly import (
     collection,
     compliance,
     digest,
+    effluent,
     equipment,
     events,
     exhibits,
@@ -1823,6 +1824,90 @@ def build_parser() -> argparse.ArgumentParser:
     change.add_argument("--cost")
     change.add_argument("--notes", default="")
     report = air_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=30)
+
+    effluent_cmd = sub.add_parser(
+        "effluent", help="effluent, discharge permits and waste"
+    )
+    effluent_sub = effluent_cmd.add_subparsers(dest="action", required=True)
+    create = effluent_sub.add_parser("point-create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", default="sewer")
+    create.add_argument("--permit-ref", default="")
+    create.add_argument("--max-daily-litres", type=float, default=0.0)
+    create.add_argument("--ph-min", type=float, default=6.0)
+    create.add_argument("--ph-max", type=float, default=9.0)
+    create.add_argument("--bod-max", type=float)
+    create.add_argument("--tss-max", type=float)
+    create.add_argument("--ammonia-max", type=float)
+    create.add_argument("--chlorine-max", type=float)
+    create.add_argument("--temp-max", type=float)
+    create.add_argument("--notes", default="")
+    points = effluent_sub.add_parser("points")
+    points.add_argument("--kind")
+    points.add_argument("--status")
+    show = effluent_sub.add_parser("point")
+    show.add_argument("code")
+    status = effluent_sub.add_parser("point-status")
+    status.add_argument("code")
+    status.add_argument("status")
+    status.add_argument("--reason", default="")
+    test = effluent_sub.add_parser("test")
+    test.add_argument("point")
+    test.add_argument("--ph", type=float)
+    test.add_argument("--bod", type=float)
+    test.add_argument("--tss", type=float)
+    test.add_argument("--ammonia", type=float)
+    test.add_argument("--chlorine", type=float)
+    test.add_argument("--temperature", type=float)
+    test.add_argument("--on")
+    test.add_argument("--notes", default="")
+    tests = effluent_sub.add_parser("tests")
+    tests.add_argument("--point")
+    tests.add_argument("--limit", type=int, default=100)
+    exceedances = effluent_sub.add_parser("exceedances")
+    exceedances.add_argument("--point")
+    exceedances.add_argument("--status")
+    ack = effluent_sub.add_parser("exceedance-ack")
+    ack.add_argument("exceedance_id", type=int)
+    resolve = effluent_sub.add_parser("exceedance-resolve")
+    resolve.add_argument("exceedance_id", type=int)
+    resolve.add_argument("--resolution", required=True)
+    discharge = effluent_sub.add_parser("discharge")
+    discharge.add_argument("point")
+    discharge.add_argument("--volume-litres", type=float, required=True)
+    discharge.add_argument("--kind", default="water-change")
+    discharge.add_argument("--tank")
+    discharge.add_argument("--on")
+    discharge.add_argument("--notes", default="")
+    compliance = effluent_sub.add_parser("compliance")
+    compliance.add_argument("point")
+    compliance.add_argument("--from", dest="date_from")
+    compliance.add_argument("--to", dest="date_to")
+    create = effluent_sub.add_parser("batch-create")
+    create.add_argument("code")
+    create.add_argument("--kind", required=True)
+    create.add_argument("--weight-kg", type=float, required=True)
+    create.add_argument("--exhibit")
+    create.add_argument("--generated-on")
+    create.add_argument("--contractor", default="")
+    create.add_argument("--manifest-ref", default="")
+    create.add_argument("--notes", default="")
+    batches = effluent_sub.add_parser("batches")
+    batches.add_argument("--kind")
+    batches.add_argument("--status")
+    advance = effluent_sub.add_parser("batch-advance")
+    advance.add_argument("code")
+    advance.add_argument("--on")
+    advance.add_argument("--contractor")
+    advance.add_argument("--manifest-ref")
+    advance.add_argument("--cost")
+    stored = effluent_sub.add_parser("stored-too-long")
+    stored.add_argument("--as-of")
+    stored.add_argument("--max-days", type=int, default=30)
+    report = effluent_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=30)
 
@@ -5655,6 +5740,176 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(air.air_report(store, as_of=args.as_of, days=args.days))
+    if command == "effluent":
+        if args.action == "point-create":
+            return _one(
+                effluent.create_point(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    permit_ref=args.permit_ref,
+                    max_daily_litres=args.max_daily_litres,
+                    ph_min=args.ph_min,
+                    ph_max=args.ph_max,
+                    bod_max_mg_l=args.bod_max,
+                    tss_max_mg_l=args.tss_max,
+                    ammonia_max_mg_l=args.ammonia_max,
+                    chlorine_max_mg_l=args.chlorine_max,
+                    temp_max_c=args.temp_max,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "points":
+            return _rows(
+                effluent.list_points(store, kind=args.kind, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("max_daily_litres", "DAILY_CAP_L"),
+                    ("open_exceedances", "OPEN_EXCEED"),
+                ],
+            )
+        if args.action == "point":
+            return _one(effluent.get_point(store, args.code))
+        if args.action == "point-status":
+            return _one(
+                effluent.set_point_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "test":
+            return _one(
+                effluent.record_test(
+                    store,
+                    actor,
+                    args.point,
+                    ph=args.ph,
+                    bod_mg_l=args.bod,
+                    tss_mg_l=args.tss,
+                    ammonia_mg_l=args.ammonia,
+                    chlorine_mg_l=args.chlorine,
+                    temperature_c=args.temperature,
+                    tested_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "tests":
+            return _rows(
+                effluent.list_tests(store, point_code=args.point, limit=args.limit),
+                [
+                    ("id", "ID"),
+                    ("point_code", "POINT"),
+                    ("tested_on", "ON"),
+                    ("ph", "PH"),
+                    ("bod_mg_l", "BOD"),
+                    ("passed", "PASSED"),
+                ],
+            )
+        if args.action == "exceedances":
+            return _rows(
+                effluent.list_exceedances(
+                    store, point_code=args.point, status=args.status
+                ),
+                [
+                    ("id", "ID"),
+                    ("point_code", "POINT"),
+                    ("parameter", "PARAM"),
+                    ("value", "VALUE"),
+                    ("limit_value", "LIMIT"),
+                    ("severity", "SEVERITY"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "exceedance-ack":
+            return _one(
+                effluent.acknowledge_exceedance(store, actor, args.exceedance_id)
+            )
+        if args.action == "exceedance-resolve":
+            return _one(
+                effluent.resolve_exceedance(
+                    store, actor, args.exceedance_id, resolution=args.resolution
+                )
+            )
+        if args.action == "discharge":
+            return _one(
+                effluent.record_discharge(
+                    store,
+                    actor,
+                    args.point,
+                    volume_litres=args.volume_litres,
+                    kind=args.kind,
+                    tank_code=args.tank,
+                    discharged_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "compliance":
+            return _one(
+                effluent.compliance_check(
+                    store, args.point, date_from=args.date_from, date_to=args.date_to
+                )
+            )
+        if args.action == "batch-create":
+            return _one(
+                effluent.create_batch(
+                    store,
+                    actor,
+                    code=args.code,
+                    kind=args.kind,
+                    weight_kg=args.weight_kg,
+                    exhibit_code=args.exhibit,
+                    generated_on=args.generated_on,
+                    contractor=args.contractor,
+                    manifest_ref=args.manifest_ref,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "batches":
+            return _rows(
+                effluent.list_batches(store, kind=args.kind, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("weight_kg", "KG"),
+                    ("status", "STATUS"),
+                    ("generated_on", "GENERATED"),
+                    ("contractor", "CONTRACTOR"),
+                ],
+            )
+        if args.action == "batch-advance":
+            return _one(
+                effluent.advance_batch(
+                    store,
+                    actor,
+                    args.code,
+                    on=args.on,
+                    contractor=args.contractor,
+                    manifest_ref=args.manifest_ref,
+                    cost=args.cost,
+                )
+            )
+        if args.action == "stored-too-long":
+            return _rows(
+                effluent.stored_too_long(
+                    store, as_of=args.as_of, max_days=args.max_days
+                ),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("weight_kg", "KG"),
+                    ("status", "STATUS"),
+                    ("generated_on", "GENERATED"),
+                    ("age_days", "AGE_DAYS"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                effluent.effluent_report(store, as_of=args.as_of, days=args.days)
+            )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
