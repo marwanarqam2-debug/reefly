@@ -2115,4 +2115,117 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        22,
+        """
+        CREATE TABLE research_projects (
+            code TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('conservation', 'husbandry', 'veterinary',
+                                'ecology', 'education')),
+            lead TEXT NOT NULL DEFAULT '',
+            institution_code TEXT REFERENCES institutions (code),
+            involves_animals INTEGER NOT NULL DEFAULT 1
+                CHECK (involves_animals IN (0, 1)),
+            budget_cents INTEGER NOT NULL DEFAULT 0 CHECK (budget_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'proposed'
+                CHECK (status IN ('proposed', 'ethics-review', 'approved',
+                                  'active', 'suspended', 'completed',
+                                  'cancelled')),
+            starts_on TEXT,
+            ends_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX research_projects_status_idx
+            ON research_projects (status, kind);
+
+        CREATE TABLE research_approvals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL REFERENCES research_projects (code),
+            body TEXT NOT NULL,
+            reference TEXT NOT NULL,
+            scope TEXT NOT NULL
+                CHECK (scope IN ('observation', 'non-invasive', 'invasive')),
+            covers_threatened INTEGER NOT NULL DEFAULT 0
+                CHECK (covers_threatened IN (0, 1)),
+            approved_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (expires_on > approved_on)
+        );
+        CREATE INDEX research_approvals_project_idx
+            ON research_approvals (project_code, expires_on);
+
+        CREATE TABLE research_samples (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL REFERENCES research_projects (code),
+            specimen_code TEXT REFERENCES specimens (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('observation', 'photo-id', 'water', 'faecal',
+                                'mucus-swab', 'fin-clip', 'blood', 'tissue',
+                                'tagging')),
+            quantity REAL NOT NULL DEFAULT 1 CHECK (quantity > 0),
+            unit TEXT NOT NULL DEFAULT 'sample',
+            supervisor TEXT NOT NULL DEFAULT '',
+            sampled_on TEXT NOT NULL,
+            sampled_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX research_samples_project_idx
+            ON research_samples (project_code, sampled_on);
+        CREATE INDEX research_samples_specimen_idx
+            ON research_samples (specimen_code, sampled_on);
+
+        CREATE TABLE research_milestones (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL REFERENCES research_projects (code),
+            title TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'done', 'dropped')),
+            completed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX research_milestones_project_idx
+            ON research_milestones (project_code, status, due_on);
+
+        CREATE TABLE research_expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL REFERENCES research_projects (code),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            category TEXT NOT NULL,
+            spent_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX research_expenses_project_idx
+            ON research_expenses (project_code, spent_on);
+
+        CREATE TABLE research_outputs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL REFERENCES research_projects (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('publication', 'report', 'dataset',
+                                'presentation', 'thesis')),
+            title TEXT NOT NULL,
+            reference TEXT NOT NULL DEFAULT '',
+            published_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX research_outputs_project_idx
+            ON research_outputs (project_code, published_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
