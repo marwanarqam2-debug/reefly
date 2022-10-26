@@ -3,6 +3,32 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.23.0
+
+- Effluent and waste: discharge points (sewer, storm, sea, reuse)
+  carry permit limits -- maximum daily volume plus pH, BOD, suspended
+  solids, ammonia, chlorine and temperature bands. Effluent tests
+  are scored against the permit and every breach becomes a tracked
+  exceedance (critical at twice the limit) that must be acknowledged
+  and resolved with a corrective action; a point with open
+  exceedances cannot be closed, and a suspended point refuses
+  discharge while monitoring tests continue.
+- Discharge events record volumes by source (water change, backwash,
+  cleaning, storm overflow), optionally tied to a tank and never
+  larger than that tank. The compliance check totals each day
+  against the daily cap -- one over-cap day is a breach even when
+  the average looks fine -- and reports test pass rate.
+- Solid waste batches (general, recycling, organic, hazardous,
+  medical, electronic) move stored -> awaiting-collection ->
+  collected -> disposed; hazardous and medical batches cannot be
+  collected without a manifest reference, collection needs a named
+  contractor and records cost in integer cents. The effluent report
+  aggregates discharge, non-compliant points, waste by kind,
+  diversion rate (recycling + organic share), waste spend and
+  batches stored past the site limit.
+- Schema migration 21 (discharge_points, effluent_tests,
+  effluent_exceedances, discharge_events, waste_batches).
+
 ## 0.22.0
 
 - Air and ventilation: air zones (gallery, quarantine, life-support,

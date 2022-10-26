@@ -145,6 +145,12 @@ reefly air reading REEF-AIR --temperature 22 --rh 50 --co2 650
 reefly air audit REEF-AIR
 reefly air filters-due
 reefly air report
+reefly effluent point-create SEWER-1 --name "Main sewer outfall" --permit-ref PERMIT-2026-114 --max-daily-litres 50000 --bod-max 300 --ammonia-max 50
+reefly effluent test SEWER-1 --ph 7.4 --bod 180 --ammonia 12
+reefly effluent discharge SEWER-1 --volume-litres 8000 --kind water-change --tank REEF-1
+reefly effluent compliance SEWER-1
+reefly effluent batch-create HAZ-1 --kind hazardous --weight-kg 42.5
+reefly effluent report
 reefly digest today
 reefly digest week --days 7
 reefly health
