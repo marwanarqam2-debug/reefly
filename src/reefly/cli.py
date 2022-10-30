@@ -33,6 +33,7 @@ from reefly import (
     lighting,
     ops,
     quarantine,
+    research,
     retail,
     safety,
     species,
@@ -1910,6 +1911,87 @@ def build_parser() -> argparse.ArgumentParser:
     report = effluent_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=30)
+
+    research_cmd = sub.add_parser("research", help="research and conservation projects")
+    research_sub = research_cmd.add_subparsers(dest="action", required=True)
+    create = research_sub.add_parser("project-create")
+    create.add_argument("code")
+    create.add_argument("--title", required=True)
+    create.add_argument("--kind", default="conservation")
+    create.add_argument("--lead", default="")
+    create.add_argument("--institution")
+    create.add_argument("--no-animals", action="store_true")
+    create.add_argument("--budget")
+    create.add_argument("--starts-on")
+    create.add_argument("--ends-on")
+    create.add_argument("--notes", default="")
+    projects = research_sub.add_parser("projects")
+    projects.add_argument("--status")
+    projects.add_argument("--kind")
+    show = research_sub.add_parser("project")
+    show.add_argument("code")
+    status = research_sub.add_parser("project-status")
+    status.add_argument("code")
+    status.add_argument("status")
+    status.add_argument("--reason", default="")
+    status.add_argument("--on")
+    approval = research_sub.add_parser("approval")
+    approval.add_argument("project")
+    approval.add_argument("--body", required=True)
+    approval.add_argument("--reference", required=True)
+    approval.add_argument("--scope", default="non-invasive")
+    approval.add_argument("--covers-threatened", action="store_true")
+    approval.add_argument("--approved-on")
+    approval.add_argument("--expires-on")
+    approval.add_argument("--notes", default="")
+    approvals = research_sub.add_parser("approvals")
+    approvals.add_argument("project")
+    expiring = research_sub.add_parser("expiring-approvals")
+    expiring.add_argument("--as-of")
+    expiring.add_argument("--within-days", type=int, default=60)
+    sample = research_sub.add_parser("sample")
+    sample.add_argument("project")
+    sample.add_argument("--kind", required=True)
+    sample.add_argument("--specimen")
+    sample.add_argument("--quantity", type=float, default=1.0)
+    sample.add_argument("--unit", default="sample")
+    sample.add_argument("--supervisor", default="")
+    sample.add_argument("--on")
+    sample.add_argument("--notes", default="")
+    samples = research_sub.add_parser("samples")
+    samples.add_argument("--project")
+    samples.add_argument("--kind")
+    samples.add_argument("--limit", type=int, default=100)
+    milestone = research_sub.add_parser("milestone-add")
+    milestone.add_argument("project")
+    milestone.add_argument("--title", required=True)
+    milestone.add_argument("--due-on", required=True)
+    milestone.add_argument("--notes", default="")
+    milestone_status = research_sub.add_parser("milestone-status")
+    milestone_status.add_argument("milestone_id", type=int)
+    milestone_status.add_argument("status")
+    milestone_status.add_argument("--on")
+    milestones = research_sub.add_parser("milestones")
+    milestones.add_argument("--project")
+    milestones.add_argument("--overdue-as-of")
+    expense = research_sub.add_parser("expense")
+    expense.add_argument("project")
+    expense.add_argument("--amount", required=True)
+    expense.add_argument("--category", required=True)
+    expense.add_argument("--on")
+    expense.add_argument("--notes", default="")
+    output = research_sub.add_parser("output")
+    output.add_argument("project")
+    output.add_argument("--kind", required=True)
+    output.add_argument("--title", required=True)
+    output.add_argument("--reference", default="")
+    output.add_argument("--on")
+    output.add_argument("--notes", default="")
+    outputs = research_sub.add_parser("outputs")
+    outputs.add_argument("--project")
+    report = research_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -5909,6 +5991,183 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         if args.action == "report":
             return _one(
                 effluent.effluent_report(store, as_of=args.as_of, days=args.days)
+            )
+    if command == "research":
+        if args.action == "project-create":
+            return _one(
+                research.create_project(
+                    store,
+                    actor,
+                    code=args.code,
+                    title=args.title,
+                    kind=args.kind,
+                    lead=args.lead,
+                    institution_code=args.institution,
+                    involves_animals=not args.no_animals,
+                    budget=args.budget,
+                    starts_on=args.starts_on,
+                    ends_on=args.ends_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "projects":
+            return _rows(
+                research.list_projects(store, status=args.status, kind=args.kind),
+                [
+                    ("code", "CODE"),
+                    ("title", "TITLE"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("budget_cents", "BUDGET_CENTS"),
+                    ("spent_cents", "SPENT_CENTS"),
+                    ("sample_count", "SAMPLES"),
+                ],
+            )
+        if args.action == "project":
+            return _one(research.get_project(store, args.code))
+        if args.action == "project-status":
+            return _one(
+                research.set_project_status(
+                    store, actor, args.code, args.status, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "approval":
+            return _one(
+                research.record_approval(
+                    store,
+                    actor,
+                    args.project,
+                    body=args.body,
+                    reference=args.reference,
+                    scope=args.scope,
+                    covers_threatened=args.covers_threatened,
+                    approved_on=args.approved_on,
+                    expires_on=args.expires_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "approvals":
+            return _rows(
+                research.list_approvals(store, args.project),
+                [
+                    ("id", "ID"),
+                    ("body", "BODY"),
+                    ("reference", "REF"),
+                    ("scope", "SCOPE"),
+                    ("approved_on", "APPROVED"),
+                    ("expires_on", "EXPIRES"),
+                ],
+            )
+        if args.action == "expiring-approvals":
+            return _rows(
+                research.expiring_approvals(
+                    store, as_of=args.as_of, within_days=args.within_days
+                ),
+                [
+                    ("project_code", "PROJECT"),
+                    ("reference", "REF"),
+                    ("scope", "SCOPE"),
+                    ("expires_on", "EXPIRES"),
+                    ("days_left", "DAYS_LEFT"),
+                ],
+            )
+        if args.action == "sample":
+            return _one(
+                research.record_sample(
+                    store,
+                    actor,
+                    args.project,
+                    kind=args.kind,
+                    specimen_code=args.specimen,
+                    quantity=args.quantity,
+                    unit=args.unit,
+                    supervisor=args.supervisor,
+                    sampled_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "samples":
+            return _rows(
+                research.list_samples(
+                    store, project_code=args.project, kind=args.kind, limit=args.limit
+                ),
+                [
+                    ("id", "ID"),
+                    ("project_code", "PROJECT"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("kind", "KIND"),
+                    ("sampled_on", "ON"),
+                ],
+            )
+        if args.action == "milestone-add":
+            return _one(
+                research.add_milestone(
+                    store,
+                    actor,
+                    args.project,
+                    title=args.title,
+                    due_on=args.due_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "milestone-status":
+            return _one(
+                research.set_milestone_status(
+                    store, actor, args.milestone_id, args.status, on=args.on
+                )
+            )
+        if args.action == "milestones":
+            return _rows(
+                research.list_milestones(
+                    store, project_code=args.project, overdue_as_of=args.overdue_as_of
+                ),
+                [
+                    ("id", "ID"),
+                    ("project_code", "PROJECT"),
+                    ("title", "TITLE"),
+                    ("due_on", "DUE"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "expense":
+            return _one(
+                research.record_expense(
+                    store,
+                    actor,
+                    args.project,
+                    amount=args.amount,
+                    category=args.category,
+                    spent_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "output":
+            return _one(
+                research.record_output(
+                    store,
+                    actor,
+                    args.project,
+                    kind=args.kind,
+                    title=args.title,
+                    reference=args.reference,
+                    published_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "outputs":
+            return _rows(
+                research.list_outputs(store, project_code=args.project),
+                [
+                    ("id", "ID"),
+                    ("project_code", "PROJECT"),
+                    ("kind", "KIND"),
+                    ("title", "TITLE"),
+                    ("published_on", "ON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                research.research_report(store, as_of=args.as_of, days=args.days)
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
