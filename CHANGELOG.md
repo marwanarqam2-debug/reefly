@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.24.0
+
+- Research and conservation: projects (conservation, husbandry,
+  veterinary, ecology, education) move proposed -> ethics-review ->
+  approved -> active -> suspended/completed/cancelled through an
+  enforced state machine. A project involving animals cannot be
+  approved or activated without a current ethics approval, and an
+  approval expiring mid-project blocks further sampling until
+  renewed; expiring approvals on live projects are listable.
+- Ethics approvals carry reviewing body, reference, scope
+  (observation / non-invasive / invasive) and expiry. Sampling
+  checks the project is active, the specimen is alive and on site,
+  the sample kind fits the approval scope, invasive samples name a
+  supervisor, and invasive work on threatened species needs an
+  approval that explicitly covers them.
+- Milestones with due dates block project completion while pending
+  and list when overdue; expenses draw against the project budget
+  in integer cents and cannot overdraw it; outputs (publications,
+  reports, datasets, presentations, theses) close the loop. The
+  research report aggregates statuses, samples and outputs by kind,
+  overdue milestones, expiring approvals and budget burn.
+- Schema migration 22 (research_projects, research_approvals,
+  research_samples, research_milestones, research_expenses,
+  research_outputs).
+
 ## 0.23.0
 
 - Effluent and waste: discharge points (sewer, storm, sea, reuse)

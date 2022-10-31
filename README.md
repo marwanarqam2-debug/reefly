@@ -151,6 +151,13 @@ reefly effluent discharge SEWER-1 --volume-litres 8000 --kind water-change --tan
 reefly effluent compliance SEWER-1
 reefly effluent batch-create HAZ-1 --kind hazardous --weight-kg 42.5
 reefly effluent report
+reefly research project-create GENE-1 --title "Clownfish genetics" --lead "Dr. Rana" --budget 10000.00
+reefly research approval GENE-1 --body "University ethics board" --reference ETH-2026-31 --scope non-invasive
+reefly research project-status GENE-1 ethics-review
+reefly research project-status GENE-1 approved
+reefly research project-status GENE-1 active
+reefly research sample GENE-1 --kind mucus-swab --specimen CLOWNS-A
+reefly research report
 reefly digest today
 reefly digest week --days 7
 reefly health
