@@ -2228,4 +2228,67 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        23,
+        """
+        CREATE TABLE pedigree_links (
+            specimen_code TEXT PRIMARY KEY REFERENCES specimens (code),
+            sire_code TEXT REFERENCES specimens (code),
+            dam_code TEXT REFERENCES specimens (code),
+            certainty TEXT NOT NULL DEFAULT 'confirmed'
+                CHECK (certainty IN ('confirmed', 'probable')),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (sire_code IS NULL OR sire_code <> specimen_code),
+            CHECK (dam_code IS NULL OR dam_code <> specimen_code),
+            CHECK (sire_code IS NULL OR dam_code IS NULL
+                   OR sire_code <> dam_code)
+        );
+        CREATE INDEX pedigree_sire_idx ON pedigree_links (sire_code);
+        CREATE INDEX pedigree_dam_idx ON pedigree_links (dam_code);
+
+        CREATE TABLE population_plans (
+            species_code TEXT PRIMARY KEY REFERENCES species (code),
+            target_males INTEGER NOT NULL DEFAULT 0
+                CHECK (target_males >= 0),
+            target_females INTEGER NOT NULL DEFAULT 0
+                CHECK (target_females >= 0),
+            max_inbreeding REAL NOT NULL DEFAULT 0.125
+                CHECK (max_inbreeding >= 0 AND max_inbreeding <= 0.5),
+            min_gene_diversity REAL NOT NULL DEFAULT 0.9
+                CHECK (min_gene_diversity >= 0 AND min_gene_diversity <= 1),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE breeding_pairings (
+            code TEXT PRIMARY KEY,
+            species_code TEXT NOT NULL REFERENCES species (code),
+            male_code TEXT NOT NULL REFERENCES specimens (code),
+            female_code TEXT NOT NULL REFERENCES specimens (code),
+            status TEXT NOT NULL DEFAULT 'proposed'
+                CHECK (status IN ('proposed', 'approved', 'active',
+                                  'ended', 'rejected')),
+            expected_inbreeding REAL NOT NULL DEFAULT 0
+                CHECK (expected_inbreeding >= 0),
+            override_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (male_code <> female_code)
+        );
+        CREATE INDEX breeding_pairings_species_idx
+            ON breeding_pairings (species_code, status);
+        CREATE INDEX breeding_pairings_male_idx
+            ON breeding_pairings (male_code, status);
+        CREATE INDEX breeding_pairings_female_idx
+            ON breeding_pairings (female_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
