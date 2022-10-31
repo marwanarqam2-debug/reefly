@@ -26,6 +26,7 @@ from reefly import (
     events,
     exhibits,
     feeding,
+    genetics,
     giving,
     groups,
     health,
@@ -1992,6 +1993,55 @@ def build_parser() -> argparse.ArgumentParser:
     report = research_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
+
+    genetics_cmd = sub.add_parser(
+        "genetics", help="studbook, kinship and population management"
+    )
+    genetics_sub = genetics_cmd.add_subparsers(dest="action", required=True)
+    parents = genetics_sub.add_parser("parents")
+    parents.add_argument("specimen")
+    parents.add_argument("--sire")
+    parents.add_argument("--dam")
+    parents.add_argument("--certainty", default="confirmed")
+    parents.add_argument("--notes", default="")
+    pedigree = genetics_sub.add_parser("pedigree")
+    pedigree.add_argument("specimen")
+    ancestors = genetics_sub.add_parser("ancestors")
+    ancestors.add_argument("specimen")
+    ancestors.add_argument("--generations", type=int, default=3)
+    descendants = genetics_sub.add_parser("descendants")
+    descendants.add_argument("specimen")
+    kinship = genetics_sub.add_parser("kinship")
+    kinship.add_argument("specimen_a")
+    kinship.add_argument("specimen_b")
+    plan_set = genetics_sub.add_parser("plan-set")
+    plan_set.add_argument("species")
+    plan_set.add_argument("--target-males", type=int, default=0)
+    plan_set.add_argument("--target-females", type=int, default=0)
+    plan_set.add_argument("--max-inbreeding", type=float, default=0.125)
+    plan_set.add_argument("--min-gene-diversity", type=float, default=0.9)
+    plan_set.add_argument("--notes", default="")
+    plan = genetics_sub.add_parser("plan")
+    plan.add_argument("species")
+    assess = genetics_sub.add_parser("assess")
+    assess.add_argument("male")
+    assess.add_argument("female")
+    pairing_create = genetics_sub.add_parser("pairing-create")
+    pairing_create.add_argument("code")
+    pairing_create.add_argument("--male", required=True)
+    pairing_create.add_argument("--female", required=True)
+    pairing_create.add_argument("--override-reason", default="")
+    pairing_create.add_argument("--notes", default="")
+    pairings = genetics_sub.add_parser("pairings")
+    pairings.add_argument("--status")
+    pairings.add_argument("--species")
+    pairing_status = genetics_sub.add_parser("pairing-status")
+    pairing_status.add_argument("code")
+    pairing_status.add_argument("status")
+    pairing_status.add_argument("--reason", default="")
+    population = genetics_sub.add_parser("population")
+    population.add_argument("species")
+    report = genetics_sub.add_parser("report")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -6169,6 +6219,91 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 research.research_report(store, as_of=args.as_of, days=args.days)
             )
+    if command == "genetics":
+        if args.action == "parents":
+            return _one(
+                genetics.set_parents(
+                    store,
+                    actor,
+                    args.specimen,
+                    sire_code=args.sire,
+                    dam_code=args.dam,
+                    certainty=args.certainty,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "pedigree":
+            return _one(genetics.get_pedigree(store, args.specimen))
+        if args.action == "ancestors":
+            return _one(
+                genetics.ancestors(store, args.specimen, generations=args.generations)
+            )
+        if args.action == "descendants":
+            return _rows(
+                genetics.descendants(store, args.specimen),
+                [
+                    ("code", "CODE"),
+                    ("sex", "SEX"),
+                    ("life_stage", "STAGE"),
+                    ("status", "STATUS"),
+                    ("tank_code", "TANK"),
+                ],
+            )
+        if args.action == "kinship":
+            return _one(genetics.kinship(store, args.specimen_a, args.specimen_b))
+        if args.action == "plan-set":
+            return _one(
+                genetics.set_population_plan(
+                    store,
+                    actor,
+                    args.species,
+                    target_males=args.target_males,
+                    target_females=args.target_females,
+                    max_inbreeding=args.max_inbreeding,
+                    min_gene_diversity=args.min_gene_diversity,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "plan":
+            return _one(genetics.get_population_plan(store, args.species))
+        if args.action == "assess":
+            return _one(genetics.assess_pair(store, args.male, args.female))
+        if args.action == "pairing-create":
+            return _one(
+                genetics.create_pairing(
+                    store,
+                    actor,
+                    code=args.code,
+                    male_code=args.male,
+                    female_code=args.female,
+                    override_reason=args.override_reason,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "pairings":
+            return _rows(
+                genetics.list_pairings(
+                    store, status=args.status, species_code=args.species
+                ),
+                [
+                    ("code", "CODE"),
+                    ("species_code", "SPECIES"),
+                    ("male_code", "MALE"),
+                    ("female_code", "FEMALE"),
+                    ("status", "STATUS"),
+                    ("expected_inbreeding", "EXPECTED_F"),
+                ],
+            )
+        if args.action == "pairing-status":
+            return _one(
+                genetics.set_pairing_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "population":
+            return _one(genetics.population_report(store, args.species))
+        if args.action == "report":
+            return _one(genetics.genetics_report(store))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
