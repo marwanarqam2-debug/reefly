@@ -136,3 +136,13 @@ daily-rise caps. Schedules and dosing plans advance only when work is
 recorded against them; salt and product stock cannot be overdrawn,
 and routine changes are capped by percent and salinity/temperature
 swing.
+
+## Genetics and studbook
+
+Pedigree links only cover individually managed (quantity one)
+animals; founders are assumed unrelated. Kinship is the recursive
+coancestry definition memoised over one pedigree snapshot, so
+inbreeding, pair assessment, mean kinship and gene diversity all
+read from the same arithmetic. Pairings snapshot the expected
+offspring inbreeding at creation; exceeding the population plan
+ceiling requires an override reason in the audit log.

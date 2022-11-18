@@ -158,6 +158,13 @@ reefly research project-status GENE-1 approved
 reefly research project-status GENE-1 active
 reefly research sample GENE-1 --kind mucus-swab --specimen CLOWNS-A
 reefly research report
+reefly genetics parents KID-M --sire SIRE-1 --dam DAM-1
+reefly genetics kinship KID-M KID-F
+reefly genetics plan-set CLOWN --target-males 2 --target-females 3
+reefly genetics assess KID-M NEW-F
+reefly genetics pairing-create PAIR-1 --male KID-M --female NEW-F
+reefly genetics population CLOWN
+reefly genetics report
 reefly digest today
 reefly digest week --days 7
 reefly health

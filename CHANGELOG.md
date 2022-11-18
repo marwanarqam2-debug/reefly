@@ -3,6 +3,38 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.25.0
+
+- Genetics and studbook: pedigree links for individually managed
+  animals record sire and dam with a certainty level. Guards refuse
+  group specimens, cross-species or wrong-sex parents, self-parenting
+  and pedigree cycles; a confirmed parent acquired after its
+  offspring is refused (historical estimates record as probable).
+  Corrections naming one parent keep the other on file.
+- Kinship (coancestry) is computed by the standard recursive
+  definition over the recorded pedigree -- founders unrelated,
+  inbreeding is the kinship of the parents, self-kinship is
+  (1 + F) / 2 -- so parent-offspring and full siblings score 0.25,
+  half siblings 0.125 and first cousins 0.0625, with shared
+  ancestors named. Ancestor trees and descendant lists come from the
+  same links.
+- Population plans per species set sex targets, an offspring
+  inbreeding ceiling and a minimum gene diversity. Pair assessment
+  reports expected offspring inbreeding, shared ancestors and a
+  verdict (recommended / caution / not-recommended / not-possible);
+  recorded pairings move proposed -> approved -> active -> ended or
+  rejected, an animal holds one live pairing at a time, activation
+  re-checks both animals, and a pairing over the ceiling needs an
+  override reason that lands in the audit log.
+- The population report rolls up living individuals by sex and life
+  stage, founders, pedigree completeness, mean and maximum
+  inbreeding, mean kinship, gene diversity (1 - mean kinship),
+  sex-ratio effective population size, lowest-mean-kinship animals
+  and progress against the plan; the genetics report aggregates
+  every managed species.
+- Schema migration 23 (pedigree_links, population_plans,
+  breeding_pairings).
+
 ## 0.24.0
 
 - Research and conservation: projects (conservation, husbandry,
