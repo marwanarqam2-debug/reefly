@@ -2291,4 +2291,103 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        24,
+        """
+        CREATE TABLE culture_vessels (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('carboy', 'cone', 'tank', 'bag', 'raceway')),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            location TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance',
+                                  'decommissioned')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE culture_batches (
+            code TEXT PRIMARY KEY,
+            vessel_code TEXT NOT NULL REFERENCES culture_vessels (code),
+            organism TEXT NOT NULL
+                CHECK (organism IN ('phytoplankton', 'rotifer', 'artemia',
+                                    'copepod', 'infusoria', 'macroalgae')),
+            strain TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'growing'
+                CHECK (status IN ('growing', 'ready', 'harvesting',
+                                  'crashed', 'ended')),
+            started_on TEXT NOT NULL,
+            inoculum_density REAL NOT NULL DEFAULT 0
+                CHECK (inoculum_density >= 0),
+            target_density REAL NOT NULL CHECK (target_density > 0),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            feed_code TEXT REFERENCES feed_items (code),
+            ended_on TEXT,
+            end_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX culture_batches_vessel_idx
+            ON culture_batches (vessel_code, status);
+        CREATE INDEX culture_batches_status_idx
+            ON culture_batches (status, organism);
+
+        CREATE TABLE culture_counts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES culture_batches (code),
+            counted_on TEXT NOT NULL,
+            density_per_ml REAL NOT NULL CHECK (density_per_ml >= 0),
+            method TEXT NOT NULL DEFAULT 'haemocytometer'
+                CHECK (method IN ('haemocytometer', 'sedgwick-rafter',
+                                  'turbidity', 'estimate')),
+            counted_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX culture_counts_batch_idx
+            ON culture_counts (batch_code, counted_on);
+
+        CREATE TABLE culture_inputs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES culture_batches (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('fertiliser', 'feed', 'water-change',
+                                'top-up', 'inoculum')),
+            amount REAL NOT NULL CHECK (amount > 0),
+            unit TEXT NOT NULL DEFAULT 'ml',
+            recorded_on TEXT NOT NULL,
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX culture_inputs_batch_idx
+            ON culture_inputs (batch_code, recorded_on);
+
+        CREATE TABLE culture_harvests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES culture_batches (code),
+            harvested_on TEXT NOT NULL,
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            density_per_ml REAL NOT NULL DEFAULT 0
+                CHECK (density_per_ml >= 0),
+            estimated_count INTEGER NOT NULL DEFAULT 0
+                CHECK (estimated_count >= 0),
+            tank_code TEXT REFERENCES tanks (code),
+            credit_grams REAL NOT NULL DEFAULT 0
+                CHECK (credit_grams >= 0),
+            harvested_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX culture_harvests_batch_idx
+            ON culture_harvests (batch_code, harvested_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
