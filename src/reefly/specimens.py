@@ -279,6 +279,15 @@ def transfer_specimen(
                 f"specimen {code} already lives in {destination['code']}",
                 code="no_change",
             )
+        # Biosecurity: a confirmed/contained outbreak restricts both
+        # ends of a transfer until eradication.
+        from reefly import biosecurity as biosecurity_mod
+
+        biosecurity_mod.assert_transfer_allowed(
+            store,
+            str(specimen["tank_code"]) if specimen["tank_code"] else None,
+            destination["code"],
+        )
         species = species_mod.get_species(store, str(specimen["species_code"]))
         check_placement(
             store,

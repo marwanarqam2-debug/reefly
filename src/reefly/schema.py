@@ -2390,4 +2390,104 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        25,
+        """
+        CREATE TABLE biosecurity_threats (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('parasite', 'bacteria', 'virus', 'fungus',
+                                'pest', 'algae')),
+            host_scope TEXT NOT NULL DEFAULT 'all'
+                CHECK (host_scope IN ('fish', 'coral', 'invertebrate',
+                                      'all')),
+            severity TEXT NOT NULL DEFAULT 'moderate'
+                CHECK (severity IN ('low', 'moderate', 'high', 'critical')),
+            fallow_days INTEGER NOT NULL DEFAULT 30
+                CHECK (fallow_days >= 0),
+            treatment_notes TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE outbreaks (
+            code TEXT PRIMARY KEY,
+            threat_code TEXT NOT NULL
+                REFERENCES biosecurity_threats (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'suspected'
+                CHECK (status IN ('suspected', 'confirmed', 'contained',
+                                  'eradicated', 'dismissed')),
+            severity TEXT NOT NULL DEFAULT 'moderate'
+                CHECK (severity IN ('low', 'moderate', 'high', 'critical')),
+            detected_on TEXT NOT NULL,
+            closed_on TEXT,
+            source TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX outbreaks_tank_idx ON outbreaks (tank_code, status);
+        CREATE INDEX outbreaks_threat_idx
+            ON outbreaks (threat_code, status);
+
+        CREATE TABLE outbreak_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outbreak_code TEXT NOT NULL REFERENCES outbreaks (code),
+            observed_on TEXT NOT NULL,
+            result TEXT NOT NULL CHECK (result IN ('positive', 'negative')),
+            affected_count INTEGER NOT NULL DEFAULT 0
+                CHECK (affected_count >= 0),
+            specimen_code TEXT REFERENCES specimens (code),
+            observer TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX outbreak_observations_idx
+            ON outbreak_observations (outbreak_code, observed_on);
+
+        CREATE TABLE outbreak_treatments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outbreak_code TEXT NOT NULL REFERENCES outbreaks (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('dip', 'medication', 'uv',
+                                'manual-removal', 'water-change',
+                                'fallow', 'other')),
+            product TEXT NOT NULL DEFAULT '',
+            dose TEXT NOT NULL DEFAULT '',
+            applied_on TEXT NOT NULL,
+            applied_by TEXT NOT NULL,
+            withdrawal_days INTEGER NOT NULL DEFAULT 0
+                CHECK (withdrawal_days >= 0),
+            withdrawal_until TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX outbreak_treatments_idx
+            ON outbreak_treatments (outbreak_code, applied_on);
+
+        CREATE TABLE fallow_periods (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            threat_code TEXT NOT NULL
+                REFERENCES biosecurity_threats (code),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'completed', 'abandoned')),
+            started_on TEXT NOT NULL,
+            required_days INTEGER NOT NULL CHECK (required_days >= 1),
+            eligible_on TEXT NOT NULL,
+            completed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX fallow_periods_tank_idx
+            ON fallow_periods (tank_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
