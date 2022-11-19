@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.26.0
+
+- Live-food cultures: vessels (carboys, cones, tanks, bags, raceways)
+  hold one live batch at a time and cannot leave service while
+  occupied. Batches of phytoplankton, rotifers, artemia, copepods,
+  infusoria or macroalgae start from an inoculum density with a
+  harvest target, optionally linked to a live feed item.
+- Density counts drive the batch state: reaching target marks it
+  ready, dipping below returns it to growing, and a collapse of 60%
+  or more from the previous count marks it crashed on the spot --
+  crashed batches refuse harvests, counts and inputs until ended
+  with a reason. Growth statistics derive the specific growth rate,
+  doubling time and a forecast ready date from the count series.
+- Harvests estimate organism yield from volume and latest density,
+  never draw the batch below a reserve fraction of the vessel, may
+  target a tank and may credit grams to the linked live feed item,
+  closing the loop with feeding plans. Inputs (fertiliser, feed,
+  water changes, top-ups) are logged per batch; litre top-ups
+  restore volume up to vessel capacity.
+- The demand report compares live-feed consumption of active feeding
+  plans (grams per day and per week) against the last week of
+  harvests and credited grams, with a coverage percentage; the
+  culture report rolls up vessel occupancy, batch statuses, ready
+  and crashed batches and per-batch forecasts.
+- Schema migration 24 (culture_vessels, culture_batches,
+  culture_counts, culture_inputs, culture_harvests).
+
 ## 0.25.0
 
 - Genetics and studbook: pedigree links for individually managed

@@ -146,3 +146,11 @@ inbreeding, pair assessment, mean kinship and gene diversity all
 read from the same arithmetic. Pairings snapshot the expected
 offspring inbreeding at creation; exceeding the population plan
 ceiling requires an override reason in the audit log.
+
+## Live-food cultures
+
+A batch's status is derived from its density counts, not set by
+hand: target density means ready, a 60% collapse means crashed.
+Harvests respect a reserve fraction of vessel volume and may credit
+grams to a linked live feed item, so culture output and feeding
+demand meet in one demand report.

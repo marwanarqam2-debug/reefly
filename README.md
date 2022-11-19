@@ -165,6 +165,13 @@ reefly genetics assess KID-M NEW-F
 reefly genetics pairing-create PAIR-1 --male KID-M --female NEW-F
 reefly genetics population CLOWN
 reefly genetics report
+reefly culture vessel-create CONE-1 --name "Rotifer cone 1" --volume-litres 100
+reefly culture batch-start ROT-1 --vessel CONE-1 --organism rotifer --inoculum-density 10 --target-density 200
+reefly culture count ROT-1 --density 220
+reefly culture forecast ROT-1
+reefly culture harvest ROT-1 --volume-litres 40 --tank REEF-1
+reefly culture demand
+reefly culture report
 reefly digest today
 reefly digest week --days 7
 reefly health
