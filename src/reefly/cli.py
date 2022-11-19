@@ -20,6 +20,7 @@ from reefly import (
     breeding,
     collection,
     compliance,
+    cultures,
     digest,
     effluent,
     equipment,
@@ -2042,6 +2043,76 @@ def build_parser() -> argparse.ArgumentParser:
     population = genetics_sub.add_parser("population")
     population.add_argument("species")
     report = genetics_sub.add_parser("report")
+
+    culture_cmd = sub.add_parser("culture", help="live-food cultures and harvests")
+    culture_sub = culture_cmd.add_subparsers(dest="action", required=True)
+    vessel_create = culture_sub.add_parser("vessel-create")
+    vessel_create.add_argument("code")
+    vessel_create.add_argument("--name", required=True)
+    vessel_create.add_argument("--kind", default="cone")
+    vessel_create.add_argument("--volume-litres", type=float, required=True)
+    vessel_create.add_argument("--location", default="")
+    vessel_create.add_argument("--notes", default="")
+    vessels = culture_sub.add_parser("vessels")
+    vessels.add_argument("--status")
+    vessel_status = culture_sub.add_parser("vessel-status")
+    vessel_status.add_argument("code")
+    vessel_status.add_argument("status")
+    batch_start = culture_sub.add_parser("batch-start")
+    batch_start.add_argument("code")
+    batch_start.add_argument("--vessel", required=True)
+    batch_start.add_argument("--organism", required=True)
+    batch_start.add_argument("--strain", default="")
+    batch_start.add_argument("--started-on")
+    batch_start.add_argument("--inoculum-density", type=float, default=0.0)
+    batch_start.add_argument("--target-density", type=float, required=True)
+    batch_start.add_argument("--volume-litres", type=float)
+    batch_start.add_argument("--feed")
+    batch_start.add_argument("--notes", default="")
+    batches = culture_sub.add_parser("batches")
+    batches.add_argument("--status")
+    batches.add_argument("--organism")
+    batches.add_argument("--vessel")
+    batch = culture_sub.add_parser("batch")
+    batch.add_argument("code")
+    batch_end = culture_sub.add_parser("batch-end")
+    batch_end.add_argument("code")
+    batch_end.add_argument("--reason", required=True)
+    batch_end.add_argument("--on")
+    count = culture_sub.add_parser("count")
+    count.add_argument("batch")
+    count.add_argument("--density", type=float, required=True)
+    count.add_argument("--on")
+    count.add_argument("--method", default="haemocytometer")
+    count.add_argument("--notes", default="")
+    counts = culture_sub.add_parser("counts")
+    counts.add_argument("batch")
+    forecast = culture_sub.add_parser("forecast")
+    forecast.add_argument("batch")
+    culture_input = culture_sub.add_parser("input")
+    culture_input.add_argument("batch")
+    culture_input.add_argument("--kind", required=True)
+    culture_input.add_argument("--amount", type=float, required=True)
+    culture_input.add_argument("--unit", default="ml")
+    culture_input.add_argument("--on")
+    culture_input.add_argument("--notes", default="")
+    inputs = culture_sub.add_parser("inputs")
+    inputs.add_argument("batch")
+    harvest = culture_sub.add_parser("harvest")
+    harvest.add_argument("batch")
+    harvest.add_argument("--volume-litres", type=float, required=True)
+    harvest.add_argument("--on")
+    harvest.add_argument("--tank")
+    harvest.add_argument("--credit-grams", type=float, default=0.0)
+    harvest.add_argument("--reserve-fraction", type=float, default=0.2)
+    harvest.add_argument("--notes", default="")
+    harvests = culture_sub.add_parser("harvests")
+    harvests.add_argument("--batch")
+    harvests.add_argument("--limit", type=int, default=100)
+    demand = culture_sub.add_parser("demand")
+    demand.add_argument("--as-of")
+    report = culture_sub.add_parser("report")
+    report.add_argument("--as-of")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -6304,6 +6375,156 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(genetics.population_report(store, args.species))
         if args.action == "report":
             return _one(genetics.genetics_report(store))
+    if command == "culture":
+        if args.action == "vessel-create":
+            return _one(
+                cultures.create_vessel(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    volume_litres=args.volume_litres,
+                    location=args.location,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "vessels":
+            return _rows(
+                cultures.list_vessels(store, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("volume_litres", "LITRES"),
+                    ("status", "STATUS"),
+                    ("live_batch", "LIVE_BATCH"),
+                ],
+            )
+        if args.action == "vessel-status":
+            return _one(
+                cultures.set_vessel_status(store, actor, args.code, args.status)
+            )
+        if args.action == "batch-start":
+            return _one(
+                cultures.start_batch(
+                    store,
+                    actor,
+                    code=args.code,
+                    vessel_code=args.vessel,
+                    organism=args.organism,
+                    strain=args.strain,
+                    started_on=args.started_on,
+                    inoculum_density=args.inoculum_density,
+                    target_density=args.target_density,
+                    volume_litres=args.volume_litres,
+                    feed_code=args.feed,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "batches":
+            return _rows(
+                cultures.list_batches(
+                    store,
+                    status=args.status,
+                    organism=args.organism,
+                    vessel_code=args.vessel,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("vessel_code", "VESSEL"),
+                    ("organism", "ORGANISM"),
+                    ("status", "STATUS"),
+                    ("latest_density", "DENSITY"),
+                    ("target_density", "TARGET"),
+                ],
+            )
+        if args.action == "batch":
+            return _one(cultures.get_batch(store, args.code))
+        if args.action == "batch-end":
+            return _one(
+                cultures.end_batch(
+                    store, actor, args.code, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "count":
+            return _one(
+                cultures.record_count(
+                    store,
+                    actor,
+                    args.batch,
+                    density_per_ml=args.density,
+                    counted_on=args.on,
+                    method=args.method,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "counts":
+            return _rows(
+                cultures.list_counts(store, args.batch),
+                [
+                    ("id", "ID"),
+                    ("counted_on", "ON"),
+                    ("density_per_ml", "DENSITY"),
+                    ("method", "METHOD"),
+                    ("counted_by", "BY"),
+                ],
+            )
+        if args.action == "forecast":
+            return _one(cultures.growth_stats(store, args.batch))
+        if args.action == "input":
+            return _one(
+                cultures.record_input(
+                    store,
+                    actor,
+                    args.batch,
+                    kind=args.kind,
+                    amount=args.amount,
+                    unit=args.unit,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "inputs":
+            return _rows(
+                cultures.list_inputs(store, args.batch),
+                [
+                    ("id", "ID"),
+                    ("recorded_on", "ON"),
+                    ("kind", "KIND"),
+                    ("amount", "AMOUNT"),
+                    ("unit", "UNIT"),
+                ],
+            )
+        if args.action == "harvest":
+            return _one(
+                cultures.record_harvest(
+                    store,
+                    actor,
+                    args.batch,
+                    volume_litres=args.volume_litres,
+                    harvested_on=args.on,
+                    tank_code=args.tank,
+                    credit_grams=args.credit_grams,
+                    reserve_fraction=args.reserve_fraction,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "harvests":
+            return _rows(
+                cultures.list_harvests(store, batch_code=args.batch, limit=args.limit),
+                [
+                    ("id", "ID"),
+                    ("batch_code", "BATCH"),
+                    ("harvested_on", "ON"),
+                    ("volume_litres", "LITRES"),
+                    ("estimated_count", "EST_COUNT"),
+                    ("tank_code", "TANK"),
+                ],
+            )
+        if args.action == "demand":
+            return _one(cultures.demand_report(store, as_of=args.as_of))
+        if args.action == "report":
+            return _one(cultures.culture_report(store, as_of=args.as_of))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
