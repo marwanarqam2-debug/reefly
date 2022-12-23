@@ -3,6 +3,34 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.27.0
+
+- Biosecurity: a threat register (parasites, bacteria, viruses,
+  fungi, pest invertebrates, nuisance algae) with host scope,
+  severity and the fishless fallow period that starves each organism
+  out. An outbreak is one threat in one tank moving suspected ->
+  confirmed -> contained -> eradicated, or dismissed with a reason;
+  a tank cannot hold two live outbreaks of the same threat.
+- Confirmation requires a positive observation, containment a
+  recorded treatment, and eradication a negative-observation streak
+  at least as long as the threat's fallow period since the last
+  positive sighting. A fresh positive observation breaks containment
+  back to confirmed and restarts the eradication clock. Treatments
+  (dips, medication, UV, manual removal, water changes, fallow)
+  carry withdrawal periods.
+- A tank with a confirmed or contained outbreak is restricted:
+  specimen transfers into or out of it are refused until eradication,
+  so an outbreak stays in one tank instead of touring the building.
+  Suspected outbreaks warn through check-tank without restricting.
+- Fallow periods formalise the fishless cure: a tank enters fallow
+  only empty of live animals, one active fallow per tank, and
+  completes only once the required days have elapsed (abandoning
+  needs a reason). The biosecurity report rolls up live outbreaks,
+  restricted tanks, eradication candidates, active fallows, repeat
+  tanks and active treatment withdrawals.
+- Schema migration 25 (biosecurity_threats, outbreaks,
+  outbreak_observations, outbreak_treatments, fallow_periods).
+
 ## 0.26.0
 
 - Live-food cultures: vessels (carboys, cones, tanks, bags, raceways)

@@ -154,3 +154,11 @@ hand: target density means ready, a 60% collapse means crashed.
 Harvests respect a reserve fraction of vessel volume and may credit
 grams to a linked live feed item, so culture output and feeding
 demand meet in one demand report.
+
+## Biosecurity
+
+Outbreak status is earned, not declared: confirmation needs a
+positive observation, containment a treatment, eradication a
+negative streak covering the threat's fallow period. Confirmed and
+contained outbreaks restrict their tank, and the specimens module
+refuses transfers across a restriction in either direction.

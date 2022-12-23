@@ -172,6 +172,13 @@ reefly culture forecast ROT-1
 reefly culture harvest ROT-1 --volume-litres 40 --tank REEF-1
 reefly culture demand
 reefly culture report
+reefly biosecurity threat-create ICH --name "Marine ich" --kind parasite --host-scope fish --fallow-days 30
+reefly biosecurity outbreak OB-1 --threat ICH --tank REEF-1
+reefly biosecurity observe OB-1 --result positive --affected 3
+reefly biosecurity outbreak-status OB-1 confirmed
+reefly biosecurity treat OB-1 --kind medication --product "copper sulfate" --withdrawal-days 14
+reefly biosecurity check-tank REEF-1
+reefly biosecurity report
 reefly digest today
 reefly digest week --days 7
 reefly health
