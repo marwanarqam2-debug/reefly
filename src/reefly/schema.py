@@ -2490,4 +2490,130 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        26,
+        """
+        CREATE TABLE transport_containers (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('bag', 'box', 'tank', 'crate')),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            max_animals INTEGER NOT NULL DEFAULT 1
+                CHECK (max_animals >= 1),
+            oxygen_system TEXT NOT NULL DEFAULT 'air'
+                CHECK (oxygen_system IN ('none', 'air', 'oxygen')),
+            insulated INTEGER NOT NULL DEFAULT 0
+                CHECK (insulated IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'available'
+                CHECK (status IN ('available', 'in-use', 'maintenance',
+                                  'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX transport_containers_status_idx
+            ON transport_containers (status, kind);
+
+        CREATE TABLE transport_shipments (
+            code TEXT PRIMARY KEY,
+            direction TEXT NOT NULL
+                CHECK (direction IN ('outbound', 'return')),
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('loan', 'transfer', 'exchange',
+                                   'research', 'rescue', 'return')),
+            institution_code TEXT NOT NULL REFERENCES institutions (code),
+            permit_code TEXT REFERENCES permits (code),
+            deaccession_code TEXT REFERENCES deaccessions (code),
+            destination_tank_code TEXT REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'packed', 'in-transit',
+                                  'arrived', 'acclimating', 'completed',
+                                  'cancelled')),
+            carrier TEXT NOT NULL DEFAULT '',
+            departs_on TEXT NOT NULL,
+            expected_arrival_on TEXT NOT NULL,
+            departed_on TEXT,
+            arrived_on TEXT,
+            completed_on TEXT,
+            transport_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (transport_cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (expected_arrival_on >= departs_on)
+        );
+        CREATE INDEX transport_shipments_status_idx
+            ON transport_shipments (status, expected_arrival_on);
+        CREATE INDEX transport_shipments_institution_idx
+            ON transport_shipments (institution_code, status);
+
+        CREATE TABLE shipment_animals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            shipment_code TEXT NOT NULL
+                REFERENCES transport_shipments (code),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            container_code TEXT REFERENCES transport_containers (code),
+            packed_on TEXT,
+            pack_temperature_c REAL,
+            pack_ph REAL,
+            pack_salinity_ppt REAL,
+            pack_ammonia_mg_l REAL,
+            pack_oxygen_mg_l REAL,
+            arrival_condition TEXT
+                CHECK (arrival_condition IN ('excellent', 'good',
+                                             'stressed', 'injured',
+                                             'deceased')),
+            arrival_notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (shipment_code, specimen_code)
+        );
+        CREATE INDEX shipment_animals_specimen_idx
+            ON shipment_animals (specimen_code);
+        CREATE INDEX shipment_animals_container_idx
+            ON shipment_animals (container_code);
+
+        CREATE TABLE transport_checkpoints (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            shipment_code TEXT NOT NULL
+                REFERENCES transport_shipments (code),
+            recorded_on TEXT NOT NULL,
+            location TEXT NOT NULL,
+            temperature_c REAL NOT NULL,
+            oxygen_ok INTEGER NOT NULL DEFAULT 1
+                CHECK (oxygen_ok IN (0, 1)),
+            excursion INTEGER NOT NULL DEFAULT 0
+                CHECK (excursion IN (0, 1)),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX transport_checkpoints_idx
+            ON transport_checkpoints (shipment_code, recorded_on);
+
+        CREATE TABLE acclimation_steps (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            shipment_code TEXT NOT NULL
+                REFERENCES transport_shipments (code),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            recorded_on TEXT NOT NULL,
+            bag_temperature_c REAL NOT NULL,
+            tank_temperature_c REAL NOT NULL,
+            bag_salinity_ppt REAL NOT NULL,
+            tank_salinity_ppt REAL NOT NULL,
+            minutes INTEGER NOT NULL DEFAULT 0 CHECK (minutes >= 0),
+            within_tolerance INTEGER NOT NULL DEFAULT 0
+                CHECK (within_tolerance IN (0, 1)),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX acclimation_steps_idx
+            ON acclimation_steps (shipment_code, specimen_code, recorded_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
