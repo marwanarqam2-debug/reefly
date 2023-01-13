@@ -42,6 +42,7 @@ from reefly import (
     species,
     specimens,
     tanks,
+    transport,
     utilities,
     visitors,
     water,
@@ -2186,6 +2187,107 @@ def build_parser() -> argparse.ArgumentParser:
     fallow_complete.add_argument("--abandon", action="store_true")
     fallow_complete.add_argument("--reason", default="")
     report = bio_sub.add_parser("report")
+    report.add_argument("--as-of")
+
+    transport_cmd = sub.add_parser(
+        "transport", help="animal transport shipments and containers"
+    )
+    tr_sub = transport_cmd.add_subparsers(dest="action", required=True)
+    container_create = tr_sub.add_parser("container-create")
+    container_create.add_argument("code")
+    container_create.add_argument("--name", required=True)
+    container_create.add_argument("--kind", default="box")
+    container_create.add_argument("--volume-litres", type=float, required=True)
+    container_create.add_argument("--max-animals", type=int, default=1)
+    container_create.add_argument("--oxygen-system", default="air")
+    container_create.add_argument("--insulated", action="store_true")
+    container_create.add_argument("--notes", default="")
+    containers = tr_sub.add_parser("containers")
+    containers.add_argument("--status")
+    container_status = tr_sub.add_parser("container-status")
+    container_status.add_argument("code")
+    container_status.add_argument("status")
+    container_status.add_argument("--reason", default="")
+    plan = tr_sub.add_parser("plan")
+    plan.add_argument("code")
+    plan.add_argument("--direction", required=True)
+    plan.add_argument("--purpose", required=True)
+    plan.add_argument("--institution", required=True)
+    plan.add_argument("--departs-on", required=True)
+    plan.add_argument("--expected-arrival-on", required=True)
+    plan.add_argument("--permit")
+    plan.add_argument("--deaccession")
+    plan.add_argument("--destination-tank")
+    plan.add_argument("--carrier", default="")
+    plan.add_argument("--transport-cost")
+    plan.add_argument("--notes", default="")
+    shipments = tr_sub.add_parser("shipments")
+    shipments.add_argument("--status")
+    shipments.add_argument("--direction")
+    shipments.add_argument("--institution")
+    shipments.add_argument("--as-of")
+    shipment_show = tr_sub.add_parser("show")
+    shipment_show.add_argument("code")
+    shipment_show.add_argument("--as-of")
+    add = tr_sub.add_parser("add")
+    add.add_argument("shipment")
+    add.add_argument("specimen")
+    remove = tr_sub.add_parser("remove")
+    remove.add_argument("shipment")
+    remove.add_argument("specimen")
+    pack = tr_sub.add_parser("pack")
+    pack.add_argument("shipment")
+    pack.add_argument("specimen")
+    pack.add_argument("--container", required=True)
+    pack.add_argument("--temperature", type=float, required=True)
+    pack.add_argument("--ph", type=float, required=True)
+    pack.add_argument("--salinity", type=float, required=True)
+    pack.add_argument("--ammonia", type=float, default=0.0)
+    pack.add_argument("--oxygen", type=float, default=7.0)
+    pack.add_argument("--on")
+    packed = tr_sub.add_parser("packed")
+    packed.add_argument("shipment")
+    depart = tr_sub.add_parser("depart")
+    depart.add_argument("shipment")
+    depart.add_argument("--on")
+    checkpoint = tr_sub.add_parser("checkpoint")
+    checkpoint.add_argument("shipment")
+    checkpoint.add_argument("--location", required=True)
+    checkpoint.add_argument("--temperature", type=float, required=True)
+    checkpoint.add_argument("--oxygen-failed", action="store_true")
+    checkpoint.add_argument("--on")
+    checkpoint.add_argument("--notes", default="")
+    checkpoints = tr_sub.add_parser("checkpoints")
+    checkpoints.add_argument("shipment")
+    arrive = tr_sub.add_parser("arrive")
+    arrive.add_argument("shipment")
+    arrive.add_argument("--on")
+    condition = tr_sub.add_parser("condition")
+    condition.add_argument("shipment")
+    condition.add_argument("specimen")
+    condition.add_argument("--condition", required=True)
+    condition.add_argument("--notes", default="")
+    acclimate = tr_sub.add_parser("acclimate")
+    acclimate.add_argument("shipment")
+    acclimate.add_argument("specimen")
+    acclimate.add_argument("--bag-temperature", type=float, required=True)
+    acclimate.add_argument("--tank-temperature", type=float, required=True)
+    acclimate.add_argument("--bag-salinity", type=float, required=True)
+    acclimate.add_argument("--tank-salinity", type=float, required=True)
+    acclimate.add_argument("--minutes", type=int, default=0)
+    acclimate.add_argument("--on")
+    acclimate.add_argument("--notes", default="")
+    acclimation = tr_sub.add_parser("acclimation")
+    acclimation.add_argument("shipment")
+    complete = tr_sub.add_parser("complete")
+    complete.add_argument("shipment")
+    complete.add_argument("--on")
+    complete.add_argument("--quarantine-days", type=int)
+    cancel = tr_sub.add_parser("cancel")
+    cancel.add_argument("shipment")
+    cancel.add_argument("--reason", required=True)
+    cancel.add_argument("--on")
+    report = tr_sub.add_parser("report")
     report.add_argument("--as-of")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
@@ -6765,6 +6867,194 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(biosecurity.biosecurity_report(store, as_of=args.as_of))
+    if command == "transport":
+        if args.action == "container-create":
+            return _one(
+                transport.create_container(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    volume_litres=args.volume_litres,
+                    max_animals=args.max_animals,
+                    oxygen_system=args.oxygen_system,
+                    insulated=args.insulated,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "containers":
+            return _rows(
+                transport.list_containers(store, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("kind", "KIND"),
+                    ("volume_litres", "LITRES"),
+                    ("max_animals", "MAX"),
+                    ("status", "STATUS"),
+                    ("live_animals", "CARRYING"),
+                ],
+            )
+        if args.action == "container-status":
+            return _one(
+                transport.set_container_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "plan":
+            return _one(
+                transport.plan_shipment(
+                    store,
+                    actor,
+                    code=args.code,
+                    direction=args.direction,
+                    purpose=args.purpose,
+                    institution_code=args.institution,
+                    departs_on=args.departs_on,
+                    expected_arrival_on=args.expected_arrival_on,
+                    permit_code=args.permit,
+                    deaccession_code=args.deaccession,
+                    destination_tank_code=args.destination_tank,
+                    carrier=args.carrier,
+                    transport_cost=args.transport_cost,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "shipments":
+            return _rows(
+                transport.list_shipments(
+                    store,
+                    status=args.status,
+                    direction=args.direction,
+                    institution_code=args.institution,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("direction", "DIRECTION"),
+                    ("purpose", "PURPOSE"),
+                    ("institution_code", "INSTITUTION"),
+                    ("status", "STATUS"),
+                    ("departs_on", "DEPARTS"),
+                    ("expected_arrival_on", "EXPECTED"),
+                    ("animal_count", "ANIMALS"),
+                    ("overdue", "OVERDUE"),
+                ],
+            )
+        if args.action == "show":
+            return _one(transport.get_shipment(store, args.code, as_of=args.as_of))
+        if args.action == "add":
+            return _one(
+                transport.add_animal(store, actor, args.shipment, args.specimen)
+            )
+        if args.action == "remove":
+            return _one(
+                transport.remove_animal(store, actor, args.shipment, args.specimen)
+            )
+        if args.action == "pack":
+            return _one(
+                transport.pack_animal(
+                    store,
+                    actor,
+                    args.shipment,
+                    args.specimen,
+                    container_code=args.container,
+                    temperature_c=args.temperature,
+                    ph=args.ph,
+                    salinity_ppt=args.salinity,
+                    ammonia_mg_l=args.ammonia,
+                    dissolved_oxygen_mg_l=args.oxygen,
+                    packed_on=args.on,
+                )
+            )
+        if args.action == "packed":
+            return _one(transport.mark_packed(store, actor, args.shipment))
+        if args.action == "depart":
+            return _one(transport.depart(store, actor, args.shipment, on=args.on))
+        if args.action == "checkpoint":
+            return _one(
+                transport.record_checkpoint(
+                    store,
+                    actor,
+                    args.shipment,
+                    location=args.location,
+                    temperature_c=args.temperature,
+                    oxygen_ok=not args.oxygen_failed,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "checkpoints":
+            return _rows(
+                transport.list_checkpoints(store, args.shipment),
+                [
+                    ("id", "ID"),
+                    ("recorded_on", "ON"),
+                    ("location", "LOCATION"),
+                    ("temperature_c", "TEMP_C"),
+                    ("excursion", "EXCURSION"),
+                ],
+            )
+        if args.action == "arrive":
+            return _one(transport.arrive(store, actor, args.shipment, on=args.on))
+        if args.action == "condition":
+            return _one(
+                transport.record_arrival_condition(
+                    store,
+                    actor,
+                    args.shipment,
+                    args.specimen,
+                    condition=args.condition,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "acclimate":
+            return _one(
+                transport.record_acclimation(
+                    store,
+                    actor,
+                    args.shipment,
+                    args.specimen,
+                    bag_temperature_c=args.bag_temperature,
+                    tank_temperature_c=args.tank_temperature,
+                    bag_salinity_ppt=args.bag_salinity,
+                    tank_salinity_ppt=args.tank_salinity,
+                    minutes=args.minutes,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "acclimation":
+            return _rows(
+                transport.list_acclimation(store, args.shipment),
+                [
+                    ("id", "ID"),
+                    ("recorded_on", "ON"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("bag_temperature_c", "BAG_C"),
+                    ("tank_temperature_c", "TANK_C"),
+                    ("within_tolerance", "WITHIN"),
+                ],
+            )
+        if args.action == "complete":
+            return _one(
+                transport.complete(
+                    store,
+                    actor,
+                    args.shipment,
+                    on=args.on,
+                    quarantine_days=args.quarantine_days,
+                )
+            )
+        if args.action == "cancel":
+            return _one(
+                transport.cancel(
+                    store, actor, args.shipment, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "report":
+            return _one(transport.transport_report(store, as_of=args.as_of))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
