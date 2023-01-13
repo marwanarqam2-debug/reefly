@@ -162,3 +162,16 @@ positive observation, containment a treatment, eradication a
 negative streak covering the threat's fallow period. Confirmed and
 contained outbreaks restrict their tank, and the specimens module
 refuses transfers across a restriction in either direction.
+
+## Animal transport
+
+`transport.py` owns the physical journey that `collection.py`
+authorises. Shipments move whole specimen records outbound or bring
+transferred-out animals back; a linked deaccession advances in the
+same transaction as departure and return. Packing checks container
+head-count and size-scaled water volume plus the species' water
+bands, travel fitness (quarantine, latest health condition, active
+treatment, biosecurity restriction) is checked at manifest and again
+at departure, checkpoints flag temperature excursions, and returning
+animals must acclimate to within tolerance before they enter
+quarantine.

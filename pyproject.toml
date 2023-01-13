@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reefly"
-version = "0.27.0"
+version = "0.28.0"
 description = "Public aquarium operations CLI: exhibits, tanks, species, specimens, quarantine, water chemistry, life support and visitors"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,8 +18,9 @@ dependencies = []
 dev = [
     "pytest>=7.2",
     "pytest-cov>=4.0",
+    "ruff>=0.0.254",
     "mypy>=0.991",
-    "pip-audit>=2.4"
+    "pip-audit>=2.4",
 ]
 
 [project.urls]
@@ -31,6 +32,17 @@ reefly = "reefly.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["S101"]
 
 [tool.mypy]
 python_version = "3.10"

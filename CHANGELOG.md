@@ -3,6 +3,42 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.28.0
+
+- Animal transport: shipments move whole specimen records outbound to
+  another institution (loan, transfer, exchange, research, rescue) or
+  bring transferred-out animals back into a quarantine tank. A
+  shipment may link to the approved deaccession that authorised the
+  move; departing and returning then advance that deaccession in the
+  same transaction, so paperwork and animals never disagree. The
+  institution must be active and an optional transport or
+  animal-collection permit must cover the journey dates.
+- Packing is a checked act: animals go into reusable containers
+  (bags, boxes, tanks, crates) bounded by head count and by the
+  transport-water volume their adult size demands, and the packing
+  water must sit inside the species' temperature, pH and salinity
+  bands with ammonia at most 0.5 mg/L and dissolved oxygen at least
+  5 mg/L. Containers are in-use while carrying and free themselves
+  when the shipment completes or is cancelled.
+- Sick animals do not travel: quarantined specimens, animals whose
+  latest health check is poor or critical, animals under active
+  treatment and animals in a biosecurity-restricted tank are refused
+  at manifest time and re-checked at departure. One animal rides one
+  live shipment at a time.
+- In-transit checkpoints log location and temperature; a reading
+  outside any passenger's band (or an oxygen failure) is flagged as
+  an excursion, and shipments still travelling past their expected
+  arrival report as overdue with days late. Arrival conditions are
+  recorded per animal; a death in transit writes a mortality record.
+- Returning animals acclimate before release: bag-versus-tank
+  temperature and salinity readings must converge to within 0.5C and
+  1.0ppt before completion places them in quarantine with an
+  observation case, like any other arrival. The transport report
+  rolls up live and overdue shipments, animals in transit, container
+  availability, excursions, arrival conditions and transport cost.
+- Schema migration 26 (transport_containers, transport_shipments,
+  shipment_animals, transport_checkpoints, acclimation_steps).
+
 ## 0.27.0
 
 - Biosecurity: a threat register (parasites, bacteria, viruses,

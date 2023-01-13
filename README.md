@@ -179,6 +179,17 @@ reefly biosecurity outbreak-status OB-1 confirmed
 reefly biosecurity treat OB-1 --kind medication --product "copper sulfate" --withdrawal-days 14
 reefly biosecurity check-tank REEF-1
 reefly biosecurity report
+reefly transport container-create BOX-1 --name "Insulated box" --volume-litres 40 --max-animals 4 --oxygen-system oxygen --insulated
+reefly transport plan SHIP-1 --direction outbound --purpose loan --institution BAYAQ --departs-on 2026-07-10 --expected-arrival-on 2026-07-11 --transport-cost 120.50
+reefly transport add SHIP-1 CLOWNS-1
+reefly transport pack SHIP-1 CLOWNS-1 --container BOX-1 --temperature 25 --ph 8.1 --salinity 34
+reefly transport packed SHIP-1
+reefly transport depart SHIP-1 --on 2026-07-10
+reefly transport checkpoint SHIP-1 --location "Cairo airport" --temperature 25.5
+reefly transport arrive SHIP-1 --on 2026-07-11
+reefly transport condition SHIP-1 CLOWNS-1 --condition good
+reefly transport complete SHIP-1 --on 2026-07-11
+reefly transport report
 reefly digest today
 reefly digest week --days 7
 reefly health
