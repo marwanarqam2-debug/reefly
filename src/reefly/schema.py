@@ -2616,4 +2616,66 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        27,
+        """
+        CREATE TABLE entry_slots (
+            code TEXT PRIMARY KEY,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            slot_date TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            end_minutes INTEGER NOT NULL
+                CHECK (end_minutes BETWEEN 1 AND 1440),
+            capacity INTEGER NOT NULL CHECK (capacity >= 1),
+            member_reserve_percent INTEGER NOT NULL DEFAULT 0
+                CHECK (member_reserve_percent BETWEEN 0 AND 90),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'cancelled')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (end_minutes > start_minutes)
+        );
+        CREATE INDEX entry_slots_day_idx
+            ON entry_slots (slot_date, start_minutes, status);
+        CREATE INDEX entry_slots_exhibit_idx
+            ON entry_slots (exhibit_code, slot_date);
+
+        CREATE TABLE slot_reservations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            slot_code TEXT NOT NULL REFERENCES entry_slots (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ticket', 'member', 'group', 'comp',
+                                'walkup')),
+            party_size INTEGER NOT NULL CHECK (party_size >= 1),
+            sale_id INTEGER REFERENCES ticket_sales (id),
+            member_code TEXT REFERENCES members (code),
+            group_code TEXT REFERENCES group_bookings (code),
+            contact_name TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'reserved'
+                CHECK (status IN ('reserved', 'waitlisted', 'checked-in',
+                                  'no-show', 'cancelled')),
+            reserved_on TEXT NOT NULL,
+            checked_in_party INTEGER
+                CHECK (checked_in_party IS NULL OR checked_in_party >= 1),
+            admission_id INTEGER REFERENCES admissions (id),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX slot_reservations_slot_idx
+            ON slot_reservations (slot_code, status);
+        CREATE INDEX slot_reservations_sale_idx
+            ON slot_reservations (sale_id, status);
+        CREATE INDEX slot_reservations_member_idx
+            ON slot_reservations (member_code, status);
+        CREATE INDEX slot_reservations_group_idx
+            ON slot_reservations (group_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
