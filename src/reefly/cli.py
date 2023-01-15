@@ -42,6 +42,7 @@ from reefly import (
     species,
     specimens,
     tanks,
+    timed_entry,
     transport,
     utilities,
     visitors,
@@ -2289,6 +2290,75 @@ def build_parser() -> argparse.ArgumentParser:
     cancel.add_argument("--on")
     report = tr_sub.add_parser("report")
     report.add_argument("--as-of")
+
+    timed_cmd = sub.add_parser(
+        "timed-entry", help="timed-entry slots, reservations and waitlists"
+    )
+    te_sub = timed_cmd.add_subparsers(dest="action", required=True)
+    slot_create = te_sub.add_parser("slot-create")
+    slot_create.add_argument("code")
+    slot_create.add_argument("--date", required=True)
+    slot_create.add_argument("--start-time", required=True)
+    slot_create.add_argument("--end-time", required=True)
+    slot_create.add_argument("--capacity", type=int, required=True)
+    slot_create.add_argument("--exhibit")
+    slot_create.add_argument("--member-reserve-percent", type=int, default=0)
+    slot_create.add_argument("--notes", default="")
+    slot_generate = te_sub.add_parser("slot-generate")
+    slot_generate.add_argument("code_prefix")
+    slot_generate.add_argument("--date", required=True)
+    slot_generate.add_argument("--first-start", required=True)
+    slot_generate.add_argument("--last-start", required=True)
+    slot_generate.add_argument("--interval-minutes", type=int, default=60)
+    slot_generate.add_argument("--duration-minutes", type=int, default=60)
+    slot_generate.add_argument("--capacity", type=int, required=True)
+    slot_generate.add_argument("--exhibit")
+    slot_generate.add_argument("--member-reserve-percent", type=int, default=0)
+    slots = te_sub.add_parser("slots")
+    slots.add_argument("--date")
+    slots.add_argument("--exhibit")
+    slots.add_argument("--status")
+    slot_show = te_sub.add_parser("slot-show")
+    slot_show.add_argument("code")
+    slot_status = te_sub.add_parser("slot-status")
+    slot_status.add_argument("code")
+    slot_status.add_argument("status")
+    slot_status.add_argument("--reason", default="")
+    reserve = te_sub.add_parser("reserve")
+    reserve.add_argument("code")
+    reserve.add_argument("--slot", required=True)
+    reserve.add_argument("--kind", required=True)
+    reserve.add_argument("--party-size", type=int, default=1)
+    reserve.add_argument("--sale", type=int)
+    reserve.add_argument("--member")
+    reserve.add_argument("--group")
+    reserve.add_argument("--contact-name", default="")
+    reserve.add_argument("--reason", default="")
+    reserve.add_argument("--waitlist", action="store_true")
+    reserve.add_argument("--reserved-on")
+    reserve.add_argument("--notes", default="")
+    reservations = te_sub.add_parser("reservations")
+    reservations.add_argument("--slot")
+    reservations.add_argument("--date")
+    reservations.add_argument("--status")
+    reservations.add_argument("--kind")
+    reservation_show = te_sub.add_parser("reservation-show")
+    reservation_show.add_argument("code")
+    reservation_cancel = te_sub.add_parser("cancel")
+    reservation_cancel.add_argument("code")
+    reservation_cancel.add_argument("--reason", default="")
+    reservation_cancel.add_argument("--on")
+    check_in = te_sub.add_parser("check-in")
+    check_in.add_argument("code")
+    check_in.add_argument("--on")
+    check_in.add_argument("--at-time")
+    check_in.add_argument("--party-size", type=int)
+    no_shows = te_sub.add_parser("no-shows")
+    no_shows.add_argument("--as-of")
+    no_shows.add_argument("--at-time")
+    report = te_sub.add_parser("report")
+    report.add_argument("--from-date")
+    report.add_argument("--to-date")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -7055,6 +7125,143 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(transport.transport_report(store, as_of=args.as_of))
+    if command == "timed-entry":
+        if args.action == "slot-create":
+            return _one(
+                timed_entry.create_slot(
+                    store,
+                    actor,
+                    code=args.code,
+                    slot_date=args.date,
+                    start_time=args.start_time,
+                    end_time=args.end_time,
+                    capacity=args.capacity,
+                    exhibit_code=args.exhibit,
+                    member_reserve_percent=args.member_reserve_percent,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "slot-generate":
+            return _rows(
+                timed_entry.generate_slots(
+                    store,
+                    actor,
+                    code_prefix=args.code_prefix,
+                    slot_date=args.date,
+                    first_start=args.first_start,
+                    last_start=args.last_start,
+                    interval_minutes=args.interval_minutes,
+                    duration_minutes=args.duration_minutes,
+                    capacity=args.capacity,
+                    exhibit_code=args.exhibit,
+                    member_reserve_percent=args.member_reserve_percent,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("slot_date", "DATE"),
+                    ("start_time", "START"),
+                    ("end_time", "END"),
+                    ("capacity", "CAPACITY"),
+                    ("places_left", "LEFT"),
+                ],
+            )
+        if args.action == "slots":
+            return _rows(
+                timed_entry.list_slots(
+                    store,
+                    slot_date=args.date,
+                    exhibit_code=args.exhibit,
+                    status=args.status,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("slot_date", "DATE"),
+                    ("start_time", "START"),
+                    ("end_time", "END"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("capacity", "CAPACITY"),
+                    ("reserved_party", "RESERVED"),
+                    ("places_left", "LEFT"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "slot-show":
+            return _one(timed_entry.get_slot(store, args.code))
+        if args.action == "slot-status":
+            return _one(
+                timed_entry.set_slot_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "reserve":
+            return _one(
+                timed_entry.reserve(
+                    store,
+                    actor,
+                    code=args.code,
+                    slot_code=args.slot,
+                    kind=args.kind,
+                    party_size=args.party_size,
+                    sale_id=args.sale,
+                    member_code=args.member,
+                    group_code=args.group,
+                    contact_name=args.contact_name,
+                    reason=args.reason,
+                    waitlist=args.waitlist,
+                    reserved_on=args.reserved_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "reservations":
+            return _rows(
+                timed_entry.list_reservations(
+                    store,
+                    slot_code=args.slot,
+                    slot_date=args.date,
+                    status=args.status,
+                    kind=args.kind,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("slot_code", "SLOT"),
+                    ("slot_date", "DATE"),
+                    ("slot_start_time", "START"),
+                    ("kind", "KIND"),
+                    ("party_size", "PARTY"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "reservation-show":
+            return _one(timed_entry.get_reservation(store, args.code))
+        if args.action == "cancel":
+            return _one(
+                timed_entry.cancel_reservation(
+                    store, actor, args.code, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "check-in":
+            return _one(
+                timed_entry.check_in(
+                    store,
+                    actor,
+                    args.code,
+                    on=args.on,
+                    at_time=args.at_time,
+                    party_size=args.party_size,
+                )
+            )
+        if args.action == "no-shows":
+            return _one(
+                timed_entry.mark_no_shows(
+                    store, actor, as_of=args.as_of, at_time=args.at_time
+                )
+            )
+        if args.action == "report":
+            return _one(
+                timed_entry.timed_entry_report(
+                    store, from_date=args.from_date, to_date=args.to_date
+                )
+            )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
