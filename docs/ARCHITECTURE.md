@@ -175,3 +175,15 @@ treatment, biosecurity restriction) is checked at manifest and again
 at departure, checkpoints flag temperature excursions, and returning
 animals must acclimate to within tolerance before they enter
 quarantine.
+
+## Timed entry
+
+`timed_entry.py` spreads the daily capacity that `visitors.py`
+enforces across dated entry slots. Overlapping slots for one space
+share that space's capacity between them, a member-reserve share is
+fenced off from general reservations, and every reservation is bound
+to a ticket sale, a live member, a confirmed group, a reasoned comp
+or a walk-up party whose places cannot be promised twice. Waitlists
+promote on cancellation; check-in is the admission itself, redeeming
+tickets, burning guest passes and checking groups in under the daily
+capacity rule.

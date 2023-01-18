@@ -190,6 +190,12 @@ reefly transport arrive SHIP-1 --on 2026-07-11
 reefly transport condition SHIP-1 CLOWNS-1 --condition good
 reefly transport complete SHIP-1 --on 2026-07-11
 reefly transport report
+reefly timed-entry slot-generate SAT --date 2026-07-10 --first-start 09:00 --last-start 16:00 --capacity 100 --exhibit REEF --member-reserve-percent 20
+reefly timed-entry reserve RES-A --slot SAT-1000 --kind ticket --sale 1 --party-size 2 --reserved-on 2026-07-09
+reefly timed-entry slots --date 2026-07-10
+reefly timed-entry check-in RES-A --on 2026-07-10 --at-time 10:05
+reefly timed-entry no-shows --as-of 2026-07-11
+reefly timed-entry report --from-date 2026-07-10 --to-date 2026-07-10
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -3,6 +3,37 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.29.0
+
+- Timed-entry admissions: entry slots are dated windows (optionally
+  for one exhibit) with their own capacity, generated singly or as a
+  whole day's run in one transaction. Overlapping slots for the same
+  space may not promise more places together than the space holds,
+  so parallel timetables cannot double-sell the same floor. A share
+  of each slot can be reserved for members; general reservations
+  cannot eat into it, members may use the whole slot.
+- A reservation binds a party to a slot through something real: a
+  ticket sale valid on the slot date with admissions to spare, a live
+  member whose household plus guest passes cover the party, a
+  confirmed group booking visiting that day, a complimentary entry
+  with a reason, or a walk-up party. The same ticket admissions,
+  guest passes or group places cannot be promised to two slots at
+  once.
+- A full slot waitlists when asked instead of refusing; cancelling a
+  reservation promotes the earliest waitlisted parties that fit,
+  honouring the member reserve. A slot with live reservations cannot
+  be cancelled.
+- Check-in happens on the slot date inside an early/late window and
+  is the admission: it writes the admissions row under the daily
+  capacity rule, redeems ticket quantity, burns guest passes and
+  checks the group booking in with its actual party size. Reserved
+  parties that never arrive sweep to no-show after their slot (or
+  after the late window on the day). The timed-entry report rolls
+  up capacity, reserved/checked-in/no-show/waitlisted parties,
+  utilisation, no-show rate, member share, per-kind breakdown, peak
+  slot and full slots over a date range.
+- Schema migration 27 (entry_slots, slot_reservations).
+
 ## 0.28.0
 
 - Animal transport: shipments move whole specimen records outbound to
