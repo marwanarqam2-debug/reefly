@@ -2678,4 +2678,155 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        28,
+        """
+        CREATE TABLE emergency_playbooks (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            trigger_kind TEXT NOT NULL
+                CHECK (trigger_kind IN ('power-loss', 'pump-failure',
+                                        'filter-failure',
+                                        'chiller-failure',
+                                        'heater-failure', 'leak',
+                                        'oxygen-drop',
+                                        'temperature-excursion',
+                                        'chemical-spill', 'other')),
+            severity TEXT NOT NULL DEFAULT 'high'
+                CHECK (severity IN ('low', 'medium', 'high',
+                                    'critical')),
+            response_target_minutes INTEGER NOT NULL DEFAULT 60
+                CHECK (response_target_minutes >= 1),
+            review_interval_days INTEGER NOT NULL DEFAULT 180
+                CHECK (review_interval_days >= 1),
+            tank_code TEXT REFERENCES tanks (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            last_reviewed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (tank_code IS NULL OR exhibit_code IS NULL)
+        );
+        CREATE INDEX emergency_playbooks_trigger_idx
+            ON emergency_playbooks (trigger_kind, status);
+
+        CREATE TABLE playbook_steps (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            playbook_code TEXT NOT NULL
+                REFERENCES emergency_playbooks (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            title TEXT NOT NULL,
+            role TEXT NOT NULL DEFAULT 'keeper'
+                CHECK (role IN ('keeper', 'life-support', 'vet',
+                                'duty-manager', 'electrician', 'plumber',
+                                'security')),
+            due_minutes INTEGER NOT NULL DEFAULT 30
+                CHECK (due_minutes >= 0),
+            critical INTEGER NOT NULL DEFAULT 0
+                CHECK (critical IN (0, 1)),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (playbook_code, seq)
+        );
+        CREATE INDEX playbook_steps_idx
+            ON playbook_steps (playbook_code, seq);
+
+        CREATE TABLE emergency_events (
+            code TEXT PRIMARY KEY,
+            playbook_code TEXT REFERENCES emergency_playbooks (code),
+            trigger_kind TEXT NOT NULL
+                CHECK (trigger_kind IN ('power-loss', 'pump-failure',
+                                        'filter-failure',
+                                        'chiller-failure',
+                                        'heater-failure', 'leak',
+                                        'oxygen-drop',
+                                        'temperature-excursion',
+                                        'chemical-spill', 'other')),
+            severity TEXT NOT NULL DEFAULT 'high'
+                CHECK (severity IN ('low', 'medium', 'high',
+                                    'critical')),
+            status TEXT NOT NULL DEFAULT 'declared'
+                CHECK (status IN ('declared', 'responding',
+                                  'stabilised', 'recovered', 'closed')),
+            escalation_level INTEGER NOT NULL DEFAULT 0
+                CHECK (escalation_level BETWEEN 0 AND 3),
+            tank_code TEXT REFERENCES tanks (code),
+            equipment_code TEXT REFERENCES equipment (code),
+            incident_id INTEGER REFERENCES incidents (id),
+            declared_on TEXT NOT NULL,
+            declared_time TEXT NOT NULL DEFAULT '',
+            stabilised_on TEXT,
+            stabilised_time TEXT NOT NULL DEFAULT '',
+            recovered_on TEXT,
+            recovered_time TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            animals_at_risk INTEGER NOT NULL DEFAULT 0
+                CHECK (animals_at_risk >= 0),
+            summary TEXT NOT NULL DEFAULT '',
+            review_summary TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX emergency_events_status_idx
+            ON emergency_events (status, declared_on);
+        CREATE INDEX emergency_events_tank_idx
+            ON emergency_events (tank_code, status);
+
+        CREATE TABLE emergency_step_completions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_code TEXT NOT NULL REFERENCES emergency_events (code),
+            step_id INTEGER NOT NULL REFERENCES playbook_steps (id),
+            outcome TEXT NOT NULL CHECK (outcome IN ('done', 'skipped')),
+            completed_by TEXT NOT NULL,
+            completed_on TEXT NOT NULL,
+            completed_time TEXT NOT NULL DEFAULT '',
+            reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (event_code, step_id)
+        );
+        CREATE INDEX emergency_step_completions_idx
+            ON emergency_step_completions (event_code);
+
+        CREATE TABLE emergency_impacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_code TEXT NOT NULL REFERENCES emergency_events (code),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('unaffected', 'stressed', 'injured',
+                                   'moved', 'deceased')),
+            destination_tank_code TEXT REFERENCES tanks (code),
+            assessed_by TEXT NOT NULL,
+            assessed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (event_code, specimen_code)
+        );
+        CREATE INDEX emergency_impacts_idx
+            ON emergency_impacts (event_code, outcome);
+
+        CREATE TABLE emergency_review_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_code TEXT NOT NULL REFERENCES emergency_events (code),
+            title TEXT NOT NULL,
+            owner_keeper_code TEXT REFERENCES keepers (code),
+            owner_name TEXT NOT NULL DEFAULT '',
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'done', 'cancelled')),
+            completed_on TEXT,
+            completed_by TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX emergency_review_actions_idx
+            ON emergency_review_actions (status, due_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
