@@ -3,6 +3,45 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.30.0
+
+- Life-support emergencies: playbooks are the rehearsed response to
+  one trigger (power loss, pump/filter/chiller/heater failure, leak,
+  oxygen drop, temperature excursion, chemical spill), scoped
+  site-wide, to an exhibit or to a tank, with a severity, a response
+  target in minutes and a review cadence that flags overdue reviews.
+  Matching picks the most specific active playbook for a trigger and
+  tank. Steps are ordered, owned by a role (keeper, life-support,
+  vet, duty-manager, electrician, plumber, security), due a number
+  of minutes after declaration, and marked critical when skipping
+  them endangers animals.
+- Declaring an emergency snapshots the animals at risk in the tank,
+  marks the failed equipment down in the same transaction, and can
+  link the safety incident carrying the paperwork. One live
+  emergency per tank and trigger -- a second declaration is the same
+  emergency, escalate it instead (escalation raises level and
+  severity, with a reason, to level 3).
+- Response is earned: critical steps complete in order and cannot be
+  skipped, non-critical skips need a reason, overdue open steps
+  surface with minutes late, and stabilising requires every
+  critical step done and is timed against the playbook target.
+  Recovery is refused while critical water alerts are open on the
+  tank unless a named override says why, and can restore the failed
+  equipment to running.
+- Closure needs a specimen-by-specimen impact assessment for the
+  tank's residents -- unaffected, stressed, injured, moved (a real
+  transfer with placement checks) or deceased (a mortality record)
+  -- plus a post-incident review summary. Review actions carry a
+  keeper or named owner and a due date and surface overdue until
+  done. The emergency report rolls up live and escalated events,
+  animals at risk, overdue steps and actions, playbooks due for
+  review, impact outcomes, mean stabilise time and within-target
+  percentage.
+- Added `.env.example` documenting `REEFLY_DB` and `REEFLY_ACTOR`.
+- Schema migration 28 (emergency_playbooks, playbook_steps,
+  emergency_events, emergency_step_completions, emergency_impacts,
+  emergency_review_actions).
+
 ## 0.29.0
 
 - Timed-entry admissions: entry slots are dated windows (optionally

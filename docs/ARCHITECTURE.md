@@ -187,3 +187,14 @@ or a walk-up party whose places cannot be promised twice. Waitlists
 promote on cancellation; check-in is the admission itself, redeeming
 tickets, burning guest passes and checking groups in under the daily
 capacity rule.
+
+## Life-support emergencies
+
+`emergency.py` is the first hour that `safety.py` later documents.
+Playbooks scope a rehearsed, ordered step list to a trigger and a
+tank, exhibit or the whole site; declaring snapshots animals at risk
+and marks failed equipment down atomically. Critical steps gate
+stabilisation and cannot be skipped or reordered, recovery is
+blocked by open critical water alerts without a named override, and
+closure requires an impact assessment for every resident plus a
+review summary, with owned review actions tracked to completion.

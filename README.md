@@ -196,6 +196,18 @@ reefly timed-entry slots --date 2026-07-10
 reefly timed-entry check-in RES-A --on 2026-07-10 --at-time 10:05
 reefly timed-entry no-shows --as-of 2026-07-11
 reefly timed-entry report --from-date 2026-07-10 --to-date 2026-07-10
+reefly emergency playbook-create PB-PUMP --name "Pump failure response" --trigger pump-failure --response-target-minutes 60 --last-reviewed-on 2026-07-01
+reefly emergency step-add PB-PUMP --seq 1 --title "Start backup pump" --role life-support --due-minutes 15 --critical
+reefly emergency step-add PB-PUMP --seq 2 --title "Check oxygen and flow" --due-minutes 30 --critical
+reefly emergency declare EM-1 --trigger pump-failure --tank REEF-1 --equipment PUMP-1 --on 2026-07-10 --at-time 10:00
+reefly emergency respond EM-1
+reefly emergency step-done EM-1 1 --on 2026-07-10 --at-time 10:10
+reefly emergency overdue-steps --as-of 2026-07-10 --at-time 10:20
+reefly emergency stabilise EM-1 --on 2026-07-10 --at-time 10:40
+reefly emergency recover EM-1 --on 2026-07-10 --restore-equipment
+reefly emergency impact EM-1 CLOWNS-1 --outcome stressed --on 2026-07-10
+reefly emergency action-add EM-1 --title "Fit flow alarm" --due-on 2026-07-20 --owner-keeper BEN
+reefly emergency report
 reefly digest today
 reefly digest week --days 7
 reefly health
