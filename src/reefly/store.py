@@ -17,13 +17,33 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from reefly.errors import StoreError
 from reefly.schema import LATEST_VERSION, MIGRATIONS
 from reefly.values import now_iso, require_actor
 
 Row = dict[str, Any]
+
+_T = TypeVar("_T")
+
+
+def require_row(row: _T | None, what: str = "record") -> _T:
+    """Return ``row`` or raise a typed error.
+
+    Replaces ``assert row is not None`` for control flow: asserts vanish
+    under ``python -O``, which would turn a missing just-written row
+    into a confusing ``TypeError`` far from its cause. A row that was
+    just inserted, updated, or produced by an aggregate query must
+    exist; if it does not, the store is inconsistent and that is a
+    :class:`~reefly.errors.StoreError`, not a programming assertion.
+    """
+    if row is None:
+        raise StoreError(
+            f"expected {what} to exist but it is missing",
+            code="missing_row",
+        )
+    return row
 
 
 def _restrict(path: Path) -> None:

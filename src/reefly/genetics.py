@@ -37,7 +37,7 @@ from __future__ import annotations
 from reefly import species as species_mod
 from reefly import specimens as specimens_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -179,7 +179,7 @@ def set_parents(
                 " WHERE specimen_code = ?",
                 (animal["code"],),
             )
-            assert row is not None  # noqa: S101 - link checked above
+            row = require_row(row)
             sire = sire if sire is not None else row["sire_code"]
             dam = dam if dam is not None else row["dam_code"]
             if sire is not None and sire == dam:

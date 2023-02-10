@@ -30,7 +30,7 @@ from datetime import date, timedelta
 from reefly import collection as collection_mod
 from reefly import specimens as specimens_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -350,7 +350,7 @@ def record_approval(
             f"{reference} scope={scope} expires={expires}",
         )
     row = store.one("SELECT * FROM research_approvals WHERE id = ?", (approval_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 
@@ -495,7 +495,7 @@ def record_sample(
             f"{kind} {specimen['code'] if specimen else '-'}",
         )
     row = store.one("SELECT * FROM research_samples WHERE id = ?", (sample_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 
@@ -557,7 +557,7 @@ def add_milestone(
             conn, actor, "milestone", "research_project", project["code"], title
         )
     row = store.one("SELECT * FROM research_milestones WHERE id = ?", (milestone_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 
@@ -602,7 +602,7 @@ def set_milestone_status(
     updated = store.one(
         "SELECT * FROM research_milestones WHERE id = ?", (milestone_id,)
     )
-    assert updated is not None  # noqa: S101 - just updated
+    updated = require_row(updated)
     return updated
 
 
@@ -673,7 +673,7 @@ def record_expense(
             f"{category} {amount_cents}",
         )
     row = store.one("SELECT * FROM research_expenses WHERE id = ?", (expense_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["remaining_cents"] = get_project(store, project["code"])["remaining_cents"]
     return row
 
@@ -718,7 +718,7 @@ def record_output(
             f"{kind}: {title}",
         )
     row = store.one("SELECT * FROM research_outputs WHERE id = ?", (output_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 

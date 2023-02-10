@@ -31,7 +31,7 @@ from datetime import date, timedelta
 
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -464,7 +464,7 @@ def record_observation(
         "SELECT * FROM outbreak_observations WHERE id = ?",
         (observation_id,),
     )
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["outbreak_status"] = get_outbreak(store, outbreak["code"])["status"]
     return row
 
@@ -535,7 +535,7 @@ def record_treatment(
             f"{kind} {product}".strip(),
         )
     row = store.one("SELECT * FROM outbreak_treatments WHERE id = ?", (treatment_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 

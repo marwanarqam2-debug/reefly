@@ -24,7 +24,7 @@ from datetime import date, timedelta
 
 from reefly import exhibits as exhibits_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -375,7 +375,7 @@ def record_reading(
             meter["code"],
         )
     row = store.one("SELECT * FROM utility_readings WHERE id = ?", (reading_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["kind"] = meter["kind"]
     row["unit"] = meter["unit"]
     row["daily_rate"] = (
@@ -513,7 +513,7 @@ def set_budget(
         "SELECT * FROM utility_budgets WHERE kind = ? AND year_month = ?",
         (kind, year_month),
     )
-    assert row is not None  # noqa: S101 - just upserted
+    row = require_row(row)
     return row
 
 

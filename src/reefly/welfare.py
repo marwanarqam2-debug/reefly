@@ -26,7 +26,7 @@ from datetime import date, timedelta
 from reefly import specimens as specimens_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -186,7 +186,7 @@ def record_observation(
             specimen["code"],
         )
     row = store.one("SELECT * FROM behavior_observations WHERE id = ?", (obs_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 
@@ -282,7 +282,7 @@ def _enrich_item(store: Store, row: Row, *, as_of: str) -> Row:
         " FROM enrichment_sessions WHERE item_code = ?",
         (row["code"],),
     )
-    assert stats is not None  # noqa: S101 - aggregate always returns
+    stats = require_row(stats)
     row["sessions"] = stats["sessions"]
     row["avg_engagement"] = round(stats["avg_eng"], 2)
     return row
@@ -503,7 +503,7 @@ def record_session(
             item["code"],
         )
     row = store.one("SELECT * FROM enrichment_sessions WHERE id = ?", (session_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     return row
 
 
@@ -615,7 +615,7 @@ def assess_welfare(
             f"{specimen['code']} grade {grade}",
         )
     row = store.one("SELECT * FROM welfare_assessments WHERE id = ?", (assessment_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["low_domains"] = low_domains
     row["action_ids"] = action_ids
     return row
@@ -816,7 +816,7 @@ def welfare_report(store: Store, *, as_of: str | None = None, days: int = 30) ->
         " FROM welfare_assessments WHERE assessed_on BETWEEN ? AND ?",
         (start, as_of),
     )
-    assert averages is not None  # noqa: S101 - aggregate always returns
+    averages = require_row(averages)
     stereotypy = store.all(
         "SELECT specimen_code, COUNT(*) AS n FROM behavior_observations"
         " WHERE behavior = 'stereotypy' AND observed_on BETWEEN ? AND ?"

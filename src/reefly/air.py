@@ -28,7 +28,7 @@ from datetime import date, timedelta
 
 from reefly import exhibits as exhibits_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -433,7 +433,7 @@ def change_filter(
         store.audit(conn, actor, "filter-change", "air_unit", unit["code"], changed)
         change_id = cur.lastrowid
     row = store.one("SELECT * FROM air_filter_changes WHERE id = ?", (change_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["unit"] = get_unit(store, unit["code"])
     return row
 
@@ -667,7 +667,7 @@ def record_reading(
             f"{read} alerts={len(alerts)}",
         )
     row = store.one("SELECT * FROM air_readings WHERE id = ?", (reading_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["alerts"] = store.all(
         "SELECT * FROM air_alerts WHERE reading_id = ? ORDER BY id", (reading_id,)
     )

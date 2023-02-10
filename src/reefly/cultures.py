@@ -30,7 +30,7 @@ from datetime import date, timedelta
 from reefly import feeding as feeding_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -461,7 +461,7 @@ def record_count(
             f"{density:g}/ml" + (" CRASH" if crashed else ""),
         )
     row = store.one("SELECT * FROM culture_counts WHERE id = ?", (count_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["batch_status"] = get_batch(store, batch["code"])["status"]
     row["crashed"] = crashed
     if previous and float(previous["density_per_ml"]) > 0 and density > 0:
@@ -601,7 +601,7 @@ def record_input(
             f"{kind} {amount:g} {unit}",
         )
     row = store.one("SELECT * FROM culture_inputs WHERE id = ?", (input_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["batch_volume_litres"] = get_batch(store, batch["code"])["volume_litres"]
     return row
 
@@ -706,7 +706,7 @@ def record_harvest(
             + (f" credit {credit:g}g" if credit else ""),
         )
     row = store.one("SELECT * FROM culture_harvests WHERE id = ?", (harvest_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["batch_volume_litres"] = get_batch(store, batch["code"])["volume_litres"]
     return row
 

@@ -29,7 +29,7 @@ from datetime import date
 from reefly import species as species_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     format_minutes,
     now_iso,
@@ -608,7 +608,7 @@ def record_reading(
             conn, actor, "record", "light_reading", str(reading_id), tank["code"]
         )
     row = store.one("SELECT * FROM light_readings WHERE id = ?", (reading_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["par_at_surface_estimate"] = round(
         par
         / max(
@@ -869,7 +869,7 @@ def lighting_report(store: Store, *, as_of: str | None = None) -> Row:
         "SELECT COUNT(*) AS n, COALESCE(SUM(cost_cents), 0) AS cost"
         " FROM lamp_replacements"
     )
-    assert replacements is not None  # noqa: S101 - aggregate always returns
+    replacements = require_row(replacements)
     return {
         "as_of": as_of,
         "fixtures": len(fixtures),

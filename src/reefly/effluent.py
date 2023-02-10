@@ -29,7 +29,7 @@ from datetime import date, timedelta
 from reefly import exhibits as exhibits_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
-from reefly.store import Row, Store
+from reefly.store import Row, Store, require_row
 from reefly.values import (
     now_iso,
     optional_text,
@@ -369,7 +369,7 @@ def record_test(
             f"{tested} exceedances={len(exceedances)}",
         )
     row = store.one("SELECT * FROM effluent_tests WHERE id = ?", (test_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     row["exceedances"] = store.all(
         "SELECT * FROM effluent_exceedances WHERE test_id = ? ORDER BY id", (test_id,)
     )
@@ -522,7 +522,7 @@ def record_discharge(
             f"{discharged} {kind} {volume}L",
         )
     row = store.one("SELECT * FROM discharge_events WHERE id = ?", (event_id,))
-    assert row is not None  # noqa: S101 - just inserted
+    row = require_row(row)
     day_total = store.scalar(
         "SELECT COALESCE(SUM(volume_litres), 0) FROM discharge_events"
         " WHERE point_code = ? AND discharged_on = ?",
@@ -569,7 +569,7 @@ def compliance_check(
         " FROM effluent_tests WHERE point_code = ? AND tested_on BETWEEN ? AND ?",
         (point["code"], start, end),
     )
-    assert tests is not None  # noqa: S101 - aggregate always returns a row
+    tests = require_row(tests)
     by_kind = store.all(
         "SELECT kind, SUM(volume_litres) AS litres, COUNT(*) AS events"
         " FROM discharge_events WHERE point_code = ?"
