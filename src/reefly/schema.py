@@ -2829,4 +2829,145 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        29,
+        """
+        CREATE TABLE renovation_projects (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'refurbishment'
+                CHECK (kind IN ('refurbishment', 'retheme', 'life-support',
+                                'structural', 'substrate', 'other')),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'decanting', 'works',
+                                  'recommissioning', 'restocking',
+                                  'complete', 'cancelled')),
+            budget_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (budget_cents >= 0),
+            planned_start_on TEXT NOT NULL,
+            planned_end_on TEXT NOT NULL,
+            decanting_started_on TEXT,
+            works_started_on TEXT,
+            recommissioning_started_on TEXT,
+            restocking_started_on TEXT,
+            completed_on TEXT,
+            cancelled_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            waiver_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (planned_end_on >= planned_start_on)
+        );
+        CREATE INDEX renovation_projects_tank_idx
+            ON renovation_projects (tank_code, status);
+        CREATE INDEX renovation_projects_status_idx
+            ON renovation_projects (status, planned_end_on);
+
+        CREATE TABLE renovation_phases (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL
+                REFERENCES renovation_projects (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'works'
+                CHECK (kind IN ('decant', 'works', 'recommissioning',
+                                'restocking', 'other')),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'in-progress', 'done',
+                                  'skipped', 'cancelled')),
+            depends_on_phase_id INTEGER
+                REFERENCES renovation_phases (id),
+            owner_keeper_code TEXT REFERENCES keepers (code),
+            budget_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (budget_cents >= 0),
+            planned_start_on TEXT,
+            planned_due_on TEXT,
+            started_on TEXT,
+            completed_on TEXT,
+            skip_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (project_code, seq),
+            CHECK (planned_due_on IS NULL OR planned_start_on IS NULL
+                   OR planned_due_on >= planned_start_on)
+        );
+        CREATE INDEX renovation_phases_project_idx
+            ON renovation_phases (project_code, seq);
+        CREATE INDEX renovation_phases_due_idx
+            ON renovation_phases (status, planned_due_on);
+
+        CREATE TABLE decant_moves (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL
+                REFERENCES renovation_projects (code),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            from_tank_code TEXT NOT NULL REFERENCES tanks (code),
+            holding_tank_code TEXT NOT NULL REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'moved', 'returned',
+                                  'waived', 'cancelled')),
+            planned_on TEXT,
+            moved_on TEXT,
+            returned_on TEXT,
+            waive_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (project_code, specimen_code),
+            CHECK (from_tank_code != holding_tank_code)
+        );
+        CREATE INDEX decant_moves_project_idx
+            ON decant_moves (project_code, status);
+        CREATE INDEX decant_moves_holding_idx
+            ON decant_moves (holding_tank_code, status);
+
+        CREATE TABLE renovation_costs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL
+                REFERENCES renovation_projects (code),
+            phase_id INTEGER REFERENCES renovation_phases (id),
+            commitment_id INTEGER REFERENCES renovation_costs (id),
+            entry_kind TEXT NOT NULL
+                CHECK (entry_kind IN ('committed', 'spent')),
+            category TEXT NOT NULL DEFAULT 'other'
+                CHECK (category IN ('contractor', 'materials',
+                                    'life-support', 'animals', 'fees',
+                                    'other')),
+            description TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            incurred_on TEXT NOT NULL,
+            supplier TEXT NOT NULL DEFAULT '',
+            reference TEXT NOT NULL DEFAULT '',
+            override_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (commitment_id IS NULL OR entry_kind = 'spent')
+        );
+        CREATE INDEX renovation_costs_project_idx
+            ON renovation_costs (project_code, entry_kind);
+        CREATE INDEX renovation_costs_phase_idx
+            ON renovation_costs (phase_id, entry_kind);
+
+        CREATE TABLE recommissioning_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_code TEXT NOT NULL
+                REFERENCES renovation_projects (code),
+            water_test_id INTEGER REFERENCES water_tests (id),
+            checked_on TEXT NOT NULL,
+            checked_by TEXT NOT NULL,
+            outcome TEXT NOT NULL CHECK (outcome IN ('pass', 'fail')),
+            failures TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX recommissioning_checks_idx
+            ON recommissioning_checks (project_code, checked_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
