@@ -198,3 +198,19 @@ stabilisation and cannot be skipped or reordered, recovery is
 blocked by open critical water alerts without a named override, and
 closure requires an impact assessment for every resident plus a
 review summary, with owned review actions tracked to completion.
+
+## Habitat renovation
+
+`renovation.py` runs a tank refurbishment as a gated project:
+planned, decanting, works, recommissioning, restocking, complete.
+The decant plan must cover every resident before decanting starts,
+planning and moving reuse the placement and biosecurity rules (with
+cumulative accounting for animals already promised to a holding
+tank), and works cannot start until the tank is empty. Phases are
+ordered, may depend on earlier phases, and belong to a project
+stage. Commitments cannot exceed the budget and over-budget spending
+needs a named override. Restocking is earned from water chemistry:
+the latest test since recommissioning began must be fresh, inside
+generic husbandry bands and inside every returning species' ranges,
+with no critical alert open. Completion refuses open phases and
+unreturned animals without a recorded waiver.

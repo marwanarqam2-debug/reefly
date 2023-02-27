@@ -3,6 +3,40 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.31.0
+
+- Habitat renovation and decant projects: a tank refurbishment runs
+  planned -> decanting -> works -> recommissioning -> restocking ->
+  complete (or cancelled), one live project per tank, with the tank
+  itself held in maintenance during the works. Work phases are
+  ordered, may depend on an earlier phase, carry an owner and a
+  budget slice, belong to a project stage, and surface overdue.
+- The decant plan must cover every resident specimen or group before
+  decanting starts. Planning and moving reuse the placement rules
+  (species/tank fit, incompatibility, bioload, minimum group size)
+  and biosecurity transfer restrictions, and planning accounts
+  cumulatively for animals already promised to the same holding tank
+  so two plans cannot jointly overfill it. Works cannot start while
+  any animal remains in the tank.
+- Money is integer cents: commitments may not exceed the budget,
+  spending against a commitment may not exceed it, and spending past
+  the whole budget needs a named override reason.
+- Recommissioning is earned from water chemistry: the latest test
+  since recommissioning began must be fresh, inside generic
+  husbandry bands (ammonia, nitrite, nitrate, dissolved oxygen) and
+  inside the temperature/pH/salinity ranges of every species waiting
+  to return, with no critical alert open. Restocking requires a
+  passing check no more than a week old. Completion refuses open
+  phases and unreturned animals unless a waiver reason is recorded.
+  The renovation report rolls up live projects, budget against
+  committed and spent, animals in holding and overdue phases.
+- Replaced 26 `assert row is not None` control-flow checks with a
+  typed `require_row` helper in `store.py`, so a missing
+  just-written row raises a `StoreError` instead of vanishing under
+  `python -O`.
+- Schema migration 29 (renovation_projects, renovation_phases,
+  decant_moves, renovation_costs, recommissioning_checks).
+
 ## 0.30.0
 
 - Life-support emergencies: playbooks are the rehearsed response to

@@ -208,6 +208,20 @@ reefly emergency recover EM-1 --on 2026-07-10 --restore-equipment
 reefly emergency impact EM-1 CLOWNS-1 --outcome stressed --on 2026-07-10
 reefly emergency action-add EM-1 --title "Fit flow alarm" --due-on 2026-07-20 --owner-keeper BEN
 reefly emergency report
+reefly renovation create REN-1 --tank REEF-1 --title "Reef retheme" --budget 50000.00 --planned-start-on 2026-08-01 --planned-end-on 2026-10-01
+reefly renovation phase-add REN-1 --seq 1 --title "Catch and decant" --kind decant --planned-due-on 2026-08-05
+reefly renovation decant-plan REN-1 CLOWNS-1 --holding-tank HOLD-1
+reefly renovation decant-coverage REN-1
+reefly renovation start-decanting REN-1 --on 2026-08-01
+reefly renovation decant-move 1 --on 2026-08-02
+reefly renovation start-works REN-1 --on 2026-08-06
+reefly renovation cost REN-1 --kind committed --description "Rockwork contractor" --amount 18000.00 --category contractor
+reefly renovation start-recommissioning REN-1 --on 2026-08-21
+reefly renovation recommissioning-check REN-1 --on 2026-08-26
+reefly renovation start-restocking REN-1 --on 2026-08-27
+reefly renovation decant-return 1 --on 2026-08-28
+reefly renovation overdue-phases
+reefly renovation report
 reefly digest today
 reefly digest week --days 7
 reefly health
