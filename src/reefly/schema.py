@@ -2970,4 +2970,138 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        30,
+        """
+        CREATE TABLE volunteers (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            email TEXT NOT NULL DEFAULT '',
+            phone TEXT NOT NULL DEFAULT '',
+            role TEXT NOT NULL DEFAULT 'guide'
+                CHECK (role IN ('guide', 'educator', 'animal-care',
+                                'diver', 'gardener', 'retail',
+                                'admin', 'other')),
+            status TEXT NOT NULL DEFAULT 'applicant'
+                CHECK (status IN ('applicant', 'active', 'inactive',
+                                  'suspended')),
+            joined_on TEXT NOT NULL,
+            max_weekly_hours REAL NOT NULL DEFAULT 20
+                CHECK (max_weekly_hours > 0 AND max_weekly_hours <= 60),
+            emergency_contact TEXT NOT NULL DEFAULT '',
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX volunteers_status_idx ON volunteers (status, role);
+
+        CREATE TABLE volunteer_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            volunteer_code TEXT NOT NULL REFERENCES volunteers (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('induction', 'safeguarding',
+                                'background-check', 'first-aid',
+                                'dive-cert', 'animal-handling',
+                                'food-hygiene', 'manual-handling')),
+            outcome TEXT NOT NULL DEFAULT 'passed'
+                CHECK (outcome IN ('passed', 'failed')),
+            completed_on TEXT NOT NULL,
+            expires_on TEXT,
+            reference TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (expires_on IS NULL OR expires_on > completed_on)
+        );
+        CREATE INDEX volunteer_checks_idx
+            ON volunteer_checks (volunteer_code, kind, completed_on);
+        CREATE INDEX volunteer_checks_expiry_idx
+            ON volunteer_checks (expires_on, outcome);
+
+        CREATE TABLE volunteer_shift_needs (
+            code TEXT PRIMARY KEY,
+            role TEXT NOT NULL
+                CHECK (role IN ('guide', 'educator', 'animal-care',
+                                'diver', 'gardener', 'retail',
+                                'admin', 'other')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            event_code TEXT REFERENCES events (code),
+            supervisor_keeper_code TEXT NOT NULL
+                REFERENCES keepers (code),
+            shift_date TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            end_minutes INTEGER NOT NULL
+                CHECK (end_minutes BETWEEN 1 AND 1440),
+            slots INTEGER NOT NULL DEFAULT 1 CHECK (slots >= 1),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'cancelled')),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (end_minutes > start_minutes),
+            CHECK (exhibit_code IS NOT NULL OR event_code IS NOT NULL)
+        );
+        CREATE INDEX volunteer_needs_day_idx
+            ON volunteer_shift_needs (shift_date, status);
+        CREATE INDEX volunteer_needs_event_idx
+            ON volunteer_shift_needs (event_code, shift_date);
+
+        CREATE TABLE volunteer_shifts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            volunteer_code TEXT NOT NULL REFERENCES volunteers (code),
+            need_code TEXT REFERENCES volunteer_shift_needs (code),
+            role TEXT NOT NULL
+                CHECK (role IN ('guide', 'educator', 'animal-care',
+                                'diver', 'gardener', 'retail',
+                                'admin', 'other')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            event_code TEXT REFERENCES events (code),
+            supervisor_keeper_code TEXT NOT NULL
+                REFERENCES keepers (code),
+            shift_date TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            end_minutes INTEGER NOT NULL
+                CHECK (end_minutes BETWEEN 1 AND 1440),
+            status TEXT NOT NULL DEFAULT 'rostered'
+                CHECK (status IN ('rostered', 'completed', 'cancelled',
+                                  'no-show')),
+            hours_logged REAL
+                CHECK (hours_logged IS NULL OR hours_logged > 0),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (end_minutes > start_minutes),
+            CHECK (exhibit_code IS NOT NULL OR event_code IS NOT NULL),
+            CHECK ((status = 'completed') = (hours_logged IS NOT NULL))
+        );
+        CREATE INDEX volunteer_shifts_volunteer_idx
+            ON volunteer_shifts (volunteer_code, shift_date, status);
+        CREATE INDEX volunteer_shifts_day_idx
+            ON volunteer_shifts (shift_date, status);
+        CREATE INDEX volunteer_shifts_need_idx
+            ON volunteer_shifts (need_code, status);
+        CREATE INDEX volunteer_shifts_supervisor_idx
+            ON volunteer_shifts (supervisor_keeper_code, shift_date);
+
+        CREATE TABLE volunteer_recognitions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            volunteer_code TEXT NOT NULL REFERENCES volunteers (code),
+            milestone_hours INTEGER NOT NULL CHECK (milestone_hours > 0),
+            awarded_on TEXT NOT NULL,
+            awarded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (volunteer_code, milestone_hours)
+        );
+        CREATE INDEX volunteer_recognitions_idx
+            ON volunteer_recognitions (volunteer_code, milestone_hours);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
