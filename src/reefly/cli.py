@@ -48,6 +48,7 @@ from reefly import (
     transport,
     utilities,
     visitors,
+    volunteers,
     water,
     watercare,
     welfare,
@@ -2596,6 +2597,103 @@ def build_parser() -> argparse.ArgumentParser:
     cancel.add_argument("--on")
     report = ren_sub.add_parser("report")
     report.add_argument("--as-of")
+
+    volunteer_cmd = sub.add_parser(
+        "volunteer", help="volunteer checks, rostering and recognition"
+    )
+    vol_sub = volunteer_cmd.add_subparsers(dest="action", required=True)
+    create = vol_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--role", default="guide")
+    create.add_argument("--email", default="")
+    create.add_argument("--phone", default="")
+    create.add_argument("--joined-on")
+    create.add_argument("--max-weekly-hours", type=float, default=20.0)
+    create.add_argument("--emergency-contact", default="")
+    create.add_argument("--notes", default="")
+    listing = vol_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--role")
+    listing.add_argument("--eligible", action="store_true")
+    listing.add_argument("--as-of")
+    show = vol_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    status = vol_sub.add_parser("status")
+    status.add_argument("code")
+    status.add_argument("new_status")
+    status.add_argument("--reason", default="")
+    status.add_argument("--on")
+    check = vol_sub.add_parser("check-record")
+    check.add_argument("volunteer")
+    check.add_argument("--kind", required=True)
+    check.add_argument("--outcome", default="passed")
+    check.add_argument("--completed-on")
+    check.add_argument("--expires-on")
+    check.add_argument("--reference", default="")
+    check.add_argument("--notes", default="")
+    checks = vol_sub.add_parser("checks")
+    checks.add_argument("volunteer")
+    expiring = vol_sub.add_parser("expiring-checks")
+    expiring.add_argument("--within-days", type=int, default=30)
+    expiring.add_argument("--as-of")
+    need_create = vol_sub.add_parser("need-create")
+    need_create.add_argument("code")
+    need_create.add_argument("--role", required=True)
+    need_create.add_argument("--supervisor", required=True)
+    need_create.add_argument("--date", required=True)
+    need_create.add_argument("--start-time", required=True)
+    need_create.add_argument("--end-time", required=True)
+    need_create.add_argument("--exhibit")
+    need_create.add_argument("--event")
+    need_create.add_argument("--slots", type=int, default=1)
+    need_create.add_argument("--notes", default="")
+    needs = vol_sub.add_parser("needs")
+    needs.add_argument("--on")
+    needs.add_argument("--status")
+    needs.add_argument("--unfilled", action="store_true")
+    needs.add_argument("--from-date")
+    need_cancel = vol_sub.add_parser("need-cancel")
+    need_cancel.add_argument("code")
+    need_cancel.add_argument("--reason", required=True)
+    roster = vol_sub.add_parser("roster")
+    roster.add_argument("volunteer")
+    roster.add_argument("--supervisor", required=True)
+    roster.add_argument("--date", required=True)
+    roster.add_argument("--start-time", required=True)
+    roster.add_argument("--end-time", required=True)
+    roster.add_argument("--role")
+    roster.add_argument("--exhibit")
+    roster.add_argument("--event")
+    roster.add_argument("--need")
+    roster.add_argument("--notes", default="")
+    shifts = vol_sub.add_parser("shifts")
+    shifts.add_argument("--volunteer")
+    shifts.add_argument("--on")
+    shifts.add_argument("--status")
+    shifts.add_argument("--exhibit")
+    shifts.add_argument("--event")
+    shift_complete = vol_sub.add_parser("shift-complete")
+    shift_complete.add_argument("shift_id", type=int)
+    shift_complete.add_argument("--hours", type=float)
+    shift_complete.add_argument("--notes", default="")
+    shift_cancel = vol_sub.add_parser("shift-cancel")
+    shift_cancel.add_argument("shift_id", type=int)
+    shift_cancel.add_argument("--reason", required=True)
+    shift_no_show = vol_sub.add_parser("shift-no-show")
+    shift_no_show.add_argument("shift_id", type=int)
+    shift_no_show.add_argument("--reason", default="")
+    award = vol_sub.add_parser("award")
+    award.add_argument("volunteer")
+    award.add_argument("--milestone-hours", type=int, required=True)
+    award.add_argument("--on")
+    award.add_argument("--notes", default="")
+    recognitions = vol_sub.add_parser("recognitions")
+    recognitions.add_argument("--volunteer")
+    report = vol_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--within-days", type=int, default=30)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -7984,6 +8082,227 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(renovation.renovation_report(store, as_of=args.as_of))
+    if command == "volunteer":
+        if args.action == "create":
+            return _one(
+                volunteers.create_volunteer(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    role=args.role,
+                    email=args.email,
+                    phone=args.phone,
+                    joined_on=args.joined_on,
+                    max_weekly_hours=args.max_weekly_hours,
+                    emergency_contact=args.emergency_contact,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                volunteers.list_volunteers(
+                    store,
+                    status=args.status,
+                    role=args.role,
+                    eligible_only=args.eligible,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("role", "ROLE"),
+                    ("status", "STATUS"),
+                    ("total_hours", "HOURS"),
+                    ("eligible", "ELIGIBLE"),
+                    ("next_milestone_hours", "NEXT_MILESTONE"),
+                ],
+            )
+        if args.action == "show":
+            return _one(volunteers.get_volunteer(store, args.code, as_of=args.as_of))
+        if args.action == "status":
+            return _one(
+                volunteers.set_volunteer_status(
+                    store,
+                    actor,
+                    args.code,
+                    args.new_status,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "check-record":
+            return _one(
+                volunteers.record_check(
+                    store,
+                    actor,
+                    args.volunteer,
+                    kind=args.kind,
+                    outcome=args.outcome,
+                    completed_on=args.completed_on,
+                    expires_on=args.expires_on,
+                    reference=args.reference,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "checks":
+            return _rows(
+                volunteers.list_checks(store, args.volunteer),
+                [
+                    ("id", "ID"),
+                    ("kind", "KIND"),
+                    ("outcome", "OUTCOME"),
+                    ("completed_on", "COMPLETED"),
+                    ("expires_on", "EXPIRES"),
+                    ("reference", "REFERENCE"),
+                ],
+            )
+        if args.action == "expiring-checks":
+            return _rows(
+                volunteers.expiring_checks(
+                    store, within_days=args.within_days, as_of=args.as_of
+                ),
+                [
+                    ("volunteer_code", "VOLUNTEER"),
+                    ("kind", "KIND"),
+                    ("expires_on", "EXPIRES"),
+                    ("days_until_expiry", "DAYS_LEFT"),
+                    ("required", "REQUIRED"),
+                    ("volunteer_status", "STATUS"),
+                ],
+            )
+        if args.action == "need-create":
+            return _one(
+                volunteers.create_need(
+                    store,
+                    actor,
+                    code=args.code,
+                    role=args.role,
+                    supervisor_keeper_code=args.supervisor,
+                    shift_date=args.date,
+                    start_time=args.start_time,
+                    end_time=args.end_time,
+                    exhibit_code=args.exhibit,
+                    event_code=args.event,
+                    slots=args.slots,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "needs":
+            return _rows(
+                volunteers.list_needs(
+                    store,
+                    on=args.on,
+                    status=args.status,
+                    unfilled_only=args.unfilled,
+                    from_date=args.from_date,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("role", "ROLE"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("event_code", "EVENT"),
+                    ("shift_date", "DATE"),
+                    ("start_time", "START"),
+                    ("end_time", "END"),
+                    ("slots", "SLOTS"),
+                    ("filled", "FILLED"),
+                    ("unfilled", "UNFILLED"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "need-cancel":
+            return _one(
+                volunteers.cancel_need(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "roster":
+            return _one(
+                volunteers.roster_shift(
+                    store,
+                    actor,
+                    args.volunteer,
+                    supervisor_keeper_code=args.supervisor,
+                    shift_date=args.date,
+                    start_time=args.start_time,
+                    end_time=args.end_time,
+                    role=args.role,
+                    exhibit_code=args.exhibit,
+                    event_code=args.event,
+                    need_code=args.need,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "shifts":
+            return _rows(
+                volunteers.list_shifts(
+                    store,
+                    volunteer_code=args.volunteer,
+                    on=args.on,
+                    status=args.status,
+                    exhibit_code=args.exhibit,
+                    event_code=args.event,
+                ),
+                [
+                    ("id", "ID"),
+                    ("volunteer_code", "VOLUNTEER"),
+                    ("role", "ROLE"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("event_code", "EVENT"),
+                    ("shift_date", "DATE"),
+                    ("start_time", "START"),
+                    ("end_time", "END"),
+                    ("status", "STATUS"),
+                    ("hours_logged", "HOURS"),
+                ],
+            )
+        if args.action == "shift-complete":
+            return _one(
+                volunteers.complete_shift(
+                    store,
+                    actor,
+                    args.shift_id,
+                    hours=args.hours,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "shift-cancel":
+            return _one(
+                volunteers.cancel_shift(store, actor, args.shift_id, reason=args.reason)
+            )
+        if args.action == "shift-no-show":
+            return _one(
+                volunteers.no_show_shift(
+                    store, actor, args.shift_id, reason=args.reason
+                )
+            )
+        if args.action == "award":
+            return _one(
+                volunteers.award_recognition(
+                    store,
+                    actor,
+                    args.volunteer,
+                    milestone_hours=args.milestone_hours,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "recognitions":
+            return _rows(
+                volunteers.list_recognitions(store, volunteer_code=args.volunteer),
+                [
+                    ("id", "ID"),
+                    ("volunteer_code", "VOLUNTEER"),
+                    ("milestone_hours", "MILESTONE"),
+                    ("awarded_on", "AWARDED"),
+                    ("awarded_by", "BY"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                volunteers.volunteer_report(
+                    store, as_of=args.as_of, within_days=args.within_days
+                )
+            )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
