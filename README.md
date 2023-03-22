@@ -222,6 +222,17 @@ reefly renovation start-restocking REN-1 --on 2026-08-27
 reefly renovation decant-return 1 --on 2026-08-28
 reefly renovation overdue-phases
 reefly renovation report
+reefly volunteer create VOL-1 --name "Val Guide" --role guide --joined-on 2026-07-01
+reefly volunteer check-record VOL-1 --kind induction --completed-on 2026-07-15
+reefly volunteer check-record VOL-1 --kind safeguarding --completed-on 2026-07-15 --expires-on 2027-08-01
+reefly volunteer check-record VOL-1 --kind background-check --completed-on 2026-07-15 --expires-on 2027-08-01
+reefly volunteer status VOL-1 active --on 2026-07-20
+reefly volunteer need-create NEED-1 --role guide --supervisor BEN --date 2026-08-03 --start-time 09:00 --end-time 13:00 --exhibit REEF --slots 2
+reefly volunteer roster VOL-1 --supervisor BEN --date 2026-08-03 --start-time 09:00 --end-time 13:00 --exhibit REEF --need NEED-1
+reefly volunteer shift-complete 1 --hours 4
+reefly volunteer expiring-checks --within-days 30
+reefly volunteer needs --unfilled
+reefly volunteer report
 reefly digest today
 reefly digest week --days 7
 reefly health

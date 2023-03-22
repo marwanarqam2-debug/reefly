@@ -3,6 +3,39 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.32.0
+
+- Volunteer program: volunteers start as applicants and become
+  active only when the core checks (induction, safeguarding,
+  background check) and every check their role requires are passed
+  and unexpired -- divers need a dive certificate and first aid,
+  animal-care volunteers animal-handling training, retail
+  volunteers food hygiene, gardeners manual handling. Checks are
+  dated records with expiry (induction never expires); the latest
+  passed record governs, and a failed safeguarding or background
+  check suspends an active volunteer immediately. Inactive and
+  suspended volunteers cannot be rostered, and reinstatement needs
+  a reason.
+- Shifts are rostered to an exhibit and/or an event under a named
+  active keeper. Rostering re-checks eligibility on the shift date
+  (a check expiring before the shift blocks it), and refuses
+  clashes, weeks over the volunteer's hour cap, cancelled or
+  wrong-day events, shifts that do not overlap their event, and
+  supervisors already watching eight volunteers at once.
+- Shift needs state how many volunteers of a role a day wants;
+  rostering against a need must match it and cannot overfill it,
+  cancelling a need releases its rostered shifts, and unfilled
+  needs surface in the report. Hours are logged by completing a
+  shift (never more than its length) and accumulate towards
+  recognition milestones (50/100/250/500/1000/2000 hours) that must
+  be earned before they can be awarded. The volunteer report rolls
+  up active and eligible volunteers, hours by role and exhibit,
+  no-show rate, expiring checks, unfilled slots and pending
+  recognitions.
+- Schema migration 30 (volunteers, volunteer_checks,
+  volunteer_shift_needs, volunteer_shifts,
+  volunteer_recognitions).
+
 ## 0.31.0
 
 - Habitat renovation and decant projects: a tank refurbishment runs

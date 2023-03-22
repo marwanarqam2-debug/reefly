@@ -214,3 +214,19 @@ the latest test since recommissioning began must be fresh, inside
 generic husbandry bands and inside every returning species' ranges,
 with no critical alert open. Completion refuses open phases and
 unreturned animals without a recorded waiver.
+
+## Volunteers
+
+`volunteers.py` treats rostering as a safeguarding decision.
+Activation requires the core checks (induction, safeguarding,
+background check) plus whatever the role adds (dive cert and first
+aid for divers, animal-handling for animal-care, food hygiene for
+retail, manual handling for gardeners), all passed and unexpired;
+a failed safeguarding or background check suspends an active
+volunteer at once. Rostering re-checks eligibility on the shift
+date and refuses clashes, weeks over the volunteer's hour cap,
+cancelled or wrong-day events, inactive supervisors, and more
+volunteers per supervisor than one keeper can watch. Shift needs
+state demand per role and day so unfilled slots surface in the
+report; hours logged by completing shifts accumulate towards
+recognition milestones that must be earned before award.
