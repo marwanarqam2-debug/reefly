@@ -3104,4 +3104,138 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        31,
+        """
+        CREATE TABLE water_sources (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('municipal', 'ro-di', 'well',
+                                'sea-intake', 'rainwater', 'delivered')),
+            salinity_ppt REAL NOT NULL DEFAULT 0
+                CHECK (salinity_ppt BETWEEN 0 AND 45),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'inactive')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE seawater_storage (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            capacity_litres REAL NOT NULL CHECK (capacity_litres > 0),
+            location TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'cleaning',
+                                  'out-of-service')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE seawater_batches (
+            code TEXT PRIMARY KEY,
+            source_code TEXT NOT NULL REFERENCES water_sources (code),
+            storage_code TEXT NOT NULL
+                REFERENCES seawater_storage (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('artificial-seawater',
+                                'natural-seawater', 'brackish-water',
+                                'ro-water', 'freshwater')),
+            status TEXT NOT NULL DEFAULT 'mixing'
+                CHECK (status IN ('mixing', 'qc-pending', 'released',
+                                  'quarantined', 'recalled', 'expired',
+                                  'exhausted', 'discarded')),
+            target_salinity_ppt REAL NOT NULL
+                CHECK (target_salinity_ppt BETWEEN 0 AND 45),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            remaining_litres REAL NOT NULL
+                CHECK (remaining_litres >= 0),
+            salt_kg_used REAL NOT NULL DEFAULT 0
+                CHECK (salt_kg_used >= 0),
+            mixed_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            released_on TEXT,
+            released_by TEXT NOT NULL DEFAULT '',
+            qc_epoch INTEGER NOT NULL DEFAULT 0 CHECK (qc_epoch >= 0),
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (expires_on > mixed_on),
+            CHECK (remaining_litres <= volume_litres)
+        );
+        CREATE INDEX seawater_batches_status_idx
+            ON seawater_batches (status, expires_on);
+        CREATE INDEX seawater_batches_storage_idx
+            ON seawater_batches (storage_code, status);
+
+        CREATE TABLE batch_qc_tests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES seawater_batches (code),
+            qc_epoch INTEGER NOT NULL DEFAULT 0,
+            tested_on TEXT NOT NULL,
+            tester TEXT NOT NULL,
+            salinity_ppt REAL,
+            temperature_c REAL,
+            ph REAL,
+            ammonia_mg_l REAL,
+            nitrite_mg_l REAL,
+            nitrate_mg_l REAL,
+            alkalinity_dkh REAL,
+            calcium_mg_l REAL,
+            dissolved_oxygen_mg_l REAL,
+            outcome TEXT NOT NULL CHECK (outcome IN ('pass', 'fail')),
+            failures TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX batch_qc_tests_idx
+            ON batch_qc_tests (batch_code, tested_on);
+
+        CREATE TABLE batch_adjustments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES seawater_batches (code),
+            kind TEXT NOT NULL CHECK (kind IN ('salt', 'water')),
+            amount REAL NOT NULL CHECK (amount > 0),
+            reason TEXT NOT NULL,
+            adjusted_on TEXT NOT NULL,
+            adjusted_by TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX batch_adjustments_idx
+            ON batch_adjustments (batch_code, adjusted_on);
+
+        CREATE TABLE batch_allocations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES seawater_batches (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            purpose TEXT NOT NULL DEFAULT 'water-change'
+                CHECK (purpose IN ('water-change', 'top-off', 'fill',
+                                   'quarantine', 'other')),
+            allocated_on TEXT NOT NULL,
+            allocated_by TEXT NOT NULL,
+            predicted_salinity_ppt REAL,
+            recall_flagged INTEGER NOT NULL DEFAULT 0
+                CHECK (recall_flagged IN (0, 1)),
+            recall_acknowledged_by TEXT NOT NULL DEFAULT '',
+            recall_acknowledged_on TEXT,
+            recall_action TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX batch_allocations_batch_idx
+            ON batch_allocations (batch_code, allocated_on);
+        CREATE INDEX batch_allocations_tank_idx
+            ON batch_allocations (tank_code, allocated_on);
+        CREATE INDEX batch_allocations_recall_idx
+            ON batch_allocations (recall_flagged, recall_acknowledged_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
