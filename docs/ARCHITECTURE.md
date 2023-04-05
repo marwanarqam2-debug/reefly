@@ -230,3 +230,20 @@ volunteers per supervisor than one keeper can watch. Shift needs
 state demand per role and day so unfilled slots surface in the
 report; hours logged by completing shifts accumulate towards
 recognition milestones that must be earned before award.
+
+## Seawater batches
+
+`seawater.py` is the water itself, where `watercare.py` is the
+arithmetic. Sources are registered by origin with native salinity
+(implausible readings are refused), batches mix in a named storage
+vessel -- one live batch per vessel, so batches stay traceable --
+and artificial or brackish mixes draw their salt deficit from the
+shared salt stock. Release is earned: QC judges salinity against
+target, pH against the kind's band and nitrogen/oxygen against
+husbandry bands, adjustments start a new QC epoch so an old pass
+cannot release changed water, and the releasing pass must be fresh.
+Allocation accounts volume on both sides, matches batch kind to
+tank salinity class, and refuses predicted salinity swings over
+the water-change rail. Expired batches are swept; recalling a
+batch flags every tank that received it until each flag is
+acknowledged with the action taken.

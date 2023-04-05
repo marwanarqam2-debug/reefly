@@ -233,6 +233,16 @@ reefly volunteer shift-complete 1 --hours 4
 reefly volunteer expiring-checks --within-days 30
 reefly volunteer needs --unfilled
 reefly volunteer report
+reefly seawater source-create RO-1 --name "RO unit" --kind ro-di --salinity-ppt 0.1
+reefly seawater storage-create MIX-1 --name "Mixing vessel" --capacity-litres 5000 --location "plant room"
+reefly seawater mix SW-1 --source RO-1 --storage MIX-1 --kind artificial-seawater --volume-litres 4000 --target-salinity-ppt 35
+reefly seawater qc-record SW-1 --salinity 35.1 --ph 8.1 --ammonia 0 --nitrite 0 --nitrate 5 --alkalinity 8.5 --calcium 420 --dissolved-oxygen 7
+reefly seawater release SW-1
+reefly seawater batches --usable
+reefly seawater allocate SW-1 REEF-1 --volume-litres 1000
+reefly seawater allocations --batch SW-1
+reefly seawater expire-sweep
+reefly seawater report
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -3,6 +3,38 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.33.0
+
+- Artificial seawater and source-water batches: sources are
+  registered by origin (municipal, RO/DI, well, sea intake,
+  rainwater, delivered) with native salinity, implausible readings
+  refused, and batches (artificial seawater, natural seawater,
+  brackish, RO water, freshwater) mix in a named storage vessel --
+  one live batch per vessel, volume capped by the vessel, target
+  salinity inside the kind's plausible band, shelf life by kind.
+  Artificial and brackish mixes draw their salt deficit from the
+  shared salt stock and refuse when it cannot cover them.
+- Release is earned from QC: salinity within 0.5 ppt of target, pH
+  in the kind's band, ammonia/nitrite/nitrate/dissolved oxygen in
+  husbandry bands, alkalinity and calcium in reef bands for marine
+  batches, missing measurements failing. Adjusting a batch with
+  salt or water starts a new QC epoch so an earlier pass cannot
+  release changed water, and the releasing pass must be within two
+  days. Quarantined batches can be re-proven and released.
+- Allocation delivers released, unexpired batches with volume
+  accounting on both sides, batch kind matched to the tank's
+  salinity class (RO water top-off excepted), and the predicted
+  salinity from the tank's latest test may not swing more than
+  2 ppt. Batches expire and are swept with write-offs; recalling a
+  batch flags every allocation until each tank's flag is
+  acknowledged with the action taken. The seawater report rolls up
+  available litres by kind, expiring and unswept batches, QC pass
+  rate, salt used and stock, allocations by tank and outstanding
+  recall flags.
+- Schema migration 31 (water_sources, seawater_storage,
+  seawater_batches, batch_qc_tests, batch_adjustments,
+  batch_allocations).
+
 ## 0.32.0
 
 - Volunteer program: volunteers start as applicants and become
