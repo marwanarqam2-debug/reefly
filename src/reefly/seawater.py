@@ -42,9 +42,10 @@ from reefly import watercare
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
+    days_between,
     now_iso,
     optional_text,
-    parse_date,
     percent,
     today_iso,
     validate_choice,
@@ -104,14 +105,6 @@ QC_FRESH_DAYS = 2
 # Largest predicted salinity swing one allocation may cause, matching
 # the routine water-change rail in watercare.py.
 MAX_SALINITY_SWING_PPT = 2.0
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
-
-
-def _days_between(start: str, end: str) -> int:
-    return (date.fromisoformat(end) - date.fromisoformat(start)).days
 
 
 def _draw_salt(store: Store, conn: sqlite3.Connection, kg: float, what: str) -> None:
@@ -351,7 +344,7 @@ def _batch_extras(store: Store, row: Row, *, as_of: str | None = None) -> Row:
     )
     row["allocated_litres"] = round(float(allocated["litres"]), 2)
     row["allocation_count"] = int(allocated["n"])
-    row["days_to_expiry"] = _days_between(reference, str(row["expires_on"]))
+    row["days_to_expiry"] = days_between(reference, str(row["expires_on"]))
     row["expired"] = bool(
         row["status"] in OCCUPYING_STATUSES and reference > str(row["expires_on"])
     )
@@ -443,7 +436,7 @@ def mix_batch(
             f" {target:g} ppt is outside that band",
             code="target_salinity_out_of_band",
         )
-    mixed = _date_or_today(mixed_on, "mixed_on")
+    mixed = date_or_today(mixed_on, "mixed_on")
     shelf = (
         validate_int(shelf_life_days, "shelf_life_days", minimum=1, maximum=90)
         if shelf_life_days is not None
@@ -547,7 +540,7 @@ def adjust_batch(
     kind = validate_choice(kind, ("salt", "water"), "kind")
     amount = validate_float(amount, "amount", minimum=0.001)
     reason = validate_text(reason, "reason", max_len=300)
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         batch = _raw_batch(store, code)
         if batch["status"] not in ("mixing", "qc-pending", "quarantined"):
@@ -701,7 +694,7 @@ def record_qc(
             "a QC test needs at least one measured parameter",
             code="empty_test",
         )
-    tested = _date_or_today(tested_on, "tested_on")
+    tested = date_or_today(tested_on, "tested_on")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         batch = _raw_batch(store, code)
@@ -767,7 +760,7 @@ def list_qc(store: Store, code: str) -> list[Row]:
 
 
 def release_batch(store: Store, actor: str, code: str, *, on: str | None = None) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         batch = _raw_batch(store, code)
         if batch["status"] not in ("qc-pending", "quarantined"):
@@ -798,7 +791,7 @@ def release_batch(store: Store, actor: str, code: str, *, on: str | None = None)
                 f"batch {code}'s latest QC failed:" f" {latest['failures']}",
                 code="qc_failed",
             )
-        age = _days_between(str(latest["tested_on"]), day)
+        age = days_between(str(latest["tested_on"]), day)
         if age < 0 or age > QC_FRESH_DAYS:
             raise ConflictError(
                 f"batch {code}'s passing QC is from"
@@ -887,7 +880,7 @@ def allocate(
 ) -> Row:
     volume = validate_float(volume_litres, "volume_litres", minimum=0.1)
     purpose = validate_choice(purpose, ALLOCATION_PURPOSES, "purpose")
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         batch = _raw_batch(store, code)
@@ -1021,7 +1014,7 @@ def list_allocations(
 
 def sweep_expired(store: Store, actor: str, *, as_of: str | None = None) -> Row:
     """Mark batches past their shelf life expired, writing off stock."""
-    reference = _date_or_today(as_of, "as_of")
+    reference = date_or_today(as_of, "as_of")
     with store.mutate(actor) as conn:
         stale = store.all(
             "SELECT code, remaining_litres, expires_on"
@@ -1062,7 +1055,7 @@ def recall_batch(
     store: Store, actor: str, code: str, *, reason: str, on: str | None = None
 ) -> Row:
     reason = validate_text(reason, "reason", max_len=300)
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         batch = _raw_batch(store, code)
         if batch["status"] in ("recalled", "discarded", "exhausted"):
@@ -1109,7 +1102,7 @@ def acknowledge_recall(
 ) -> Row:
     allocation_id = validate_int(allocation_id, "allocation_id", minimum=1)
     action = validate_text(action, "action", max_len=300)
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         allocation = store.one(
             "SELECT * FROM batch_allocations WHERE id = ?",
@@ -1156,7 +1149,7 @@ def acknowledge_recall(
 def seawater_report(
     store: Store, *, as_of: str | None = None, within_days: int = 3
 ) -> Row:
-    reference = _date_or_today(as_of, "as_of")
+    reference = date_or_today(as_of, "as_of")
     within_days = validate_int(within_days, "within_days", minimum=0, maximum=365)
     batches = list_batches(store, as_of=reference)
     horizon = (date.fromisoformat(reference) + timedelta(days=within_days)).isoformat()

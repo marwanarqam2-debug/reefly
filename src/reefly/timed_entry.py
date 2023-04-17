@@ -35,6 +35,7 @@ from reefly.exhibits import get_exhibit
 from reefly.groups import get_group
 from reefly.store import Row, Store
 from reefly.values import (
+    date_or_today,
     format_minutes,
     now_iso,
     optional_text,
@@ -54,10 +55,6 @@ LIVE_RESERVATION_STATUSES = ("reserved", "waitlisted")
 
 EARLY_CHECKIN_MINUTES = 30
 LATE_CHECKIN_MINUTES = 60
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 def _member_live_on(member: Row, on: str) -> bool:
@@ -551,7 +548,7 @@ def reserve(
         raise ConflictError(
             f"slot {slot['code']} is {slot['status']}", code="slot_not_open"
         )
-    reserved = _date_or_today(reserved_on, "reserved_on")
+    reserved = date_or_today(reserved_on, "reserved_on")
     if reserved > str(slot["slot_date"]):
         raise ValidationError(
             f"slot {slot['code']} was on {slot['slot_date']}; it cannot"
@@ -716,7 +713,7 @@ def cancel_reservation(
             f"reservation {reservation['code']} is {reservation['status']}",
             code="invalid_transition",
         )
-    cancelled = _date_or_today(on, "on")
+    cancelled = date_or_today(on, "on")
     slot = get_slot(store, str(reservation["slot_code"]))
     with store.mutate(actor) as conn:
         conn.execute(
@@ -764,7 +761,7 @@ def check_in(
             code="invalid_transition",
         )
     slot = get_slot(store, str(reservation["slot_code"]))
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     if day != str(slot["slot_date"]):
         raise ConflictError(
             f"slot {slot['code']} is on {slot['slot_date']}, not {day}",
@@ -879,7 +876,7 @@ def mark_no_shows(
     store: Store, actor: str, *, as_of: str | None = None, at_time: str | None = None
 ) -> Row:
     """Sweep reserved parties whose slot has passed to no-show."""
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     minutes = parse_time_minutes(at_time, "at_time") if at_time else None
     candidates = store.all(
         "SELECT r.code, s.slot_date, s.end_minutes FROM slot_reservations r"

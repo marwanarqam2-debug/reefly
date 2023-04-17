@@ -8,7 +8,7 @@ ISO ``YYYY-MM-DD``; timestamps are UTC ISO-8601 with a ``Z`` suffix.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from reefly.errors import ValidationError
 
@@ -128,6 +128,35 @@ def parse_date(value: str, field: str = "date") -> str:
             code="invalid_date",
         ) from None
     return parsed.isoformat()
+
+
+def date_or_today(value: str | None, field: str) -> str:
+    """Validate an optional ISO date, defaulting to today when omitted.
+
+    This is the one shared implementation for the ``on`` / ``as_of``
+    style parameters every domain module accepts; modules must not
+    redefine it locally.
+    """
+    return parse_date(value, field) if value else today_iso()
+
+
+def add_days(day: str, days: int) -> str:
+    """ISO date ``days`` after ``day`` (negative moves backwards)."""
+    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
+
+
+def days_between(start: str, end: str) -> int:
+    """Whole days from ``start`` to ``end`` (negative if end is earlier)."""
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days
+
+
+def require_not_before(day: str, floor: str, field: str, floor_name: str) -> None:
+    """Refuse a date that precedes a floor date it must follow."""
+    if day < floor:
+        raise ValidationError(
+            f"{field} {day} is before {floor_name} {floor}",
+            code="date_order",
+        )
 
 
 def parse_money_cents(value: str, field: str = "amount") -> int:

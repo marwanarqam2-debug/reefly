@@ -38,6 +38,7 @@ from reefly.exhibits import get_exhibit
 from reefly.specimens import check_placement, get_specimen
 from reefly.store import Row, Store
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
@@ -79,10 +80,6 @@ IMPACT_OUTCOMES = ("unaffected", "stressed", "injured", "moved", "deceased")
 ACTION_STATUSES = ("open", "done", "cancelled")
 
 _SEVERITY_RANK = {name: index for index, name in enumerate(SEVERITIES)}
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 def _time_or_blank(value: str | None, field: str) -> str:
@@ -133,7 +130,7 @@ def create_playbook(
         )
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
     exhibit = get_exhibit(store, exhibit_code) if exhibit_code else None
-    reviewed = _date_or_today(last_reviewed_on, "last_reviewed_on")
+    reviewed = date_or_today(last_reviewed_on, "last_reviewed_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute(
@@ -293,7 +290,7 @@ def review_playbook(
     store: Store, actor: str, code: str, *, on: str | None = None, notes: str = ""
 ) -> Row:
     playbook = get_playbook(store, code)
-    reviewed = _date_or_today(on, "on")
+    reviewed = date_or_today(on, "on")
     if reviewed < str(playbook["last_reviewed_on"]):
         raise ValidationError(
             "review date predates the last review", code="invalid_range"
@@ -382,7 +379,7 @@ def declare(
 ) -> Row:
     code = validate_code(code, "emergency code")
     trigger_kind = validate_choice(trigger_kind, TRIGGER_KINDS, "trigger_kind")
-    declared = _date_or_today(declared_on, "declared_on")
+    declared = date_or_today(declared_on, "declared_on")
     declared_at = _time_or_blank(declared_time, "declared_time")
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
     equipment = None
@@ -774,7 +771,7 @@ def complete_step(
                 " still open",
                 code="step_order",
             )
-    completed = _date_or_today(on, "on")
+    completed = date_or_today(on, "on")
     completed_at = _time_or_blank(at_time, "at_time")
     outcome = "skipped" if skip else "done"
     now = now_iso()
@@ -847,7 +844,7 @@ def overdue_steps(
     store: Store, *, as_of: str | None = None, at_time: str | None = None
 ) -> list[Row]:
     """Open playbook steps on live events past their due minute."""
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     moment = _moment(day, _time_or_blank(at_time, "at_time") or "23:59")
     rows = store.all(
         "SELECT e.code AS event_code, e.declared_on, e.declared_time,"
@@ -889,7 +886,7 @@ def stabilise(
             " it is not stabilised",
             code="critical_steps_open",
         )
-    stabilised = _date_or_today(on, "on")
+    stabilised = date_or_today(on, "on")
     stabilised_at = _time_or_blank(at_time, "at_time")
     if _moment(stabilised, stabilised_at) < _moment(
         str(event["declared_on"]), str(event["declared_time"])
@@ -933,7 +930,7 @@ def recover(
             " water alert(s); resolve them or pass an override reason",
             code="water_alerts_open",
         )
-    recovered = _date_or_today(on, "on")
+    recovered = date_or_today(on, "on")
     recovered_at = _time_or_blank(at_time, "at_time")
     with store.mutate(actor) as conn:
         if restore_equipment and event["equipment_code"]:
@@ -1031,7 +1028,7 @@ def assess_impact(
             "only a moved animal has a destination tank",
             code="invalid_destination",
         )
-    assessed = _date_or_today(on, "on")
+    assessed = date_or_today(on, "on")
     stamp = now_iso()
     with store.mutate(actor) as conn:
         existing = conn.execute(
@@ -1237,7 +1234,7 @@ def set_review_action_status(
         raise ValidationError(
             "a review action is already open", code="invalid_transition"
         )
-    completed = _date_or_today(on, "on") if status == "done" else None
+    completed = date_or_today(on, "on") if status == "done" else None
     with store.mutate(actor) as conn:
         conn.execute(
             "UPDATE emergency_review_actions SET status = ?,"
@@ -1304,7 +1301,7 @@ def close(
                 " closing",
                 code="impact_incomplete",
             )
-    closed = _date_or_today(on, "on")
+    closed = date_or_today(on, "on")
     _transition(
         store,
         actor,
@@ -1325,7 +1322,7 @@ def close(
 
 
 def emergency_report(store: Store, *, as_of: str | None = None) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     events = list_events(store)
     live = [e for e in events if e["status"] in LIVE_EVENT_STATUSES]
     stabilised = [e for e in events if e.get("stabilise_minutes") is not None]

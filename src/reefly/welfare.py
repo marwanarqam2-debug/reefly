@@ -21,18 +21,18 @@ Welfare is measured here, not asserted:
 from __future__ import annotations
 
 import math
-from datetime import date, timedelta
 
 from reefly import specimens as specimens_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    add_days,
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
     percent,
-    today_iso,
     validate_choice,
     validate_code,
     validate_float,
@@ -80,14 +80,6 @@ ACTION_DUE_DAYS = 14
 # Stereotypy share of observations that raises a flag.
 STEREOTYPY_FLAG_PERCENT = 20.0
 LIVE_STATUSES = ("resident", "quarantine")
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
-
-
-def _add_days(day: str, days: int) -> str:
-    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
 
 
 def _live_specimen(store: Store, code: str) -> Row:
@@ -158,7 +150,7 @@ def record_observation(
         duration_minutes, "duration_minutes", minimum=0.0, maximum=1440.0
     )
     intensity = validate_int(intensity, "intensity", minimum=1, maximum=5)
-    observed_on = _date_or_today(on, "on")
+    observed_on = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         cur = conn.execute(
             "INSERT INTO behavior_observations (specimen_code, observed_on,"
@@ -228,8 +220,8 @@ def behavior_summary(
 ) -> Row:
     specimen = specimens_mod.get_specimen(store, specimen_code)
     days = validate_int(days, "days", minimum=1, maximum=3650)
-    end = _date_or_today(as_of, "as_of")
-    start = _add_days(end, -(days - 1))
+    end = date_or_today(as_of, "as_of")
+    start = add_days(end, -(days - 1))
     rows = store.all(
         "SELECT behavior, COUNT(*) AS n, COALESCE(SUM(duration_minutes), 0)"
         " AS minutes, COALESCE(AVG(intensity), 0) AS avg_intensity"
@@ -275,7 +267,7 @@ def behavior_summary(
 
 def _enrich_item(store: Store, row: Row, *, as_of: str) -> Row:
     row = dict(row)
-    row["next_rotation_on"] = _add_days(row["last_rotated_on"], row["rotation_days"])
+    row["next_rotation_on"] = add_days(row["last_rotated_on"], row["rotation_days"])
     row["rotation_due"] = row["status"] == "active" and row["next_rotation_on"] <= as_of
     stats = store.one(
         "SELECT COUNT(*) AS sessions, COALESCE(AVG(engagement), 0) AS avg_eng"
@@ -295,7 +287,7 @@ def get_item(store: Store, code: str, *, as_of: str | None = None) -> Row:
         raise NotFoundError(
             f"enrichment item {code} does not exist", code="item_not_found"
         )
-    return _enrich_item(store, row, as_of=_date_or_today(as_of, "as_of"))
+    return _enrich_item(store, row, as_of=date_or_today(as_of, "as_of"))
 
 
 def create_item(
@@ -314,7 +306,7 @@ def create_item(
     kind = validate_choice(kind, ENRICHMENT_KINDS, "kind")
     rotation_days = validate_int(rotation_days, "rotation_days", minimum=1, maximum=365)
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
-    introduced = _date_or_today(introduced_on, "introduced_on")
+    introduced = date_or_today(introduced_on, "introduced_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute(
@@ -352,7 +344,7 @@ def list_items(
     rotation_due: bool = False,
     as_of: str | None = None,
 ) -> list[Row]:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     clauses: list[str] = []
     params: list[object] = []
     if tank_code is not None:
@@ -387,7 +379,7 @@ def rotate_item(
             f"enrichment item {item['code']} is {item['status']}",
             code="item_not_active",
         )
-    rotated_on = _date_or_today(on, "on")
+    rotated_on = date_or_today(on, "on")
     if rotated_on < item["last_rotated_on"]:
         raise ValidationError("rotation cannot predate the last rotation")
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
@@ -473,7 +465,7 @@ def record_session(
             f" not {session_tank}",
             code="specimen_tank_mismatch",
         )
-    session_on = _date_or_today(on, "on")
+    session_on = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         cur = conn.execute(
             "INSERT INTO enrichment_sessions (item_code, specimen_code,"
@@ -560,10 +552,10 @@ def assess_welfare(
             mental_state, "mental_state", minimum=1, maximum=5
         ),
     }
-    assessed_on = _date_or_today(on, "on")
+    assessed_on = date_or_today(on, "on")
     overall = welfare_overall(scores)
     grade = welfare_grade(overall, scores)
-    next_due = _add_days(assessed_on, REASSESS_DAYS[grade])
+    next_due = add_days(assessed_on, REASSESS_DAYS[grade])
     low_domains = [d for d in DOMAINS if scores[d] <= ACTION_DOMAIN_THRESHOLD]
     with store.mutate(actor) as conn:
         cur = conn.execute(
@@ -600,7 +592,7 @@ def assess_welfare(
                     f"Improve {domain.replace('_', ' ')}"
                     f" (scored {scores[domain]}/5)",
                     action_owner.strip(),
-                    _add_days(assessed_on, ACTION_DUE_DAYS),
+                    add_days(assessed_on, ACTION_DUE_DAYS),
                     now_iso(),
                     now_iso(),
                 ),
@@ -651,7 +643,7 @@ def list_assessments(
 def overdue_assessments(store: Store, *, as_of: str | None = None) -> list[Row]:
     """Live specimens whose latest assessment is past its next-due date,
     plus live specimens never assessed."""
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     rows = store.all(
         "SELECT sp.code AS specimen_code, sp.species_code,"
         " (SELECT MAX(a.assessed_on) FROM welfare_assessments a"
@@ -721,7 +713,7 @@ def get_action(store: Store, action_id: int, *, as_of: str | None = None) -> Row
             f"welfare action {action_id} does not exist", code="action_not_found"
         )
     row = dict(row)
-    row["overdue"] = row["status"] == "open" and row["due_on"] < _date_or_today(
+    row["overdue"] = row["status"] == "open" and row["due_on"] < date_or_today(
         as_of, "as_of"
     )
     return row
@@ -735,7 +727,7 @@ def list_actions(
     overdue_only: bool = False,
     as_of: str | None = None,
 ) -> list[Row]:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     clauses: list[str] = []
     params: list[object] = []
     if specimen_code is not None:
@@ -775,7 +767,7 @@ def set_action_status(
             f"action {action_id} is already {action['status']}",
             code="invalid_transition",
         )
-    completed = _date_or_today(on, "on") if status == "done" else None
+    completed = date_or_today(on, "on") if status == "done" else None
     with store.mutate(actor) as conn:
         conn.execute(
             "UPDATE welfare_actions SET status = ?, completed_on = ?,"
@@ -798,9 +790,9 @@ def set_action_status(
 
 
 def welfare_report(store: Store, *, as_of: str | None = None, days: int = 30) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     days = validate_int(days, "days", minimum=1, maximum=3650)
-    start = _add_days(as_of, -(days - 1))
+    start = add_days(as_of, -(days - 1))
     grades = store.all(
         "SELECT grade, COUNT(*) AS n FROM welfare_assessments"
         " WHERE assessed_on BETWEEN ? AND ? GROUP BY grade",

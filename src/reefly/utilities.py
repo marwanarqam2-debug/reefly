@@ -26,6 +26,7 @@ from reefly import exhibits as exhibits_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
@@ -48,10 +49,6 @@ MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 # Latest daily rate this many times the median flags an anomaly.
 ANOMALY_RATIO = 1.5
 MIN_PERIODS_FOR_ANOMALY = 3
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 def _validate_month(value: str) -> str:
@@ -150,7 +147,7 @@ def create_meter(
         else DEFAULT_EMISSION_KG[kind]
     )
     dial_digits = validate_int(dial_digits, "dial_digits", minimum=0, maximum=12)
-    installed = _date_or_today(installed_on, "installed_on")
+    installed = date_or_today(installed_on, "installed_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute(
@@ -260,7 +257,7 @@ def set_tariff(
     new_tariff = validate_float(
         tariff_cents_per_unit, "tariff_cents_per_unit", minimum=0.0
     )
-    changed_on = _date_or_today(on, "on")
+    changed_on = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         conn.execute(
             "INSERT INTO utility_tariff_changes (meter_code, changed_on,"
@@ -308,7 +305,7 @@ def record_reading(
         raise ValidationError(
             f"value {value:g} exceeds a {meter['dial_digits']}-digit dial"
         )
-    read_on = _date_or_today(on, "on")
+    read_on = date_or_today(on, "on")
     if read_on < meter["installed_on"]:
         raise ValidationError("reading cannot predate meter installation")
     previous = store.one(

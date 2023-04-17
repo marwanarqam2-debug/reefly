@@ -24,7 +24,6 @@ state rather than notes:
 from __future__ import annotations
 
 import sqlite3
-from datetime import date, timedelta
 
 from reefly import equipment as equipment_mod
 from reefly import exhibits as exhibits_mod
@@ -34,6 +33,9 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store
 from reefly.values import (
+    add_days,
+    date_or_today,
+    days_between,
     format_money,
     now_iso,
     optional_text,
@@ -41,6 +43,7 @@ from reefly.values import (
     parse_money_cents,
     parse_time_minutes,
     percent,
+    require_not_before,
     today_iso,
     validate_choice,
     validate_code,
@@ -106,25 +109,6 @@ FAILED_DRILL_RETRY_DAYS = 30
 CONDITIONAL_DRILL_RETRY_DAYS = 60
 
 
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
-
-
-def _add_days(day: str, days: int) -> str:
-    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
-
-
-def _days_between(start: str, end: str) -> int:
-    return (date.fromisoformat(end) - date.fromisoformat(start)).days
-
-
-def _require_not_before(day: str, floor: str, field: str, floor_name: str) -> None:
-    if day < floor:
-        raise ValidationError(
-            f"{field} {day} is before {floor_name} {floor}", code="date_order"
-        )
-
-
 def regulatory_required(kind: str, severity: str) -> bool:
     """Whether this incident must be reported to the regulator."""
     if kind in ("animal-escape", "chemical-spill"):
@@ -144,10 +128,10 @@ def _enrich_incident(row: Row, *, as_of: str | None = None) -> Row:
     day = as_of or today_iso()
     row["estimated_cost"] = format_money(int(row["estimated_cost_cents"]))
     row["regulatory_required"] = bool(row["regulatory_required"])
-    contain_by = _add_days(
+    contain_by = add_days(
         str(row["occurred_on"]), CONTAINMENT_TARGET_DAYS[str(row["severity"])]
     )
-    resolve_by = _add_days(
+    resolve_by = add_days(
         str(row["occurred_on"]), RESOLUTION_TARGET_DAYS[str(row["severity"])]
     )
     row["contain_by"] = contain_by
@@ -156,15 +140,15 @@ def _enrich_incident(row: Row, *, as_of: str | None = None) -> Row:
     row["resolution_overdue"] = (
         row["status"] not in ("resolved", "closed") and day > resolve_by
     )
-    row["days_open"] = _days_between(
+    row["days_open"] = days_between(
         str(row["occurred_on"]), str(row["closed_on"] or day)
     )
     if row["contained_on"]:
-        row["days_to_contain"] = _days_between(
+        row["days_to_contain"] = days_between(
             str(row["occurred_on"]), str(row["contained_on"])
         )
     if row["resolved_on"]:
-        row["days_to_resolve"] = _days_between(
+        row["days_to_resolve"] = days_between(
             str(row["occurred_on"]), str(row["resolved_on"])
         )
     return row
@@ -215,7 +199,7 @@ def report_incident(
     severity = validate_choice(severity, SEVERITIES, "severity")
     title = validate_text(title, "title", max_len=200)
     description = optional_text(description, "description", max_len=2000)
-    occurred = _date_or_today(occurred_on, "occurred_on")
+    occurred = date_or_today(occurred_on, "occurred_on")
     if occurred > today_iso():
         raise ValidationError(
             f"occurred_on {occurred} is in the future", code="date_in_future"
@@ -250,7 +234,7 @@ def report_incident(
         parse_date(follow_up_due_on, "follow_up_due_on") if follow_up_due_on else None
     )
     if follow_up:
-        _require_not_before(follow_up, occurred, "follow_up_due_on", "occurred_on")
+        require_not_before(follow_up, occurred, "follow_up_due_on", "occurred_on")
     notes = optional_text(notes, "notes")
     required = regulatory or regulatory_required(kind, severity)
     with store.mutate(actor) as conn:
@@ -357,7 +341,7 @@ def _transition_incident(
     extra: dict[str, object] | None = None,
     check: object = None,
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     note = optional_text(note, "note", max_len=1000)
     with store.mutate(actor) as conn:
         row = _incident_row(store, incident_id)
@@ -367,7 +351,7 @@ def _transition_incident(
                 f"become {target} (allowed from {', '.join(allowed)})",
                 code="invalid_transition",
             )
-        _require_not_before(day, str(row["occurred_on"]), "date", "occurred_on")
+        require_not_before(day, str(row["occurred_on"]), "date", "occurred_on")
         if callable(check):
             check(conn, row, day)
         assignments = ["status = ?", "updated_at = ?"]
@@ -411,7 +395,7 @@ def contain_incident(
         note=containment,
         extra={
             "containment": containment,
-            "contained_on": _date_or_today(on, "on"),
+            "contained_on": date_or_today(on, "on"),
         },
     )
 
@@ -450,7 +434,7 @@ def resolve_incident(
     extra: dict[str, object] = {
         "root_cause": root_cause,
         "resolution": resolution,
-        "resolved_on": _date_or_today(on, "on"),
+        "resolved_on": date_or_today(on, "on"),
     }
     if estimated_cost is not None:
         cents = (
@@ -488,7 +472,7 @@ def resolve_incident(
 def record_regulatory_report(
     store: Store, actor: str, incident_id: int, *, on: str | None = None
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         row = _incident_row(store, incident_id)
         if row["status"] == "closed":
@@ -501,7 +485,7 @@ def record_regulatory_report(
                 f"regulator on {row['regulatory_reported_on']}",
                 code="already_reported",
             )
-        _require_not_before(day, str(row["occurred_on"]), "date", "occurred_on")
+        require_not_before(day, str(row["occurred_on"]), "date", "occurred_on")
         conn.execute(
             "UPDATE incidents SET regulatory_required = 1,"
             " regulatory_reported_on = ?, updated_at = ? WHERE id = ?",
@@ -554,7 +538,7 @@ def close_incident(
         target="closed",
         on=on,
         note=note,
-        extra={"closed_on": _date_or_today(on, "on")},
+        extra={"closed_on": date_or_today(on, "on")},
         check=check,
     )
 
@@ -624,7 +608,7 @@ def add_action(
                 f"incident {incident['code']} is closed; actions cannot " "be added",
                 code="incident_closed",
             )
-        _require_not_before(due, str(incident["occurred_on"]), "due_on", "occurred_on")
+        require_not_before(due, str(incident["occurred_on"]), "due_on", "occurred_on")
         owner = None
         if owner_keeper_code:
             owner = keepers_mod.get_keeper(store, owner_keeper_code)
@@ -679,9 +663,7 @@ def _action_row(store: Store, action_id: int, *, as_of: str | None = None) -> Ro
 def _enrich_action(row: Row, *, as_of: str | None = None) -> Row:
     day = as_of or today_iso()
     row["overdue"] = row["status"] in ("open", "in-progress") and day > row["due_on"]
-    row["days_overdue"] = (
-        _days_between(str(row["due_on"]), day) if row["overdue"] else 0
-    )
+    row["days_overdue"] = days_between(str(row["due_on"]), day) if row["overdue"] else 0
     return row
 
 
@@ -730,7 +712,7 @@ def set_action_status(
 ) -> Row:
     status = validate_choice(status, ACTION_STATUSES, "status")
     note = optional_text(note, "note", max_len=500)
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     if status in ("done", "cancelled") and not note:
         raise ValidationError(
             f"marking an action {status} needs a note", code="note_required"
@@ -772,7 +754,7 @@ def set_action_status(
 
 def overdue_safety(store: Store, *, as_of: str | None = None) -> Row:
     """Everything safety-wise that is past its target date."""
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     incidents = list_incidents(store, open_only=True, as_of=day)
     containment = [i for i in incidents if i["containment_overdue"]]
     resolution = [i for i in incidents if i["resolution_overdue"]]
@@ -879,7 +861,7 @@ def complete_drill(
         raise ValidationError(
             f"a {result} drill must record its findings", code="findings_required"
         )
-    completed = _date_or_today(on, "on")
+    completed = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         drill = get_drill(store, drill_id)
         if drill["status"] != "scheduled":
@@ -894,7 +876,7 @@ def complete_drill(
             retry = CONDITIONAL_DRILL_RETRY_DAYS
         else:
             retry = DRILL_CADENCE_DAYS[str(drill["kind"])]
-        next_due = _add_days(completed, retry)
+        next_due = add_days(completed, retry)
         conn.execute(
             "UPDATE safety_drills SET status = 'completed', completed_on = ?,"
             " participants = ?, duration_minutes = ?, result = ?,"
@@ -973,7 +955,7 @@ def list_drills(
 
 def drill_compliance(store: Store, *, as_of: str | None = None) -> list[Row]:
     """Per-kind drill currency: last run, next due, overdue flag."""
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     report: list[Row] = []
     for kind in DRILL_KINDS:
         last = store.one(
@@ -997,7 +979,7 @@ def drill_compliance(store: Store, *, as_of: str | None = None) -> list[Row]:
                 "next_scheduled_on": scheduled["scheduled_on"] if scheduled else None,
                 "overdue": bool(next_due and day > next_due) or last is None,
                 "days_overdue": (
-                    _days_between(next_due, day) if next_due and day > next_due else 0
+                    days_between(next_due, day) if next_due and day > next_due else 0
                 ),
             }
         )
@@ -1066,7 +1048,7 @@ def create_hazard(
     likelihood = validate_int(likelihood, "likelihood", minimum=1, maximum=5)
     severity = validate_int(severity, "severity", minimum=1, maximum=5)
     controls = optional_text(controls, "controls", max_len=1000)
-    identified = _date_or_today(identified_on, "identified_on")
+    identified = date_or_today(identified_on, "identified_on")
     score = likelihood * severity
     band = risk_band(score)
     if band == "extreme" and not controls:
@@ -1079,10 +1061,10 @@ def create_hazard(
     review_due = (
         parse_date(review_due_on, "review_due_on")
         if review_due_on
-        else _add_days(identified, default_review_days)
+        else add_days(identified, default_review_days)
     )
-    _require_not_before(review_due, identified, "review_due_on", "identified_on")
-    if band == "extreme" and _days_between(identified, review_due) > 30:
+    require_not_before(review_due, identified, "review_due_on", "identified_on")
+    if band == "extreme" and days_between(identified, review_due) > 30:
         raise ValidationError(
             "an extreme hazard must be reviewed within 30 days",
             code="review_too_far",
@@ -1155,16 +1137,16 @@ def review_hazard(
         residual_severity, "residual_severity", minimum=1, maximum=5
     )
     controls = optional_text(controls, "controls", max_len=1000)
-    reviewed = _date_or_today(on, "on")
+    reviewed = date_or_today(on, "on")
     residual = residual_likelihood * residual_severity
     band = risk_band(residual)
     default_days = {"extreme": 30, "high": 90, "moderate": 180, "low": 365}[band]
     next_review = (
         parse_date(review_due_on, "review_due_on")
         if review_due_on
-        else _add_days(reviewed, default_days)
+        else add_days(reviewed, default_days)
     )
-    _require_not_before(next_review, reviewed, "review_due_on", "review date")
+    require_not_before(next_review, reviewed, "review_due_on", "review date")
     with store.mutate(actor) as conn:
         hazard = get_hazard(store, code)
         if hazard["status"] == "closed":
@@ -1172,7 +1154,7 @@ def review_hazard(
                 f"hazard {code} is closed and cannot be reviewed",
                 code="hazard_closed",
             )
-        _require_not_before(
+        require_not_before(
             reviewed, str(hazard["identified_on"]), "review date", "identified_on"
         )
         status = "mitigated" if residual < int(hazard["risk_score"]) else "open"
@@ -1213,7 +1195,7 @@ def close_hazard(
     on: str | None = None,
 ) -> Row:
     reason = validate_text(reason, "reason", max_len=500)
-    closed = _date_or_today(on, "on")
+    closed = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         hazard = get_hazard(store, code)
         if hazard["status"] == "closed":
@@ -1275,7 +1257,7 @@ def safety_report(
     date_to: str | None = None,
     as_of: str | None = None,
 ) -> Row:
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     start = parse_date(date_from, "from") if date_from else "0001-01-01"
     end = parse_date(date_to, "to") if date_to else "9999-12-31"
     if start > end:
@@ -1315,7 +1297,7 @@ def safety_report(
     def mean_days(rows: list[Row], column: str) -> float | None:
         if not rows:
             return None
-        total = sum(_days_between(str(r["occurred_on"]), str(r[column])) for r in rows)
+        total = sum(days_between(str(r["occurred_on"]), str(r[column])) for r in rows)
         return round(total / len(rows), 1)
 
     overdue = overdue_safety(store, as_of=day)

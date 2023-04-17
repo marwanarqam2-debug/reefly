@@ -25,12 +25,14 @@ calculations live here once and every entry point uses them:
 from __future__ import annotations
 
 import math
-from datetime import date, timedelta
 
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store
 from reefly.values import (
+    add_days,
+    date_or_today,
+    days_between,
     now_iso,
     optional_text,
     parse_date,
@@ -94,18 +96,6 @@ TARGET_BANDS = {
 ROUTINE_MAX_PERCENT = 50.0
 ROUTINE_MAX_SALINITY_SWING_PPT = 2.0
 ROUTINE_MAX_TEMP_SWING_C = 2.0
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
-
-
-def _add_days(day: str, days: int) -> str:
-    return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
-
-
-def _days_between(start: str, end: str) -> int:
-    return (date.fromisoformat(end) - date.fromisoformat(start)).days
 
 
 # -- pure calculations --------------------------------------------------
@@ -328,7 +318,7 @@ def create_schedule(
         source_temp_c = validate_float(
             source_temp_c, "source_temp_c", minimum=-2.0, maximum=40.0
         )
-    due = _date_or_today(first_due_on, "first_due_on")
+    due = date_or_today(first_due_on, "first_due_on")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         tank = tanks_mod.get_tank(store, tank_code)
@@ -388,7 +378,7 @@ def _enrich_schedule(row: Row, *, as_of: str | None = None) -> Row:
     row["active"] = bool(row["active"])
     row["due"] = bool(row["active"]) and day >= str(row["next_due_on"])
     row["days_overdue"] = (
-        _days_between(str(row["next_due_on"]), day)
+        days_between(str(row["next_due_on"]), day)
         if row["active"] and day > str(row["next_due_on"])
         else 0
     )
@@ -472,7 +462,7 @@ def record_water_change(
     notes: str = "",
 ) -> Row:
     kind = validate_choice(kind, CHANGE_KINDS, "kind")
-    performed = _date_or_today(on, "on")
+    performed = date_or_today(on, "on")
     reason = optional_text(reason, "reason", max_len=300)
     notes = optional_text(notes, "notes")
     if percent_change is None and volume_litres is None and schedule_id is None:
@@ -614,7 +604,7 @@ def record_water_change(
                 " next_due_on = ?, updated_at = ? WHERE id = ?",
                 (
                     performed,
-                    _add_days(performed, int(schedule["interval_days"])),
+                    add_days(performed, int(schedule["interval_days"])),
                     now_iso(),
                     schedule_id,
                 ),
@@ -837,7 +827,7 @@ def create_plan(
 ) -> Row:
     dose_amount = validate_float(dose_amount, "dose_amount", minimum=0.001)
     interval_days = validate_int(interval_days, "interval_days", minimum=1, maximum=90)
-    due = _date_or_today(first_due_on, "first_due_on")
+    due = date_or_today(first_due_on, "first_due_on")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         tank = tanks_mod.get_tank(store, tank_code)
@@ -919,7 +909,7 @@ def _enrich_plan(row: Row, *, as_of: str | None = None) -> Row:
     row["active"] = bool(row["active"])
     row["due"] = bool(row["active"]) and day >= str(row["next_due_on"])
     row["days_overdue"] = (
-        _days_between(str(row["next_due_on"]), day)
+        days_between(str(row["next_due_on"]), day)
         if row["active"] and day > str(row["next_due_on"])
         else 0
     )
@@ -992,7 +982,7 @@ def record_dose(
     measured_after: float | None = None,
     notes: str = "",
 ) -> Row:
-    dosed = _date_or_today(on, "on")
+    dosed = date_or_today(on, "on")
     notes = optional_text(notes, "notes")
     if plan_id is None and (
         tank_code is None or product_code is None or amount is None
@@ -1086,7 +1076,7 @@ def record_dose(
                 " updated_at = ? WHERE id = ?",
                 (
                     dosed,
-                    _add_days(dosed, int(plan["interval_days"])),
+                    add_days(dosed, int(plan["interval_days"])),
                     now_iso(),
                     plan_id,
                 ),
@@ -1157,7 +1147,7 @@ def watercare_report(
     date_to: str | None = None,
     as_of: str | None = None,
 ) -> Row:
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     start = parse_date(date_from, "from") if date_from else "0001-01-01"
     end = parse_date(date_to, "to") if date_to else "9999-12-31"
     if start > end:

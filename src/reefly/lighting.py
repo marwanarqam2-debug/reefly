@@ -31,6 +31,7 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     format_minutes,
     now_iso,
     optional_text,
@@ -71,10 +72,6 @@ STATUS_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "maintenance": ("active", "retired"),
     "retired": (),
 }
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 # -- pure calculations ----------------------------------------------------
@@ -198,7 +195,7 @@ def create_fixture(
     )
     if life <= 0:
         raise ValidationError("lamp_life_hours must be positive")
-    installed = _date_or_today(installed_on, "installed_on")
+    installed = date_or_today(installed_on, "installed_on")
     if installed > today_iso():
         raise ValidationError("installed_on cannot be in the future")
     now = now_iso()
@@ -304,7 +301,7 @@ def log_fixture_hours(
     hours = validate_float(hours, "hours", minimum=0.0)
     if hours <= 0 or hours > 24 * 31:
         raise ValidationError("hours must be in (0, 744] per log entry")
-    _date_or_today(on, "on")
+    date_or_today(on, "on")
     with store.mutate(actor) as conn:
         conn.execute(
             "UPDATE light_fixtures SET hours_used = hours_used + ?,"
@@ -346,7 +343,7 @@ def replace_lamp(
     )
     if cost_cents < 0:
         raise ValidationError("cost must not be negative", code="invalid_money")
-    replaced_on = _date_or_today(on, "on")
+    replaced_on = date_or_today(on, "on")
     if replaced_on < fixture["installed_on"]:
         raise ValidationError("replacement cannot predate installation")
     with store.mutate(actor) as conn:
@@ -470,7 +467,7 @@ def create_schedule(
     )
     if moonlight_percent >= peak_percent:
         raise ValidationError("moonlight_percent must be below peak_percent")
-    effective = _date_or_today(effective_from, "effective_from")
+    effective = date_or_today(effective_from, "effective_from")
     now = now_iso()
     with store.mutate(actor) as conn:
         if activate:
@@ -585,7 +582,7 @@ def record_reading(
                 f"{fixture['tank_code']}, not {tank['code']}",
                 code="fixture_tank_mismatch",
             )
-    measured_on = _date_or_today(on, "on")
+    measured_on = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         cur = conn.execute(
             "INSERT INTO light_readings (tank_code, fixture_code, measured_on,"
@@ -724,7 +721,7 @@ def tank_light_audit(
     """Estimate delivered light and check resident species against it."""
     tank = tanks_mod.get_tank(store, tank_code)
     depth_cm = validate_float(depth_cm, "depth_cm", minimum=0.0, maximum=2000.0)
-    audit_on = _date_or_today(on, "on")
+    audit_on = date_or_today(on, "on")
     fixtures = list_fixtures(store, tank_code=tank["code"])
     active = [f for f in fixtures if f["status"] == "active"]
     schedule = active_schedule(store, tank["code"])
@@ -827,7 +824,7 @@ def tank_light_audit(
 
 
 def lighting_report(store: Store, *, as_of: str | None = None) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     fixtures = list_fixtures(store)
     by_status: dict[str, int] = {}
     by_kind: dict[str, int] = {}

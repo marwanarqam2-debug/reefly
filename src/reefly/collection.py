@@ -32,12 +32,14 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store
 from reefly.values import (
+    date_or_today,
     format_money,
     now_iso,
     optional_text,
     parse_date,
     parse_money_cents,
     percent,
+    require_not_before,
     today_iso,
     validate_choice,
     validate_code,
@@ -105,18 +107,6 @@ def _money(value: str | int | None, field: str) -> int:
     if cents < 0:
         raise ValidationError(f"{field} must not be negative", code="invalid_money")
     return cents
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
-
-
-def _require_not_before(day: str, floor: str, field: str, floor_name: str) -> None:
-    if day < floor:
-        raise ValidationError(
-            f"{field} {day} is before {floor_name} {floor}",
-            code="date_order",
-        )
 
 
 # -- institutions -------------------------------------------------------
@@ -409,13 +399,13 @@ def propose_acquisition(
         raise ValidationError(
             "return_due_on only applies to a loan-in", code="return_date_na"
         )
-    proposed = _date_or_today(proposed_on, "proposed_on")
+    proposed = date_or_today(proposed_on, "proposed_on")
     expected = parse_date(expected_on, "expected_on") if expected_on else None
     if expected:
-        _require_not_before(expected, proposed, "expected_on", "proposed_on")
+        require_not_before(expected, proposed, "expected_on", "proposed_on")
     return_due = parse_date(return_due_on, "return_due_on") if return_due_on else None
     if return_due and expected:
-        _require_not_before(return_due, expected, "return_due_on", "expected_on")
+        require_not_before(return_due, expected, "return_due_on", "expected_on")
     permit_reference = optional_text(permit_reference, "permit_reference", max_len=120)
     rationale = optional_text(rationale, "rationale")
     notes = optional_text(notes, "notes")
@@ -531,7 +521,7 @@ def _transition_acquisition(
     extra: dict[str, object] | None = None,
     check: object = None,
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     reason = optional_text(reason, "reason", max_len=300)
     with store.mutate(actor) as conn:
         row = _acquisition_row(store, acquisition_id)
@@ -582,9 +572,7 @@ def decide_acquisition(
         )
 
     def check(row: Row, day: str) -> None:
-        _require_not_before(
-            day, str(row["proposed_on"]), "decision date", "proposed_on"
-        )
+        require_not_before(day, str(row["proposed_on"]), "decision date", "proposed_on")
         if approve and row["needs_four_eyes"] and actor == row["proposed_by"]:
             raise ConflictError(
                 f"acquisition {row['code']} needs approval from someone "
@@ -615,7 +603,7 @@ def decide_acquisition(
         reason=reason,
         extra={
             "decided_by": actor,
-            "decided_on": _date_or_today(on, "on"),
+            "decided_on": date_or_today(on, "on"),
             "decision_reason": optional_text(reason, "reason", max_len=300),
         },
         check=check,
@@ -627,7 +615,7 @@ def order_acquisition(
 ) -> Row:
     def check(row: Row, day: str) -> None:
         if row["decided_on"]:
-            _require_not_before(day, str(row["decided_on"]), "order date", "decided_on")
+            require_not_before(day, str(row["decided_on"]), "order date", "decided_on")
 
     return _transition_acquisition(
         store,
@@ -648,12 +636,12 @@ def ship_acquisition(
     on: str | None = None,
     expected_on: str | None = None,
 ) -> Row:
-    extra: dict[str, object] = {"shipped_on": _date_or_today(on, "on")}
+    extra: dict[str, object] = {"shipped_on": date_or_today(on, "on")}
     if expected_on:
         extra["expected_on"] = parse_date(expected_on, "expected_on")
 
     def check(row: Row, day: str) -> None:
-        _require_not_before(day, str(row["proposed_on"]), "ship date", "proposed_on")
+        require_not_before(day, str(row["proposed_on"]), "ship date", "proposed_on")
         if expected_on and expected_on < day:
             raise ValidationError(
                 "expected_on is before the ship date", code="date_order"
@@ -716,7 +704,7 @@ def receive_acquisition(
         quarantine_days = validate_int(
             quarantine_days, "quarantine_days", minimum=1, maximum=365
         )
-    arrived = _date_or_today(on, "on")
+    arrived = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         row = _acquisition_row(store, acquisition_id)
         if row["status"] not in ("approved", "ordered", "in-transit"):
@@ -725,11 +713,9 @@ def receive_acquisition(
                 "approved, ordered or in-transit acquisition can be received",
                 code="invalid_transition",
             )
-        _require_not_before(arrived, str(row["proposed_on"]), "arrival", "proposed_on")
+        require_not_before(arrived, str(row["proposed_on"]), "arrival", "proposed_on")
         if row["shipped_on"]:
-            _require_not_before(
-                arrived, str(row["shipped_on"]), "arrival", "shipped_on"
-            )
+            require_not_before(arrived, str(row["shipped_on"]), "arrival", "shipped_on")
         tank_code = quarantine_tank_code or row["quarantine_tank_code"]
         if not tank_code:
             raise ValidationError(
@@ -1010,13 +996,13 @@ def propose_deaccession(
         raise ValidationError(
             "return_due_on only applies to a loan-out", code="return_date_na"
         )
-    proposed = _date_or_today(proposed_on, "proposed_on")
+    proposed = date_or_today(proposed_on, "proposed_on")
     scheduled = parse_date(scheduled_on, "scheduled_on") if scheduled_on else None
     if scheduled:
-        _require_not_before(scheduled, proposed, "scheduled_on", "proposed_on")
+        require_not_before(scheduled, proposed, "scheduled_on", "proposed_on")
     return_due = parse_date(return_due_on, "return_due_on") if return_due_on else None
     if return_due and scheduled:
-        _require_not_before(return_due, scheduled, "return_due_on", "scheduled_on")
+        require_not_before(return_due, scheduled, "return_due_on", "scheduled_on")
     permit_reference = optional_text(permit_reference, "permit_reference", max_len=120)
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
@@ -1113,7 +1099,7 @@ def _transition_deaccession(
     extra: dict[str, object] | None = None,
     check: object = None,
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     reason = optional_text(reason, "reason", max_len=300)
     with store.mutate(actor) as conn:
         row = _deaccession_row(store, deaccession_id)
@@ -1164,9 +1150,7 @@ def decide_deaccession(
         )
 
     def check(row: Row, day: str) -> None:
-        _require_not_before(
-            day, str(row["proposed_on"]), "decision date", "proposed_on"
-        )
+        require_not_before(day, str(row["proposed_on"]), "decision date", "proposed_on")
         species = species_mod.get_species(store, str(row["species_code"]))
         if (
             approve
@@ -1196,7 +1180,7 @@ def decide_deaccession(
         reason=reason,
         extra={
             "decided_by": actor,
-            "decided_on": _date_or_today(on, "on"),
+            "decided_on": date_or_today(on, "on"),
             "decision_reason": optional_text(reason, "reason", max_len=300),
         },
         check=check,
@@ -1214,11 +1198,11 @@ def schedule_deaccession(
     scheduled = parse_date(scheduled_on, "scheduled_on")
 
     def check(row: Row, day: str) -> None:
-        _require_not_before(
+        require_not_before(
             scheduled, str(row["proposed_on"]), "scheduled_on", "proposed_on"
         )
         if row["return_due_on"]:
-            _require_not_before(
+            require_not_before(
                 str(row["return_due_on"]), scheduled, "return_due_on", "scheduled_on"
             )
 
@@ -1238,7 +1222,7 @@ def depart_deaccession(
     store: Store, actor: str, deaccession_id: int, *, on: str | None = None
 ) -> Row:
     """The animals leave: split or close the specimen record."""
-    departed = _date_or_today(on, "on")
+    departed = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         row = _deaccession_row(store, deaccession_id)
         if row["status"] not in ("approved", "scheduled"):
@@ -1247,7 +1231,7 @@ def depart_deaccession(
                 "approved or scheduled deaccession can depart",
                 code="invalid_transition",
             )
-        _require_not_before(
+        require_not_before(
             departed, str(row["proposed_on"]), "departure", "proposed_on"
         )
         _require_trading_institution(store, row["institution_code"])
@@ -1309,7 +1293,7 @@ def return_loan(
     quarantine_days: int | None = None,
 ) -> Row:
     """A loaned animal comes back, into quarantine like any arrival."""
-    returned = _date_or_today(on, "on")
+    returned = date_or_today(on, "on")
     if quarantine_days is not None:
         quarantine_days = validate_int(
             quarantine_days, "quarantine_days", minimum=1, maximum=365
@@ -1323,7 +1307,7 @@ def return_loan(
                 code="invalid_transition",
             )
         if row["departed_on"]:
-            _require_not_before(
+            require_not_before(
                 returned, str(row["departed_on"]), "return", "departed_on"
             )
         specimen = specimens_mod.get_specimen(store, str(row["specimen_code"]))
@@ -1464,7 +1448,7 @@ def list_deaccessions(
 
 def overdue_loans(store: Store, *, as_of: str | None = None) -> Row:
     """Loans in both directions whose return date has passed."""
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     loans_out = store.all(
         "SELECT d.*, sp.species_code FROM deaccessions d"
         " JOIN specimens sp ON sp.code = d.specimen_code"
@@ -1499,7 +1483,7 @@ def collection_report(
     as_of: str | None = None,
 ) -> Row:
     """Pipeline, spend and movement summary for the collection."""
-    day = _date_or_today(as_of, "as_of")
+    day = date_or_today(as_of, "as_of")
     start = parse_date(date_from, "from") if date_from else "0001-01-01"
     end = parse_date(date_to, "to") if date_to else "9999-12-31"
     if start > end:

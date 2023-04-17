@@ -32,9 +32,9 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
-    parse_date,
     percent,
     today_iso,
     validate_choice,
@@ -60,10 +60,6 @@ INPUT_KINDS = ("fertiliser", "feed", "water-change", "top-up", "inoculum")
 COUNT_METHODS = ("haemocytometer", "sedgwick-rafter", "turbidity", "estimate")
 CRASH_DROP_FRACTION = 0.6
 DEFAULT_RESERVE_FRACTION = 0.2
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 # -- vessels ------------------------------------------------------------------------
@@ -227,7 +223,7 @@ def start_batch(
                 " only live feed items",
                 code="feed_not_live",
             )
-    started = _date_or_today(started_on, "started_on")
+    started = date_or_today(started_on, "started_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute(
@@ -351,7 +347,7 @@ def end_batch(
         )
     if not reason.strip():
         raise ValidationError("ending a batch needs a reason", code="reason_required")
-    ended = _date_or_today(on, "on")
+    ended = date_or_today(on, "on")
     if ended < batch["started_on"]:
         raise ValidationError(
             "end date is before the batch started", code="invalid_range"
@@ -399,7 +395,7 @@ def record_count(
         )
     density = validate_float(density_per_ml, "density_per_ml", minimum=0)
     method = validate_choice(method, COUNT_METHODS, "method")
-    counted = _date_or_today(counted_on, "counted_on")
+    counted = date_or_today(counted_on, "counted_on")
     if counted < batch["started_on"]:
         raise ValidationError(
             "count date is before the batch started", code="invalid_range"
@@ -556,7 +552,7 @@ def record_input(
         )
     kind = validate_choice(kind, INPUT_KINDS, "kind")
     amount = validate_float(amount, "amount", minimum=0.001)
-    when = _date_or_today(on, "on")
+    when = date_or_today(on, "on")
     now = now_iso()
     with store.mutate(actor) as conn:
         cur = conn.execute(
@@ -660,7 +656,7 @@ def record_harvest(
             code="reserve_breach",
         )
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
-    harvested = _date_or_today(harvested_on, "harvested_on")
+    harvested = date_or_today(harvested_on, "harvested_on")
     density = float(batch["latest_density"] or 0)
     estimated = int(volume * 1000 * density)
     now = now_iso()
@@ -729,7 +725,7 @@ def list_harvests(
 
 def demand_report(store: Store, *, as_of: str | None = None) -> Row:
     """Live-feed demand from feeding plans vs the last week of harvests."""
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     week_ago = (date.fromisoformat(as_of) - timedelta(days=6)).isoformat()
     demand = store.all(
         "SELECT f.code AS feed_code, f.stock_grams,"
@@ -763,7 +759,7 @@ def demand_report(store: Store, *, as_of: str | None = None) -> Row:
 
 
 def culture_report(store: Store, *, as_of: str | None = None) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     batches = list_batches(store)
     vessels = list_vessels(store)
     ready = [b for b in batches if b["status"] == "ready"]

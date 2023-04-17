@@ -30,6 +30,7 @@ from reefly import exhibits as exhibits_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
@@ -55,10 +56,6 @@ DEFAULT_AMMONIA_MAX_PPM = 25.0
 # Dew point this close to the coldest tank water warns of condensation.
 CONDENSATION_WATCH_MARGIN_C = 2.0
 STALE_READING_DAYS = 7
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 # -- pure calculations --------------------------------------------------------
@@ -302,7 +299,7 @@ def create_unit(
         )
     capacity = validate_float(capacity_kw, "capacity_kw", minimum=0.0)
     interval = validate_int(filter_interval_days, "filter_interval_days", minimum=7)
-    installed = _date_or_today(installed_on, "installed_on")
+    installed = date_or_today(installed_on, "installed_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute("SELECT 1 FROM air_units WHERE code = ?", (code,)).fetchone():
@@ -401,7 +398,7 @@ def change_filter(
             f"air unit {unit['code']} is retired; its filter is not changed",
             code="unit_retired",
         )
-    changed = _date_or_today(changed_on, "changed_on")
+    changed = date_or_today(changed_on, "changed_on")
     if changed < unit["filter_installed_on"]:
         raise ValidationError(
             "changed_on is before the current filter was installed"
@@ -441,7 +438,7 @@ def change_filter(
 def filters_due(
     store: Store, *, as_of: str | None = None, within_days: int = 14
 ) -> list[Row]:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     within = validate_int(within_days, "within_days", minimum=0)
     rows = store.all("SELECT * FROM air_units WHERE status != 'retired' ORDER BY code")
     due: list[Row] = []
@@ -596,7 +593,7 @@ def record_reading(
         if ammonia_ppm is not None
         else None
     )
-    read = _date_or_today(read_on, "read_on")
+    read = date_or_today(read_on, "read_on")
     dew = dew_point_c(temp, rh) if temp is not None and rh is not None else None
     absolute = (
         absolute_humidity_g_m3(temp, rh)
@@ -764,7 +761,7 @@ def resolve_alert(store: Store, actor: str, alert_id: int, *, resolution: str) -
 def zone_audit(store: Store, code: str, *, as_of: str | None = None) -> Row:
     """Ventilation adequacy, filter state and condensation for one zone."""
     zone = get_zone(store, code)
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     units = list_units(store, zone_code=zone["code"])
     running = [u for u in units if u["status"] == "active"]
     airflow = round(sum(u["airflow_m3h"] for u in running), 1)
@@ -838,7 +835,7 @@ def zone_audit(store: Store, code: str, *, as_of: str | None = None) -> Row:
 
 
 def air_report(store: Store, *, as_of: str | None = None, days: int = 30) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     days = validate_int(days, "days", minimum=1, maximum=366)
     start = (date.fromisoformat(as_of) - timedelta(days=days - 1)).isoformat()
     zones = list_zones(store)

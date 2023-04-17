@@ -31,12 +31,12 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
     parse_money_cents,
     percent,
-    today_iso,
     validate_choice,
     validate_code,
     validate_float,
@@ -55,10 +55,6 @@ MANIFEST_KINDS = ("hazardous", "medical")
 DIVERTED_KINDS = ("recycling", "organic")
 # A test value this multiple of its limit is a critical exceedance.
 CRITICAL_MULTIPLE = 2.0
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 # -- pure calculations --------------------------------------------------------
@@ -319,7 +315,7 @@ def record_test(
             values[field] = validate_float(value, field, minimum=0.0, maximum=60.0)
         else:
             values[field] = validate_float(value, field, minimum=0.0)
-    tested = _date_or_today(tested_on, "tested_on")
+    tested = date_or_today(tested_on, "tested_on")
     exceedances = _test_exceedances(point, values)
     now = now_iso()
     with store.mutate(actor) as conn:
@@ -494,7 +490,7 @@ def record_discharge(
             f" volume {tank['volume_litres']} L",
             code="discharge_exceeds_tank",
         )
-    discharged = _date_or_today(discharged_on, "discharged_on")
+    discharged = date_or_today(discharged_on, "discharged_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         cur = conn.execute(
@@ -544,7 +540,7 @@ def compliance_check(
 ) -> Row:
     """Daily totals against the permit cap plus test pass rate."""
     point = get_point(store, point_code)
-    end = _date_or_today(date_to, "to")
+    end = date_or_today(date_to, "to")
     start = (
         parse_date(date_from, "from")
         if date_from
@@ -627,7 +623,7 @@ def create_batch(
     kind = validate_choice(kind, WASTE_KINDS, "kind")
     weight = validate_float(weight_kg, "weight_kg", minimum=0.01)
     exhibit = exhibits_mod.get_exhibit(store, exhibit_code) if exhibit_code else None
-    generated = _date_or_today(generated_on, "generated_on")
+    generated = date_or_today(generated_on, "generated_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute(
@@ -689,7 +685,7 @@ def advance_batch(
             f"waste batch {batch['code']} is already disposed", code="batch_disposed"
         )
     next_status = WASTE_STATUSES[WASTE_STATUSES.index(batch["status"]) + 1]
-    when = _date_or_today(on, "on")
+    when = date_or_today(on, "on")
     if when < batch["generated_on"]:
         raise ValidationError(
             "on is before the batch was generated", code="batch_date_order"
@@ -761,7 +757,7 @@ def stored_too_long(
 ) -> list[Row]:
     """Batches still on site past the storage limit (hazardous: 90d law
     in many jurisdictions, but the site limit here is configurable)."""
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     limit = validate_int(max_days, "max_days", minimum=1)
     rows = store.all(
         "SELECT * FROM waste_batches WHERE status IN ('stored', 'awaiting-collection')"
@@ -781,7 +777,7 @@ def stored_too_long(
 
 
 def effluent_report(store: Store, *, as_of: str | None = None, days: int = 30) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     days = validate_int(days, "days", minimum=1, maximum=366)
     start = (date.fromisoformat(as_of) - timedelta(days=days - 1)).isoformat()
     points = list_points(store)

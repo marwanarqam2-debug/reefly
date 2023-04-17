@@ -33,9 +33,9 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
-    parse_date,
     today_iso,
     validate_choice,
     validate_code,
@@ -73,10 +73,6 @@ TREATMENT_KINDS = (
     "other",
 )
 FALLOW_STATUSES = ("active", "completed", "abandoned")
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 # -- threat register ------------------------------------------------------------------
@@ -181,7 +177,7 @@ def report_outbreak(
         if severity
         else str(threat["severity"])
     )
-    detected = _date_or_today(detected_on, "detected_on")
+    detected = date_or_today(detected_on, "detected_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute("SELECT 1 FROM outbreaks WHERE code = ?", (code,)).fetchone():
@@ -314,7 +310,7 @@ def set_outbreak_status(
             + (f"; allowed: {', '.join(allowed)}" if allowed else "; it is final"),
             code="outbreak_transition",
         )
-    when = _date_or_today(on, "on")
+    when = date_or_today(on, "on")
     if status == "confirmed" and not outbreak["positive_observations"]:
         raise ConflictError(
             f"outbreak {outbreak['code']} has no positive observation;"
@@ -421,7 +417,7 @@ def record_observation(
                 f" {outbreak['tank_code']}",
                 code="specimen_not_in_tank",
             )
-    observed = _date_or_today(observed_on, "observed_on")
+    observed = date_or_today(observed_on, "observed_on")
     if observed < outbreak["detected_on"]:
         raise ValidationError(
             "observation predates the outbreak detection",
@@ -501,7 +497,7 @@ def record_treatment(
     withdrawal = validate_int(
         withdrawal_days, "withdrawal_days", minimum=0, maximum=365
     )
-    applied = _date_or_today(applied_on, "applied_on")
+    applied = date_or_today(applied_on, "applied_on")
     withdrawal_until = (
         date.fromisoformat(applied) + timedelta(days=withdrawal)
     ).isoformat()
@@ -637,7 +633,7 @@ def start_fallow(
             " --required-days to impose one",
             code="fallow_not_required",
         )
-    started = _date_or_today(started_on, "started_on")
+    started = date_or_today(started_on, "started_on")
     eligible = (date.fromisoformat(started) + timedelta(days=days)).isoformat()
     now = now_iso()
     with store.mutate(actor) as conn:
@@ -729,7 +725,7 @@ def complete_fallow(
             f"fallow {fallow['code']} is {fallow['status']}",
             code="fallow_final",
         )
-    when = _date_or_today(on, "on")
+    when = date_or_today(on, "on")
     if abandon:
         if not reason.strip():
             raise ValidationError(
@@ -766,7 +762,7 @@ def complete_fallow(
 
 
 def biosecurity_report(store: Store, *, as_of: str | None = None) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     outbreaks = list_outbreaks(store)
     live = [o for o in outbreaks if o["status"] in LIVE_OUTBREAK_STATUSES]
     restricted_tanks = sorted(

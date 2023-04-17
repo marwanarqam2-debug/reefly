@@ -39,6 +39,7 @@ from reefly.exhibits import get_exhibit
 from reefly.keepers import get_keeper
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     format_minutes,
     now_iso,
     optional_text,
@@ -103,10 +104,6 @@ _TRANSITIONS: dict[str, tuple[str, ...]] = {
     "inactive": ("active",),
     "suspended": ("active", "inactive"),
 }
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 def requirements_for(role: str) -> tuple[str, ...]:
@@ -216,7 +213,7 @@ def create_volunteer(
             f"email {email!r} is not a valid address", code="invalid_email"
         )
     phone = optional_text(phone, "phone", max_len=40)
-    joined = _date_or_today(joined_on, "joined_on")
+    joined = date_or_today(joined_on, "joined_on")
     cap = validate_float(max_weekly_hours, "max_weekly_hours", minimum=1, maximum=60)
     emergency_contact = optional_text(
         emergency_contact, "emergency_contact", max_len=120
@@ -286,7 +283,7 @@ def set_volunteer_status(
 ) -> Row:
     status = validate_choice(status, STATUSES, "status")
     reason = optional_text(reason, "reason", max_len=300)
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         volunteer = _raw_volunteer(store, code)
         current = str(volunteer["status"])
@@ -424,7 +421,7 @@ def record_check(
 ) -> Row:
     kind = validate_choice(kind, CHECK_KINDS, "kind")
     outcome = validate_choice(outcome, ("passed", "failed"), "outcome")
-    completed = _date_or_today(completed_on, "completed_on")
+    completed = date_or_today(completed_on, "completed_on")
     expires = parse_date(expires_on, "expires_on") if expires_on else None
     if kind in NON_EXPIRING and expires is not None:
         raise ValidationError(
@@ -513,7 +510,7 @@ def expiring_checks(
 ) -> list[Row]:
     """Latest passed checks expiring inside the window (or already out)."""
     within_days = validate_int(within_days, "within_days", minimum=0, maximum=3650)
-    reference = _date_or_today(as_of, "as_of")
+    reference = date_or_today(as_of, "as_of")
     horizon = (date.fromisoformat(reference) + timedelta(days=within_days)).isoformat()
     rows = store.all(
         "SELECT vc.*, v.name AS volunteer_name, v.status AS"
@@ -1121,7 +1118,7 @@ def award_recognition(
             f" {', '.join(str(m) for m in MILESTONES)}",
             code="invalid_milestone",
         )
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         volunteer = _raw_volunteer(store, volunteer_code)
@@ -1179,7 +1176,7 @@ def list_recognitions(store: Store, volunteer_code: str | None = None) -> list[R
 def volunteer_report(
     store: Store, *, as_of: str | None = None, within_days: int = 30
 ) -> Row:
-    reference = _date_or_today(as_of, "as_of")
+    reference = date_or_today(as_of, "as_of")
     volunteers = list_volunteers(store, as_of=reference)
     by_status = {
         status: sum(1 for v in volunteers if v["status"] == status)

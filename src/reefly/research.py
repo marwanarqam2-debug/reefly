@@ -32,12 +32,12 @@ from reefly import specimens as specimens_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
     parse_money_cents,
     percent,
-    today_iso,
     validate_choice,
     validate_code,
     validate_float,
@@ -84,10 +84,6 @@ MILESTONE_STATUSES = ("pending", "done", "dropped")
 OUTPUT_KINDS = ("publication", "report", "dataset", "presentation", "thesis")
 THREATENED = ("vulnerable", "endangered", "critically-endangered", "extinct-in-wild")
 EXPIRING_APPROVAL_DAYS = 60
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 def sample_scope(kind: str) -> str:
@@ -238,7 +234,7 @@ def set_project_status(
             + (f"; allowed: {', '.join(allowed)}" if allowed else "; it is final"),
             code="project_transition",
         )
-    when = _date_or_today(on, "on")
+    when = date_or_today(on, "on")
     if status in ("approved", "active") and project["involves_animals"]:
         approval = current_approval(store, project["code"], as_of=when)
         if approval is None:
@@ -282,7 +278,7 @@ def current_approval(
     store: Store, project_code: str, *, as_of: str | None = None
 ) -> Row | None:
     """Latest approval that is in force on ``as_of`` (default today)."""
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     return store.one(
         "SELECT * FROM research_approvals WHERE project_code = ?"
         " AND approved_on <= ? AND expires_on >= ?"
@@ -312,7 +308,7 @@ def record_approval(
             code="project_final",
         )
     scope = validate_choice(scope, APPROVAL_SCOPES, "scope")
-    approved = _date_or_today(approved_on, "approved_on")
+    approved = date_or_today(approved_on, "approved_on")
     expires = (
         parse_date(expires_on, "expires_on")
         if expires_on
@@ -367,7 +363,7 @@ def expiring_approvals(
     store: Store, *, as_of: str | None = None, within_days: int = EXPIRING_APPROVAL_DAYS
 ) -> list[Row]:
     """Approvals on live projects expiring soon (or already lapsed)."""
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     within = validate_int(within_days, "within_days", minimum=0)
     horizon = (date.fromisoformat(as_of) + timedelta(days=within)).isoformat()
     rows = store.all(
@@ -412,7 +408,7 @@ def record_sample(
             " samples are only recorded while it is active",
             code="project_not_active",
         )
-    sampled = _date_or_today(sampled_on, "sampled_on")
+    sampled = date_or_today(sampled_on, "sampled_on")
     specimen = None
     if specimen_code:
         specimen = specimens_mod.get_specimen(store, specimen_code)
@@ -584,7 +580,7 @@ def set_milestone_status(
         raise ConflictError(
             f"milestone {milestone_id} is already pending", code="milestone_pending"
         )
-    when = _date_or_today(on, "on")
+    when = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         conn.execute(
             "UPDATE research_milestones SET status = ?, completed_on = ?,"
@@ -646,7 +642,7 @@ def record_expense(
             f" {project['remaining_cents']} cents on {project['code']}",
             code="budget_exceeded",
         )
-    spent = _date_or_today(spent_on, "spent_on")
+    spent = date_or_today(spent_on, "spent_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         cur = conn.execute(
@@ -691,7 +687,7 @@ def record_output(
 ) -> Row:
     project = get_project(store, project_code)
     kind = validate_choice(kind, OUTPUT_KINDS, "kind")
-    published = _date_or_today(published_on, "published_on")
+    published = date_or_today(published_on, "published_on")
     now = now_iso()
     with store.mutate(actor) as conn:
         cur = conn.execute(
@@ -736,7 +732,7 @@ def list_outputs(store: Store, *, project_code: str | None = None) -> list[Row]:
 
 
 def research_report(store: Store, *, as_of: str | None = None, days: int = 90) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     days = validate_int(days, "days", minimum=1, maximum=730)
     start = (date.fromisoformat(as_of) - timedelta(days=days - 1)).isoformat()
     projects = list_projects(store)

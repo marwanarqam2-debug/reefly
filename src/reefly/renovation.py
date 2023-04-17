@@ -35,7 +35,6 @@ module makes that a project with gates instead of a whiteboard:
 from __future__ import annotations
 
 import sqlite3
-from datetime import date
 
 from reefly import species as species_mod
 from reefly import tanks as tanks_mod
@@ -44,6 +43,8 @@ from reefly.keepers import get_keeper
 from reefly.specimens import check_placement, get_specimen
 from reefly.store import Row, Store, require_row
 from reefly.values import (
+    date_or_today,
+    days_between,
     now_iso,
     optional_text,
     parse_date,
@@ -105,14 +106,6 @@ _GATE_BANDS = {
     "nitrate_mg_l": ("nitrate", None, 40.0),
     "dissolved_oxygen_mg_l": ("dissolved oxygen", 5.0, None),
 }
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
-
-
-def _days_between(start: str, end: str) -> int:
-    return (date.fromisoformat(end) - date.fromisoformat(start)).days
 
 
 def _residents(store: Store, tank_code: str) -> list[Row]:
@@ -180,9 +173,7 @@ def _project_extras(store: Store, row: Row, *, as_of: str | None = None) -> Row:
     row["latest_check"] = latest
     row["recommissioning_passed"] = bool(latest and latest["outcome"] == "pass")
     if row["status"] in LIVE_STATUSES:
-        row["days_to_planned_end"] = _days_between(
-            reference, str(row["planned_end_on"])
-        )
+        row["days_to_planned_end"] = days_between(reference, str(row["planned_end_on"]))
     return row
 
 
@@ -225,7 +216,7 @@ def create_project(
     title = validate_text(title, "title")
     kind = validate_choice(kind, PROJECT_KINDS, "kind")
     budget_cents = money_cents(budget, "budget", default=0)
-    start = _date_or_today(planned_start_on, "planned_start_on")
+    start = date_or_today(planned_start_on, "planned_start_on")
     end = parse_date(planned_end_on, "planned_end_on") if planned_end_on else start
     if end < start:
         raise ValidationError(
@@ -501,7 +492,7 @@ def _set_phase_status(
     reason: str,
     notes: str,
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     reason = optional_text(reason, "reason", max_len=300)
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
@@ -630,7 +621,7 @@ def skip_phase(
 
 
 def overdue_phases(store: Store, *, as_of: str | None = None) -> list[Row]:
-    reference = _date_or_today(as_of, "as_of")
+    reference = date_or_today(as_of, "as_of")
     rows = store.all(
         "SELECT ph.*, pr.tank_code, pr.status AS project_status"
         " FROM renovation_phases ph"
@@ -643,7 +634,7 @@ def overdue_phases(store: Store, *, as_of: str | None = None) -> list[Row]:
         (reference,),
     )
     for row in rows:
-        row["days_overdue"] = _days_between(str(row["planned_due_on"]), reference)
+        row["days_overdue"] = days_between(str(row["planned_due_on"]), reference)
     return rows
 
 
@@ -886,7 +877,7 @@ def execute_decant(
     on: str | None = None,
     holding_tank_code: str | None = None,
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         move = get_decant_move(store, move_id)
         project = _raw_project(store, str(move["project_code"]))
@@ -946,7 +937,7 @@ def execute_decant(
 def return_decant(
     store: Store, actor: str, move_id: int, *, on: str | None = None
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         move = get_decant_move(store, move_id)
         project = _raw_project(store, str(move["project_code"]))
@@ -1118,7 +1109,7 @@ def record_cost(
     amount_cents = money_cents(amount, "amount")
     if amount_cents < 1:
         raise ValidationError("amount must be positive", code="invalid_money")
-    incurred = _date_or_today(incurred_on, "incurred_on")
+    incurred = date_or_today(incurred_on, "incurred_on")
     supplier = optional_text(supplier, "supplier", max_len=120)
     reference = optional_text(reference, "reference", max_len=120)
     override_reason = optional_text(override_reason, "override_reason", max_len=300)
@@ -1245,7 +1236,7 @@ def _transition(
     stamp_column: str | None = None,
     detail: str = "",
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         project = _raw_project(store, project_code)
         if project["status"] != from_status:
@@ -1363,7 +1354,7 @@ def _guard_transition(
                 "restocking needs a passing recommissioning check" " first",
                 code="recommissioning_not_passed",
             )
-        age = _days_between(str(latest["checked_on"]), day)
+        age = days_between(str(latest["checked_on"]), day)
         if age < 0 or age > CHECK_FRESH_DAYS:
             raise ConflictError(
                 f"the passing recommissioning check is from"
@@ -1478,7 +1469,7 @@ def evaluate_water_gate(
             f"no water test for {tank_code} since recommissioning" f" began on {since}"
         ]
     failures: list[str] = []
-    age = _days_between(str(test["tested_at"]), on)
+    age = days_between(str(test["tested_at"]), on)
     if age < 0:
         failures.append(
             f"latest water test is dated {test['tested_at']}, after"
@@ -1543,7 +1534,7 @@ def run_recommissioning_check(
     on: str | None = None,
     notes: str = "",
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         project = _raw_project(store, project_code)
@@ -1608,7 +1599,7 @@ def complete_project(
     on: str | None = None,
     waiver_reason: str = "",
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     waiver_reason = optional_text(waiver_reason, "waiver_reason", max_len=300)
     with store.mutate(actor) as conn:
         project = _raw_project(store, project_code)
@@ -1688,7 +1679,7 @@ def cancel_project(
     reason: str,
     on: str | None = None,
 ) -> Row:
-    day = _date_or_today(on, "on")
+    day = date_or_today(on, "on")
     reason = validate_text(reason, "reason", max_len=300)
     with store.mutate(actor) as conn:
         project = _raw_project(store, project_code)
@@ -1738,7 +1729,7 @@ def cancel_project(
 
 
 def renovation_report(store: Store, *, as_of: str | None = None) -> Row:
-    reference = _date_or_today(as_of, "as_of")
+    reference = date_or_today(as_of, "as_of")
     projects = list_projects(store, as_of=reference)
     live = [p for p in projects if p["status"] in LIVE_STATUSES]
     return {

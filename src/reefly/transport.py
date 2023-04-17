@@ -39,6 +39,7 @@ from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Row, Store
 from reefly.values import (
+    date_or_today,
     now_iso,
     optional_text,
     parse_date,
@@ -74,10 +75,6 @@ MIN_PACKING_OXYGEN_MG_L = 5.0
 # Acclimation is complete once bag and tank nearly agree.
 ACCLIMATION_TEMP_TOLERANCE_C = 0.5
 ACCLIMATION_SALINITY_TOLERANCE_PPT = 1.0
-
-
-def _date_or_today(value: str | None, field: str) -> str:
-    return parse_date(value, field) if value else today_iso()
 
 
 def _money(value: str | int | None, field: str) -> int:
@@ -709,7 +706,7 @@ def pack_animal(
         raise ConflictError(
             "packing water unfit: " + "; ".join(problems), code="packing_water"
         )
-    packed = _date_or_today(packed_on, "packed_on")
+    packed = date_or_today(packed_on, "packed_on")
     with store.mutate(actor) as conn:
         animal = conn.execute(
             "SELECT quantity, packed_on FROM shipment_animals"
@@ -886,7 +883,7 @@ def depart(
             " only a packed shipment departs",
             code="invalid_transition",
         )
-    departed = _date_or_today(on, "on")
+    departed = date_or_today(on, "on")
     if departed < shipment["departs_on"]:
         raise ValidationError(
             f"shipment {shipment['code']} is scheduled to depart"
@@ -974,7 +971,7 @@ def record_checkpoint(
             code="not_in_transit",
         )
     temperature = validate_float(temperature_c, "temperature_c", minimum=-5, maximum=45)
-    recorded = _date_or_today(on, "on")
+    recorded = date_or_today(on, "on")
     if shipment["departed_on"] and recorded < shipment["departed_on"]:
         raise ValidationError("checkpoint predates departure", code="invalid_range")
     bands = store.all(
@@ -1039,7 +1036,7 @@ def arrive(
     store: Store, actor: str, shipment_code: str, *, on: str | None = None
 ) -> Row:
     shipment = get_shipment(store, shipment_code)
-    arrived = _date_or_today(on, "on")
+    arrived = date_or_today(on, "on")
     if shipment["departed_on"] and arrived < shipment["departed_on"]:
         raise ValidationError("arrival predates departure", code="invalid_range")
     target = "acclimating" if shipment["direction"] == "return" else "arrived"
@@ -1147,7 +1144,7 @@ def record_acclimation(
         tank_salinity_ppt, "tank_salinity_ppt", minimum=0, maximum=60
     )
     minutes = validate_int(minutes, "minutes", minimum=0, maximum=100_000)
-    recorded = _date_or_today(on, "on")
+    recorded = date_or_today(on, "on")
     temp_delta = round(abs(bag_temp - tank_temp), 2)
     sal_delta = round(abs(bag_sal - tank_sal), 2)
     within = (
@@ -1222,7 +1219,7 @@ def complete(
     quarantine_days: int | None = None,
 ) -> Row:
     shipment = get_shipment(store, shipment_code)
-    completed = _date_or_today(on, "on")
+    completed = date_or_today(on, "on")
     if quarantine_days is not None:
         quarantine_days = validate_int(
             quarantine_days, "quarantine_days", minimum=1, maximum=365
@@ -1403,7 +1400,7 @@ def cancel(
             " animals already travelling cannot be cancelled",
             code="invalid_transition",
         )
-    cancelled = _date_or_today(on, "on")
+    cancelled = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         for animal in shipment["animals"]:
             if animal["container_code"]:
@@ -1430,7 +1427,7 @@ def cancel(
 
 
 def transport_report(store: Store, *, as_of: str | None = None) -> Row:
-    as_of = _date_or_today(as_of, "as_of")
+    as_of = date_or_today(as_of, "as_of")
     shipments = list_shipments(store, as_of=as_of)
     live = [s for s in shipments if s["status"] in LIVE_SHIPMENT_STATUSES]
     overdue = [s for s in shipments if s["overdue"]]
