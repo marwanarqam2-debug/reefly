@@ -1,0 +1,30 @@
+# Keep the pinned dev toolchain and the CI actions from silently
+# ageing: Dependabot opens a grouped pull request per ecosystem each
+# week. Reefly has no runtime dependencies, so the pip ecosystem only
+# covers the exact-pinned dev tools in pyproject.toml /
+# requirements-dev.txt; merging a bump means re-running the full
+# lint/type/test gates in CI before it lands.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(deps)"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "chore(ci)"
