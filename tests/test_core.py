@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
+from pathlib import Path
 
 import pytest
 from helpers import ACTOR, make_store, seed_exhibit
@@ -93,3 +95,63 @@ def test_rendering() -> None:
     assert "yes" in rendered
     assert key_values([("x", None)]) == "x  -"
     assert '"a": 1' in to_json({"a": 1})
+
+
+def test_shared_date_helpers() -> None:
+    assert values.date_or_today("2026-08-03", "on") == "2026-08-03"
+    assert values.date_or_today(None, "on") == values.today_iso()
+    assert values.date_or_today("", "on") == values.today_iso()
+    with pytest.raises(ValidationError) as exc:
+        values.date_or_today("03/08/2026", "on")
+    assert exc.value.code == "invalid_date"
+    assert values.add_days("2026-01-31", 1) == "2026-02-01"
+    assert values.add_days("2026-03-01", -1) == "2026-02-28"
+    assert values.add_days("2024-02-28", 1) == "2024-02-29"
+    assert values.days_between("2026-08-03", "2026-08-10") == 7
+    assert values.days_between("2026-08-10", "2026-08-03") == -7
+    values.require_not_before("2026-08-03", "2026-08-03", "on", "start")
+    with pytest.raises(ValidationError) as exc:
+        values.require_not_before("2026-08-02", "2026-08-03", "on", "start")
+    assert exc.value.code == "date_order"
+
+
+def test_date_helpers_are_not_redefined_per_module() -> None:
+    """Regression guard: the helpers live once, in reefly.values.
+
+    They were previously copy-pasted into 17 domain modules, which is
+    exactly the drift the 0.34.0 cleanup removed.
+    """
+    src = Path(__file__).resolve().parent.parent / "src" / "reefly"
+    offenders = []
+    for module in sorted(src.glob("*.py")):
+        if module.name == "values.py":
+            continue
+        text = module.read_text(encoding="utf-8")
+        if re.search(
+            r"^def _(date_or_today|add_days|days_between|require_not_before)\(",
+            text,
+            re.M,
+        ):
+            offenders.append(module.name)
+    assert offenders == []
+
+
+def test_no_assert_control_flow_in_src() -> None:
+    """Asserts vanish under python -O; store.require_row replaces them."""
+    src = Path(__file__).resolve().parent.parent / "src" / "reefly"
+    offenders = [
+        module.name
+        for module in sorted(src.glob("*.py"))
+        if re.search(r"^\s*assert ", module.read_text(encoding="utf-8"), re.M)
+    ]
+    assert offenders == []
+
+
+def test_dependabot_and_env_example_present() -> None:
+    root = Path(__file__).resolve().parent.parent
+    dependabot = (root / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+    assert 'package-ecosystem: "pip"' in dependabot
+    assert 'package-ecosystem: "github-actions"' in dependabot
+    env_example = (root / ".env.example").read_text(encoding="utf-8")
+    assert "REEFLY_DB=" in env_example
+    assert "REEFLY_ACTOR=" in env_example
