@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.34.0
+
+- Verified quality fixes from the last API grade report, behaviour
+  unchanged: the date helpers that were copy-pasted into 17 domain
+  modules (`_date_or_today`, plus `_add_days`, `_days_between` and
+  `_require_not_before` where present) now live once in
+  `reefly.values` as `date_or_today`, `add_days`, `days_between`
+  and `require_not_before`, and every module imports them. A
+  regression test fails if any module redefines them locally, and
+  another pins the earlier removal of `assert ... is not None`
+  control flow (replaced by `store.require_row`, so nothing
+  depends on asserts surviving `python -O`).
+- `.github/dependabot.yml` now watches both the pip ecosystem
+  (the exact-pinned dev toolchain; Reefly has no runtime
+  dependencies) and GitHub Actions, weekly and grouped, so the
+  pinned tools cannot silently age. `.env.example` already
+  documents `REEFLY_DB` / `REEFLY_ACTOR` and is now covered by a
+  test so it cannot disappear unnoticed.
+- No schema change; schema stays at migration 31.
+
 ## 0.33.0
 
 - Artificial seawater and source-water batches: sources are

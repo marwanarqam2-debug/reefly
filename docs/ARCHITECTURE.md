@@ -8,7 +8,10 @@ the whole state; there is no server and no network surface.
 - `reefly.errors` -- typed errors with stable codes and the exit-code
   contract (0 answered / 1 negative answer / 2 unusable input).
 - `reefly.values` -- shared validation: codes, choices, ranges, dates,
-  money (integer USD cents), actor requirement.
+  money (integer USD cents), actor requirement. The date helpers
+  (`date_or_today`, `add_days`, `days_between`, `require_not_before`)
+  live here once; domain modules import them, never redefine them
+  (a test enforces this).
 - `reefly.schema` -- append-only migrations. Never edit a released
   migration; add the next one. New tables are foreign-key safe.
 - `reefly.store` -- connection handling, migration runner, `mutate()`
