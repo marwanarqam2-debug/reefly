@@ -3238,4 +3238,109 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        32,
+        """
+        CREATE TABLE training_behaviors (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('husbandry', 'medical', 'enrichment',
+                                    'show', 'safety', 'research')),
+            species_code TEXT REFERENCES species (code),
+            cue TEXT NOT NULL DEFAULT '',
+            difficulty INTEGER NOT NULL DEFAULT 3
+                CHECK (difficulty BETWEEN 1 AND 5),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX training_behaviors_species_idx
+            ON training_behaviors (species_code, status);
+
+        CREATE TABLE training_plans (
+            code TEXT PRIMARY KEY,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            behavior_code TEXT NOT NULL
+                REFERENCES training_behaviors (code),
+            trainer_code TEXT NOT NULL REFERENCES keepers (code),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'paused', 'mastered',
+                                  'ended')),
+            current_step INTEGER NOT NULL DEFAULT 1
+                CHECK (current_step >= 1),
+            criterion_percent REAL NOT NULL DEFAULT 80
+                CHECK (criterion_percent BETWEEN 50 AND 100),
+            sessions_to_advance INTEGER NOT NULL DEFAULT 3
+                CHECK (sessions_to_advance BETWEEN 1 AND 10),
+            session_interval_days INTEGER NOT NULL DEFAULT 2
+                CHECK (session_interval_days BETWEEN 1 AND 30),
+            needs_review INTEGER NOT NULL DEFAULT 0
+                CHECK (needs_review IN (0, 1)),
+            review_reason TEXT NOT NULL DEFAULT '',
+            started_on TEXT NOT NULL,
+            next_due_on TEXT NOT NULL,
+            last_session_on TEXT,
+            mastered_on TEXT,
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX training_plans_specimen_idx
+            ON training_plans (specimen_code, status);
+        CREATE INDEX training_plans_due_idx
+            ON training_plans (status, next_due_on);
+        CREATE INDEX training_plans_trainer_idx
+            ON training_plans (trainer_code, status);
+
+        CREATE TABLE training_steps (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_code TEXT NOT NULL REFERENCES training_plans (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            title TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'current', 'passed')),
+            passed_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (plan_code, seq)
+        );
+        CREATE INDEX training_steps_plan_idx
+            ON training_steps (plan_code, seq);
+
+        CREATE TABLE training_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_code TEXT NOT NULL REFERENCES training_plans (code),
+            step_id INTEGER REFERENCES training_steps (id),
+            trainer_code TEXT NOT NULL REFERENCES keepers (code),
+            session_on TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            duration_minutes INTEGER NOT NULL
+                CHECK (duration_minutes BETWEEN 1 AND 120),
+            trials INTEGER NOT NULL DEFAULT 0 CHECK (trials >= 0),
+            successes INTEGER NOT NULL DEFAULT 0 CHECK (successes >= 0),
+            success_percent REAL,
+            outcome TEXT NOT NULL DEFAULT 'completed'
+                CHECK (outcome IN ('completed', 'aborted', 'refused')),
+            reward_feed_code TEXT REFERENCES feed_items (code),
+            reward_grams REAL NOT NULL DEFAULT 0
+                CHECK (reward_grams >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (successes <= trials),
+            CHECK (start_minutes + duration_minutes <= 1440)
+        );
+        CREATE INDEX training_sessions_plan_idx
+            ON training_sessions (plan_code, session_on);
+        CREATE INDEX training_sessions_trainer_idx
+            ON training_sessions (trainer_code, session_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
