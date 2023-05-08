@@ -243,6 +243,12 @@ reefly seawater allocate SW-1 REEF-1 --volume-litres 1000
 reefly seawater allocations --batch SW-1
 reefly seawater expire-sweep
 reefly seawater report
+reefly training behavior-create STATION --name Stationing --category husbandry --species CLOWN
+reefly training plan-create PLAN-1 --specimen CLOWNS-1 --behavior STATION --trainer ANA --step Target --step Hold
+reefly training session-record PLAN-1 --trials 10 --successes 9 --reward-feed PELLET --reward-grams 20
+reefly training plans --needs-review
+reefly training due --within-days 7
+reefly training report --days 30
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.35.0
+
+- Animal training program: a behaviour catalogue (husbandry,
+  medical, enrichment, show, safety, research; optionally
+  species-specific, with cue and difficulty) and per-specimen
+  training plans made of ordered steps. A plan is refused for a
+  retired behaviour, the wrong species, a non-resident specimen, a
+  trainer who is not an active keeper in a training role, or when
+  the specimen already has a live plan for that behaviour.
+- Sessions record trials, successes, outcome (completed, aborted,
+  refused), trainer and timing, under welfare rails: at most three
+  sessions and ninety minutes per specimen per day across all its
+  plans, and neither trainer nor specimen can be double-booked.
+  Food rewards draw down the shared feed stock, may not be expired
+  on the session date, and are only given for completed sessions.
+- Progression is earned: the last N completed sessions on the
+  current step must all meet the plan criterion (default 80% over
+  three sessions) before the step passes, and passing the final
+  step masters the plan. Three consecutive completed sessions
+  under 50% flag the plan for review; a named review continues,
+  regresses one step, or pauses it, with a reason. Plans pause,
+  resume, end with a reason, and change trainer; due lists and a
+  report roll up success rate, reward grams by feed, trainer
+  consistency, overdue and review-flagged plans.
+- Schema migration 32 (training_behaviors, training_plans,
+  training_steps, training_sessions).
+
 ## 0.34.0
 
 - Verified quality fixes from the last API grade report, behaviour

@@ -250,3 +250,17 @@ tank salinity class, and refuses predicted salinity swings over
 the water-change rail. Expired batches are swept; recalling a
 batch flags every tank that received it until each flag is
 acknowledged with the action taken.
+
+## Animal training
+
+`training.py` teaches catalogue behaviours to individual specimens
+through ordered plan steps. Species scope, specimen residency,
+trainer role and one-live-plan-per-behaviour are checked at plan
+creation and again where they can change (sessions re-check
+residency and trainer eligibility). Sessions are welfare-capped per
+specimen per day, clash-checked for trainer and specimen, and food
+rewards decrement feed stock inside the session transaction.
+Advancement requires the plan criterion over consecutive completed
+sessions on the current step; a run of poor sessions flags the plan
+for a named review (continue, regress, pause) instead of silently
+stalling.
