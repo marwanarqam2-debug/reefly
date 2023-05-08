@@ -13,10 +13,19 @@ Export is a deterministic JSON document (format version, schema
 version, tables in foreign-key-safe order, rows in primary-key order).
 Import accepts that document into an empty database only -- or wipes
 and replaces in one transaction when forced -- validates format,
-schema version, table/column names and row counts, inserts in
-foreign-key order, verifies counts and foreign keys, and leaves an
-audit row. The audit trail itself is queryable by actor, action,
-entity and time window.
+schema version, table/column names and row counts, re-runs the
+value validators (column types, codes, dates, emails) on every row,
+inserts in foreign-key order, then re-checks the cross-entity
+domain invariants the domain modules maintain (tank fit and
+bioload, event and slot capacity, money arithmetic, seawater
+volume accounting, shift and training caps, sponsorship
+exclusivity, quarantine timing) inside the same transaction -- a
+crafted export that lands a state the domain rules would have
+refused is rolled back whole, with the violations listed. A
+dry-run import validates against a scratch database and touches
+nothing. The same invariant checks are available on a live
+database through :func:`domain_violations`. The audit trail itself
+is queryable by actor, action, entity and time window.
 """
 
 from __future__ import annotations
@@ -24,6 +33,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import tempfile
 from datetime import date, timedelta
@@ -38,10 +48,19 @@ from reefly.errors import (
 )
 from reefly.schema import LATEST_VERSION
 from reefly.store import Row, Store
-from reefly.values import now_iso, parse_date, require_actor, validate_int
+from reefly.values import (
+    now_iso,
+    parse_date,
+    parse_time_minutes,
+    require_actor,
+    validate_code,
+    validate_int,
+)
 
 EXPORT_FORMAT = "reefly-export"
 EXPORT_FORMAT_VERSION = 1
+# Same shape visitors.py accepts for member/donor emails.
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 # -- table metadata -------------------------------------------------------
@@ -401,6 +420,72 @@ def write_export(
     }
 
 
+def _table_metadata(conn: sqlite3.Connection, table: str) -> dict[str, str]:
+    """Column name -> declared SQLite type, from PRAGMA introspection."""
+    return {
+        str(row[1]): str(row[2]).upper()
+        for row in conn.execute(f"PRAGMA table_info({table})")  # noqa: S608
+    }
+
+
+def _validate_import_value(table: str, column: str, declared: str, value: Any) -> None:
+    """Re-run the value validators on one imported cell.
+
+    SQLite column affinity would silently coerce a crafted export
+    (``"5"`` into an INTEGER column, ``12.5`` into a cents column);
+    the domain layer never produces those shapes, so import refuses
+    them instead of storing them. Codes, dates, timestamps and
+    emails get the same checks their create paths apply.
+    """
+
+    def refuse(reason: str) -> ValidationError:
+        return ValidationError(
+            f"import table {table} column {column}: {reason}",
+            code="import_invalid",
+        )
+
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, str | int | float):
+        raise refuse("non-scalar value")
+    if declared == "INTEGER" and not isinstance(value, int):
+        raise refuse(f"expected an integer, got {value!r}")
+    if declared == "REAL" and not isinstance(value, int | float):
+        raise refuse(f"expected a number, got {value!r}")
+    if declared == "TEXT" and not isinstance(value, str):
+        raise refuse(f"expected text, got {value!r}")
+    if not isinstance(value, str) or not value:
+        return
+    if column in ("code", "sku"):
+        try:
+            normalised = validate_code(value, column)
+        except ValidationError as exc:
+            raise refuse(exc.message) from exc
+        if normalised != value:
+            raise refuse(f"code {value!r} is not in normalised form")
+    elif column.endswith(("_on", "_date")) or column in (
+        "valid_from",
+        "valid_until",
+    ):
+        try:
+            parse_date(value, column)
+        except ValidationError as exc:
+            raise refuse(exc.message) from exc
+    elif column.endswith("_at") or column == "at":
+        try:
+            parse_date(value[:10], column)
+        except ValidationError as exc:
+            raise refuse(f"timestamp {value!r} has no ISO date part") from exc
+    elif column.endswith("_time"):
+        try:
+            parse_time_minutes(value, column)
+        except ValidationError as exc:
+            raise refuse(exc.message) from exc
+    elif column == "email" or column.endswith("_email"):
+        if not EMAIL_RE.match(value):
+            raise refuse(f"email {value!r} is not a valid address")
+
+
 def _validate_import_payload(store: Store, payload: Any) -> dict[str, list[Row]]:
     if not isinstance(payload, dict):
         raise ValidationError("import file is not a JSON object", code="import_invalid")
@@ -440,28 +525,22 @@ def _validate_import_payload(store: Store, payload: Any) -> dict[str, list[Row]]
                 f"import table {name} is not a list of rows",
                 code="import_invalid",
             )
-        columns = set(_table_columns(store.conn, name))
+        metadata = _table_metadata(store.conn, name)
         for row in rows:
             if not isinstance(row, dict):
                 raise ValidationError(
                     f"import table {name} has a non-object row",
                     code="import_invalid",
                 )
-            unknown = set(row) - columns
+            unknown = set(row) - set(metadata)
             if unknown:
                 raise ValidationError(
                     f"import table {name} has unknown column(s):"
                     f" {', '.join(sorted(unknown))}",
                     code="import_invalid",
                 )
-            for value in row.values():
-                if value is not None and (
-                    isinstance(value, bool) or not isinstance(value, str | int | float)
-                ):
-                    raise ValidationError(
-                        f"import table {name} has a non-scalar value",
-                        code="import_invalid",
-                    )
+            for column, value in row.items():
+                _validate_import_value(name, column, metadata[column], value)
         if isinstance(counts, dict) and counts.get(name) not in (None, len(rows)):
             raise ValidationError(
                 f"import count for {name} says {counts.get(name)} but"
@@ -472,7 +551,328 @@ def _validate_import_payload(store: Store, payload: Any) -> dict[str, list[Row]]
     return validated
 
 
-def import_data(store: Store, actor: str, payload: Any, *, force: bool = False) -> Row:
+# Cross-entity invariants the domain modules maintain at all times,
+# re-checked after an import inserts its rows (and available live via
+# domain_violations). Each query yields one message per violation.
+# Deliberately absent: rules that are only true at placement time and
+# can legitimately become false later -- species incompatibilities
+# discovered after co-residence, minimum group size after a death,
+# a tank entering maintenance with residents, an expired dive cert
+# after a dive. Rejecting those would break round-tripping a real
+# database, which is the point of the exercise.
+_DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
+    (
+        "specimen tank fit",
+        """
+        SELECT 'specimen ' || sp.code || ' (' || sp.species_code
+            || ') does not fit tank ' || sp.tank_code
+        FROM specimens sp
+        JOIN species s ON s.code = sp.species_code
+        JOIN tanks t ON t.code = sp.tank_code
+        WHERE sp.status IN ('resident', 'quarantine')
+          AND (s.salinity_class != t.salinity_class
+               OR s.temp_min_c < t.temp_min_c
+               OR s.temp_max_c > t.temp_max_c)
+        """,
+    ),
+    (
+        "tank bioload capacity",
+        """
+        SELECT 'tank ' || t.code || ' bioload '
+            || ROUND(SUM(s.bioload_kg * sp.quantity), 2)
+            || ' kg exceeds capacity ' || t.bioload_capacity_kg || ' kg'
+        FROM tanks t
+        JOIN specimens sp ON sp.tank_code = t.code
+            AND sp.status IN ('resident', 'quarantine')
+        JOIN species s ON s.code = sp.species_code
+        GROUP BY t.code, t.bioload_capacity_kg
+        HAVING SUM(s.bioload_kg * sp.quantity)
+            > t.bioload_capacity_kg + 0.001
+        """,
+    ),
+    (
+        "event capacity",
+        """
+        SELECT 'event ' || e.code || ' has '
+            || SUM(b.party_size) || ' booked seats over capacity '
+            || e.capacity
+        FROM events e
+        JOIN event_bookings b ON b.event_code = e.code
+            AND b.status IN ('booked', 'checked-in')
+        GROUP BY e.code, e.capacity
+        HAVING SUM(b.party_size) > e.capacity
+        """,
+    ),
+    (
+        "event booking arithmetic",
+        """
+        SELECT 'event booking ' || id || ' total ' || total_cents
+            || ' does not match ' || party_size || ' x '
+            || unit_price_cents || ' (status ' || status || ')'
+        FROM event_bookings
+        WHERE (status IN ('booked', 'checked-in', 'no-show')
+               AND total_cents != party_size * unit_price_cents)
+           OR (status = 'waitlisted' AND total_cents != 0)
+           OR refund_cents > total_cents
+           OR COALESCE(checked_in_party_size, 0) > party_size
+        """,
+    ),
+    (
+        "ticket sale arithmetic",
+        """
+        SELECT 'ticket sale ' || id || ' total ' || total_cents
+            || ' does not match ' || quantity || ' x '
+            || unit_price_cents || ' at ' || discount_percent
+            || '% discount'
+        FROM ticket_sales
+        WHERE ABS(total_cents
+                  - unit_price_cents * quantity
+                    * (100 - discount_percent) / 100.0) > 0.51
+           OR refund_cents > total_cents
+           OR redeemed_quantity > quantity
+           OR valid_until < valid_from
+        """,
+    ),
+    (
+        "retail sale arithmetic",
+        """
+        SELECT 'retail sale ' || id || ' arithmetic does not add up'
+            || ' (subtotal ' || subtotal_cents || ', discount '
+            || discount_cents || ', total ' || total_cents
+            || ', refund ' || refund_cents || ')'
+        FROM retail_sales
+        WHERE total_cents != subtotal_cents - discount_cents
+           OR ABS(discount_cents
+                  - subtotal_cents * discount_percent / 100.0) > 0.51
+           OR refund_cents > total_cents
+        """,
+    ),
+    (
+        "retail line arithmetic",
+        """
+        SELECT 'retail sale ' || s.id || ' subtotal '
+            || s.subtotal_cents || ' does not match its lines ('
+            || SUM(l.quantity * l.unit_price_cents) || ')'
+        FROM retail_sales s
+        JOIN retail_sale_lines l ON l.sale_id = s.id
+        GROUP BY s.id, s.subtotal_cents
+        HAVING s.subtotal_cents != SUM(l.quantity * l.unit_price_cents)
+            OR SUM(l.refunded_quantity > l.quantity) > 0
+        """,
+    ),
+    (
+        "group booking arithmetic",
+        """
+        SELECT 'group booking ' || code || ' total ' || total_cents
+            || ' does not match its party prices, or deposit/refund'
+            || ' exceeds it'
+        FROM group_bookings
+        WHERE total_cents != adults * adult_price_cents
+                             + children * child_price_cents
+           OR deposit_paid_cents > total_cents
+           OR refund_cents > deposit_paid_cents
+        """,
+    ),
+    (
+        "seawater volume accounting",
+        """
+        SELECT 'seawater batch ' || b.code || ' allocated '
+            || ROUND(COALESCE(SUM(a.volume_litres), 0), 2)
+            || ' L plus remaining ' || b.remaining_litres
+            || ' L exceeds its volume ' || b.volume_litres || ' L'
+        FROM seawater_batches b
+        LEFT JOIN batch_allocations a ON a.batch_code = b.code
+        GROUP BY b.code, b.remaining_litres, b.volume_litres
+        HAVING COALESCE(SUM(a.volume_litres), 0) + b.remaining_litres
+            > b.volume_litres + 0.001
+        """,
+    ),
+    (
+        "entry slot capacity",
+        """
+        SELECT 'entry slot ' || s.code || ' has '
+            || SUM(r.party_size) || ' reserved over capacity '
+            || s.capacity
+        FROM entry_slots s
+        JOIN slot_reservations r ON r.slot_code = s.code
+            AND r.status IN ('reserved', 'checked-in')
+        GROUP BY s.code, s.capacity
+        HAVING SUM(r.party_size) > s.capacity
+        """,
+    ),
+    (
+        "volunteer shift hours",
+        """
+        SELECT 'volunteer shift ' || id || ' logged '
+            || hours_logged || ' hours over its '
+            || (end_minutes - start_minutes) / 60.0 || ' hour shift'
+        FROM volunteer_shifts
+        WHERE hours_logged > (end_minutes - start_minutes) / 60.0 + 0.001
+        """,
+    ),
+    (
+        "keeper shift overlap",
+        """
+        SELECT 'keeper ' || a.keeper_code || ' has overlapping'
+            || ' shifts ' || a.id || ' and ' || b.id || ' on '
+            || a.shift_date
+        FROM keeper_shifts a
+        JOIN keeper_shifts b
+          ON b.keeper_code = a.keeper_code
+         AND b.shift_date = a.shift_date AND b.id > a.id
+        WHERE a.status IN ('scheduled', 'completed')
+          AND b.status IN ('scheduled', 'completed')
+          AND a.start_minute < b.end_minute
+          AND b.start_minute < a.end_minute
+        """,
+    ),
+    (
+        "volunteer shift overlap",
+        """
+        SELECT 'volunteer ' || a.volunteer_code || ' has overlapping'
+            || ' shifts ' || a.id || ' and ' || b.id || ' on '
+            || a.shift_date
+        FROM volunteer_shifts a
+        JOIN volunteer_shifts b
+          ON b.volunteer_code = a.volunteer_code
+         AND b.shift_date = a.shift_date AND b.id > a.id
+        WHERE a.status IN ('rostered', 'completed')
+          AND b.status IN ('rostered', 'completed')
+          AND a.start_minutes < b.end_minutes
+          AND b.start_minutes < a.end_minutes
+        """,
+    ),
+    (
+        "sponsorship exclusivity",
+        """
+        SELECT 'exclusive sponsorship conflict on '
+            || COALESCE(specimen_code, tank_code, exhibit_code)
+        FROM sponsorships
+        WHERE status = 'active'
+        GROUP BY specimen_code, tank_code, exhibit_code
+        HAVING COUNT(*) > 1 AND SUM(exclusive) > 0
+        """,
+    ),
+    (
+        "quarantine timing",
+        """
+        SELECT 'quarantine case ' || id || ' for ' || specimen_code
+            || ' cleared/released before its observation period ended'
+        FROM quarantine_cases
+        WHERE (cleared_on IS NOT NULL
+               AND cleared_on < date(intake_on,
+                   '+' || observation_days || ' days'))
+           OR (released_on IS NOT NULL AND cleared_on IS NOT NULL
+               AND released_on < cleared_on)
+        """,
+    ),
+    (
+        "member guest passes",
+        """
+        SELECT 'member ' || m.code || ' has '
+            || m.guest_passes_remaining || ' guest passes over plan '
+            || m.plan_code || ' allowance ' || p.guest_passes
+        FROM members m
+        JOIN membership_plans p ON p.code = m.plan_code
+        WHERE m.guest_passes_remaining > p.guest_passes
+           OR m.expires_on <= m.joined_on
+        """,
+    ),
+    (
+        "cohort counts",
+        """
+        SELECT 'cohort ' || id || ' current count ' || current_count
+            || ' exceeds initial ' || initial_count
+        FROM cohorts
+        WHERE current_count > initial_count
+        """,
+    ),
+    (
+        "training reward outcome",
+        """
+        SELECT 'training session ' || id || ' paid a food reward on'
+            || ' a ' || outcome || ' session'
+        FROM training_sessions
+        WHERE reward_grams > 0 AND outcome != 'completed'
+        """,
+    ),
+    (
+        "training daily caps",
+        """
+        SELECT 'specimen ' || p.specimen_code || ' trained '
+            || COUNT(*) || ' sessions / ' || SUM(s.duration_minutes)
+            || ' minutes on ' || s.session_on
+            || ', over the daily welfare caps'
+        FROM training_sessions s
+        JOIN training_plans p ON p.code = s.plan_code
+        GROUP BY p.specimen_code, s.session_on
+        HAVING COUNT(*) > 3 OR SUM(s.duration_minutes) > 90
+        """,
+    ),
+    (
+        "training plan steps",
+        """
+        SELECT 'training plan ' || p.code || ' (' || p.status
+            || ') step state is inconsistent: current_step '
+            || p.current_step || ', ' || COUNT(st.id) || ' step(s), '
+            || COALESCE(SUM(st.status = 'current'), 0) || ' current, '
+            || COALESCE(SUM(st.status = 'passed'), 0) || ' passed'
+        FROM training_plans p
+        LEFT JOIN training_steps st ON st.plan_code = p.code
+        WHERE EXISTS (SELECT 1 FROM training_steps)
+        GROUP BY p.code, p.status, p.current_step
+        HAVING COUNT(st.id) = 0
+            OR p.current_step > COUNT(st.id)
+            OR (p.status IN ('active', 'paused')
+                AND COALESCE(SUM(st.status = 'current'), 0) != 1)
+            OR (p.status = 'mastered'
+                AND COALESCE(SUM(st.status = 'passed'), 0) != COUNT(st.id))
+        """,
+    ),
+)
+
+
+def domain_violations(store: Store) -> list[str]:
+    """Cross-entity invariant violations in the current database.
+
+    Empty for any database the domain modules produced. Import runs
+    this inside its transaction and rolls back on any violation;
+    the ``validate`` command runs it read-only on a live database.
+    """
+    return _domain_violations(store.conn)
+
+
+def _domain_violations(conn: sqlite3.Connection) -> list[str]:
+    violations: list[str] = []
+    for _label, sql in _DOMAIN_CHECKS:
+        rows = conn.execute(sql + " LIMIT 20").fetchall()
+        violations.extend(str(row[0]) for row in rows)
+    return violations
+
+
+def import_data(
+    store: Store,
+    actor: str,
+    payload: Any,
+    *,
+    force: bool = False,
+    dry_run: bool = False,
+) -> Row:
+    if dry_run:
+        # Validate the whole import -- values, foreign keys and
+        # domain invariants -- against a scratch database; the real
+        # database is not touched and no actor is needed.
+        scratch = Store(":memory:")
+        try:
+            result = import_data(
+                scratch, actor.strip() or "dry-run", payload, force=False
+            )
+        finally:
+            scratch.close()
+        result["path"] = str(store.path)
+        result["dry_run"] = True
+        result["wiped_existing"] = False
+        return result
     actor = require_actor(actor)
     validated = _validate_import_payload(store, payload)
     tables = domain_tables(store.conn)
@@ -517,6 +917,15 @@ def import_data(store: Store, actor: str, payload: Any, *, force: bool = False) 
                     f"import would leave {len(violations)} foreign-key" " violation(s)",
                     code="import_invalid",
                 )
+            domain = _domain_violations(conn)
+            if domain:
+                shown = "; ".join(domain[:10])
+                more = f" (and {len(domain) - 10} more)" if len(domain) > 10 else ""
+                raise ValidationError(
+                    f"import would leave {len(domain)} domain"
+                    f" violation(s) the domain rules refuse: {shown}{more}",
+                    code="import_domain_invalid",
+                )
             store.audit(
                 conn,
                 actor,
@@ -537,11 +946,18 @@ def import_data(store: Store, actor: str, payload: Any, *, force: bool = False) 
         "counts": imported,
         "total_rows": sum(imported.values()),
         "wiped_existing": bool(non_empty),
+        "domain_violations": [],
+        "dry_run": False,
     }
 
 
 def import_file(
-    store: Store, actor: str, path: str | Path, *, force: bool = False
+    store: Store,
+    actor: str,
+    path: str | Path,
+    *,
+    force: bool = False,
+    dry_run: bool = False,
 ) -> Row:
     source = Path(path)
     if not source.exists():
@@ -555,7 +971,7 @@ def import_file(
             f"import file {source} is not valid JSON: {exc}",
             code="import_invalid",
         ) from exc
-    result = import_data(store, actor, payload, force=force)
+    result = import_data(store, actor, payload, force=force, dry_run=dry_run)
     result["source"] = str(source)
     return result
 
