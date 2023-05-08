@@ -46,6 +46,7 @@ from reefly import (
     specimens,
     tanks,
     timed_entry,
+    training,
     transport,
     utilities,
     visitors,
@@ -2798,6 +2799,83 @@ def build_parser() -> argparse.ArgumentParser:
     report = sea_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--within-days", type=int, default=3)
+
+    training_cmd = sub.add_parser(
+        "training", help="animal training behaviours, plans and sessions"
+    )
+    train_sub = training_cmd.add_subparsers(dest="action", required=True)
+    behavior_create = train_sub.add_parser("behavior-create")
+    behavior_create.add_argument("code")
+    behavior_create.add_argument("--name", required=True)
+    behavior_create.add_argument("--category", required=True)
+    behavior_create.add_argument("--species")
+    behavior_create.add_argument("--cue", default="")
+    behavior_create.add_argument("--difficulty", type=int, default=3)
+    behavior_create.add_argument("--notes", default="")
+    behaviors = train_sub.add_parser("behaviors")
+    behaviors.add_argument("--status")
+    behaviors.add_argument("--category")
+    behaviors.add_argument("--species")
+    behavior_retire = train_sub.add_parser("behavior-retire")
+    behavior_retire.add_argument("code")
+    behavior_retire.add_argument("--reason", default="")
+    plan_create = train_sub.add_parser("plan-create")
+    plan_create.add_argument("code")
+    plan_create.add_argument("--specimen", required=True)
+    plan_create.add_argument("--behavior", required=True)
+    plan_create.add_argument("--trainer", required=True)
+    plan_create.add_argument("--step", action="append", default=[])
+    plan_create.add_argument("--criterion-percent", type=float, default=80.0)
+    plan_create.add_argument("--sessions-to-advance", type=int, default=3)
+    plan_create.add_argument("--session-interval-days", type=int, default=2)
+    plan_create.add_argument("--started-on")
+    plan_create.add_argument("--notes", default="")
+    plans = train_sub.add_parser("plans")
+    plans.add_argument("--status")
+    plans.add_argument("--specimen")
+    plans.add_argument("--trainer")
+    plans.add_argument("--needs-review", action="store_true")
+    plans.add_argument("--as-of")
+    plan_show = train_sub.add_parser("show")
+    plan_show.add_argument("code")
+    plan_show.add_argument("--as-of")
+    session = train_sub.add_parser("session-record")
+    session.add_argument("code")
+    session.add_argument("--trainer")
+    session.add_argument("--on")
+    session.add_argument("--start-time", default="09:00")
+    session.add_argument("--duration-minutes", type=int, default=15)
+    session.add_argument("--trials", type=int, default=0)
+    session.add_argument("--successes", type=int, default=0)
+    session.add_argument("--outcome", default="completed")
+    session.add_argument("--reward-feed")
+    session.add_argument("--reward-grams", type=float, default=0.0)
+    session.add_argument("--notes", default="")
+    sessions = train_sub.add_parser("sessions")
+    sessions.add_argument("--plan")
+    sessions.add_argument("--specimen")
+    sessions.add_argument("--trainer")
+    sessions.add_argument("--limit", type=int, default=100)
+    plan_status = train_sub.add_parser("status")
+    plan_status.add_argument("code")
+    plan_status.add_argument("new_status")
+    plan_status.add_argument("--reason", default="")
+    plan_status.add_argument("--on")
+    assign = train_sub.add_parser("assign-trainer")
+    assign.add_argument("code")
+    assign.add_argument("trainer")
+    assign.add_argument("--reason", default="")
+    review = train_sub.add_parser("review")
+    review.add_argument("code")
+    review.add_argument("--decision", required=True)
+    review.add_argument("--reason", required=True)
+    review.add_argument("--on")
+    due = train_sub.add_parser("due")
+    due.add_argument("--as-of")
+    due.add_argument("--within-days", type=int, default=0)
+    report = train_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=30)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -8624,6 +8702,174 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
                 seawater.seawater_report(
                     store, as_of=args.as_of, within_days=args.within_days
                 )
+            )
+    if command == "training":
+        if args.action == "behavior-create":
+            return _one(
+                training.create_behavior(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    category=args.category,
+                    species_code=args.species,
+                    cue=args.cue,
+                    difficulty=args.difficulty,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "behaviors":
+            return _rows(
+                training.list_behaviors(
+                    store,
+                    status=args.status,
+                    category=args.category,
+                    species_code=args.species,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("category", "CATEGORY"),
+                    ("species_code", "SPECIES"),
+                    ("difficulty", "DIFFICULTY"),
+                    ("status", "STATUS"),
+                    ("live_plans", "LIVE_PLANS"),
+                    ("mastered_plans", "MASTERED"),
+                ],
+            )
+        if args.action == "behavior-retire":
+            return _one(
+                training.retire_behavior(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "plan-create":
+            return _one(
+                training.create_plan(
+                    store,
+                    actor,
+                    code=args.code,
+                    specimen_code=args.specimen,
+                    behavior_code=args.behavior,
+                    trainer_code=args.trainer,
+                    steps=args.step or None,
+                    criterion_percent=args.criterion_percent,
+                    sessions_to_advance=args.sessions_to_advance,
+                    session_interval_days=args.session_interval_days,
+                    started_on=args.started_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "plans":
+            return _rows(
+                training.list_plans(
+                    store,
+                    status=args.status,
+                    specimen_code=args.specimen,
+                    trainer_code=args.trainer,
+                    needs_review=args.needs_review,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("behavior_code", "BEHAVIOR"),
+                    ("trainer_code", "TRAINER"),
+                    ("status", "STATUS"),
+                    ("current_step", "STEP"),
+                    ("total_steps", "OF"),
+                    ("progress_percent", "PROGRESS_%"),
+                    ("next_due_on", "NEXT_DUE"),
+                    ("needs_review", "REVIEW"),
+                ],
+            )
+        if args.action == "show":
+            return _one(training.get_plan(store, args.code, as_of=args.as_of))
+        if args.action == "session-record":
+            return _one(
+                training.record_session(
+                    store,
+                    actor,
+                    args.code,
+                    trainer_code=args.trainer,
+                    session_on=args.on,
+                    start_time=args.start_time,
+                    duration_minutes=args.duration_minutes,
+                    trials=args.trials,
+                    successes=args.successes,
+                    outcome=args.outcome,
+                    reward_feed_code=args.reward_feed,
+                    reward_grams=args.reward_grams,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "sessions":
+            return _rows(
+                training.list_sessions(
+                    store,
+                    plan_code=args.plan,
+                    specimen_code=args.specimen,
+                    trainer_code=args.trainer,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("plan_code", "PLAN"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("session_on", "ON"),
+                    ("start_time", "AT"),
+                    ("duration_minutes", "MINUTES"),
+                    ("trials", "TRIALS"),
+                    ("successes", "SUCCESSES"),
+                    ("success_percent", "SUCCESS_%"),
+                    ("outcome", "OUTCOME"),
+                    ("trainer_code", "TRAINER"),
+                ],
+            )
+        if args.action == "status":
+            return _one(
+                training.set_plan_status(
+                    store,
+                    actor,
+                    args.code,
+                    args.new_status,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "assign-trainer":
+            return _one(
+                training.assign_trainer(
+                    store, actor, args.code, args.trainer, reason=args.reason
+                )
+            )
+        if args.action == "review":
+            return _one(
+                training.review_plan(
+                    store,
+                    actor,
+                    args.code,
+                    decision=args.decision,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                training.due_plans(
+                    store, as_of=args.as_of, within_days=args.within_days
+                ),
+                [
+                    ("code", "CODE"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("behavior_code", "BEHAVIOR"),
+                    ("trainer_code", "TRAINER"),
+                    ("current_step_title", "STEP"),
+                    ("next_due_on", "NEXT_DUE"),
+                    ("overdue_days", "OVERDUE_DAYS"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                training.training_report(store, as_of=args.as_of, days=args.days)
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
