@@ -2908,6 +2908,14 @@ def build_parser() -> argparse.ArgumentParser:
     import_cmd = sub.add_parser("import", help="import a JSON export")
     import_cmd.add_argument("path")
     import_cmd.add_argument("--force", action="store_true")
+    import_cmd.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="validate the import (values, foreign keys, domain"
+        " invariants) without touching the database",
+    )
+
+    sub.add_parser("validate", help="check cross-entity domain invariants")
 
     audit = sub.add_parser("audit", help="audit trail")
     audit.add_argument("--entity")
@@ -3002,7 +3010,20 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         payload = ops.export_data(store, table=args.table)
         return payload, to_json(payload)
     if command == "import":
-        return _one(ops.import_file(store, actor, args.path, force=args.force))
+        return _one(
+            ops.import_file(
+                store, actor, args.path, force=args.force, dry_run=args.dry_run
+            )
+        )
+    if command == "validate":
+        violations = ops.domain_violations(store)
+        payload = {
+            "valid": not violations,
+            "violation_count": len(violations),
+            "violations": violations,
+            "schema_version": store.schema_version(),
+        }
+        return payload, key_values(list(payload.items()))
     if command == "audit":
         if getattr(args, "action", None) == "show":
             return _one(ops.get_audit(store, args.audit_id))
