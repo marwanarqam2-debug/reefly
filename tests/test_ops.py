@@ -278,3 +278,205 @@ def test_ops_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     assert run("audit", "show", "1") == 0
     assert run("audit", "show", "999999") == 1
     assert run("audit", "summary") == 0
+
+
+def rich_seed(store: Store) -> None:
+    """A cross-domain database built only through domain APIs."""
+    from reefly import events, keepers, specimens, training, visitors
+
+    seed(store)
+    seed_tank(
+        store,
+        code="FRESH-1",
+        name="Fresh Tank",
+        salinity_class="fresh",
+        temp_min_c=20,
+        temp_max_c=28,
+    )
+    specimens.create_specimen(
+        store,
+        ACTOR,
+        code="CLOWNS-1",
+        species_code="CLOWN",
+        tank_code="REEF-1",
+        quantity=2,
+    )
+    keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="keeper")
+    training.create_behavior(
+        store,
+        ACTOR,
+        code="STATION",
+        name="Stationing",
+        category="husbandry",
+        species_code="CLOWN",
+    )
+    training.create_plan(
+        store,
+        ACTOR,
+        code="PLAN-1",
+        specimen_code="CLOWNS-1",
+        behavior_code="STATION",
+        trainer_code="ANA",
+        steps=["Target", "Hold"],
+        started_on="2026-08-03",
+    )
+    training.record_session(
+        store,
+        ACTOR,
+        "PLAN-1",
+        session_on="2026-08-03",
+        trials=10,
+        successes=9,
+    )
+    events.create_event(
+        store,
+        ACTOR,
+        code="TALK-1",
+        title="Reef talk",
+        kind="talk",
+        event_date="2026-08-10",
+        start_time="11:00",
+        capacity=2,
+        price="5.00",
+        exhibit_code="REEF",
+    )
+    events.book_event(
+        store, ACTOR, event_code="TALK-1", party_size=2, booked_on="2026-08-01"
+    )
+    visitors.create_ticket_type(
+        store, ACTOR, code="ADULT", name="Adult", category="adult", price="20.00"
+    )
+    visitors.sell_tickets(
+        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2026-08-01"
+    )
+    visitors.create_plan(
+        store, ACTOR, code="FAMILY", name="Family", price="100.00", guest_passes=2
+    )
+    visitors.join_member(
+        store,
+        ACTOR,
+        code="MEM-1",
+        plan_code="FAMILY",
+        name="Mem",
+        email="mem@example.org",
+        joined_on="2026-08-01",
+    )
+
+
+def tampered(payload, mutate):  # type: ignore[no-untyped-def]
+    broken = json.loads(json.dumps(payload))
+    mutate(broken)
+    # Keep declared counts honest so only the intended check can fail.
+    broken["counts"] = {name: len(rows) for name, rows in broken["tables"].items()}
+    return broken
+
+
+def test_import_revalidates_values() -> None:
+    store = make_store()
+    rich_seed(store)
+    payload = ops.export_data(store)
+    cases = (
+        # SQLite affinity would coerce these; the domain never emits them.
+        lambda p: p["tables"]["products"][0].update(stock="3"),
+        lambda p: p["tables"]["products"][0].update(price_cents=12.5),
+        lambda p: p["tables"]["products"][0].update(name=42),
+        lambda p: p["tables"]["exhibits"][0].update(opened_on="09/07/2026"),
+        lambda p: p["tables"]["exhibits"][0].update(code="reef"),
+        lambda p: p["tables"]["members"][0].update(email="not-an-email"),
+        lambda p: p["tables"]["events"][0].update(start_time="25:99"),
+        lambda p: p["tables"]["ticket_sales"][0].update(valid_until="soon"),
+    )
+    for mutate in cases:
+        with pytest.raises(ValidationError) as exc:
+            ops.import_data(make_store(), ACTOR, tampered(payload, mutate))
+        assert exc.value.code == "import_invalid"
+
+
+def test_import_rejects_domain_violations_and_rolls_back(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    store = make_store()
+    rich_seed(store)
+    payload = ops.export_data(store)
+
+    def overbook(p):  # type: ignore[no-untyped-def]
+        booking = p["tables"]["event_bookings"][0]
+        booking["party_size"] = 5
+        booking["total_cents"] = 5 * booking["unit_price_cents"]
+
+    def daily_cap(p):  # type: ignore[no-untyped-def]
+        row = p["tables"]["training_sessions"][0]
+        for extra in range(3):
+            clone = dict(row)
+            clone["id"] = 100 + extra
+            clone["start_minutes"] = 600 + extra * 60
+            p["tables"]["training_sessions"].append(clone)
+
+    cases = (
+        # Marine specimen landed in a fresh tank.
+        lambda p: p["tables"]["specimens"][0].update(tank_code="FRESH-1"),
+        # Bioload blown past tank capacity.
+        lambda p: p["tables"]["species"][0].update(bioload_kg=100000),
+        overbook,
+        # Money that does not add up.
+        lambda p: p["tables"]["retail_sales"][0].update(discount_percent=50),
+        lambda p: p["tables"]["ticket_sales"][0].update(refund_cents=999999),
+        lambda p: p["tables"]["members"][0].update(guest_passes_remaining=99),
+        daily_cap,
+        lambda p: p["tables"]["training_sessions"][0].update(
+            outcome="refused", reward_grams=10
+        ),
+        lambda p: p["tables"]["training_plans"][0].update(status="mastered"),
+    )
+    for mutate in cases:
+        fresh = Store(tmp_path / "fresh.db")
+        with pytest.raises(ValidationError) as exc:
+            ops.import_data(fresh, ACTOR, tampered(payload, mutate))
+        assert exc.value.code == "import_domain_invalid", exc.value.message
+        # Rolled back whole: nothing landed.
+        assert fresh.scalar("SELECT COUNT(*) FROM exhibits") == 0
+        assert fresh.scalar("SELECT COUNT(*) FROM specimens") == 0
+        fresh.close()
+        (tmp_path / "fresh.db").unlink()
+
+
+def test_import_dry_run_and_validate(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
+    store = make_store()
+    rich_seed(store)
+    payload = ops.export_data(store)
+    assert ops.domain_violations(store) == []
+    # Dry-run against the non-empty live store validates and touches
+    # nothing; no actor is required.
+    before = store.scalar("SELECT COUNT(*) FROM audit_log")
+    result = ops.import_data(store, "", payload, dry_run=True)
+    assert result["dry_run"] is True
+    assert result["domain_violations"] == []
+    assert result["total_rows"] == sum(payload["counts"].values())
+    assert store.scalar("SELECT COUNT(*) FROM audit_log") == before
+    broken = tampered(
+        payload, lambda p: p["tables"]["specimens"][0].update(tank_code="FRESH-1")
+    )
+    with pytest.raises(ValidationError) as exc:
+        ops.import_data(store, "", broken, dry_run=True)
+    assert exc.value.code == "import_domain_invalid"
+    # The untampered rich export still round-trips cleanly.
+    fresh = Store(tmp_path / "fresh.db")
+    imported = ops.import_data(fresh, ACTOR, payload)
+    assert imported["domain_violations"] == []
+    assert ops.domain_violations(fresh) == []
+    fresh.close()
+    # Live violations are reported, not hidden.
+    store.conn.execute(
+        "UPDATE specimens SET tank_code = 'FRESH-1' WHERE code = 'CLOWNS-1'"
+    )
+    violations = ops.domain_violations(store)
+    assert any("does not fit tank FRESH-1" in v for v in violations)
+    # CLI: validate and import --dry-run.
+    db = str(tmp_path / "live.db")
+    export = str(tmp_path / "export.json")
+    assert main(["--db", db, "--actor", ACTOR, "init"]) == 0
+    capsys.readouterr()
+    assert main(["--db", db, "--json", "validate"]) == 0
+    assert json.loads(capsys.readouterr().out)["valid"] is True
+    ops.write_export(store, export, force=True)
+    # The live store now holds a violation, so its export must fail
+    # dry-run validation against any target.
+    assert main(["--db", db, "import", export, "--dry-run"]) == 2
