@@ -3,6 +3,37 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.36.0
+
+- Import now re-runs the domain validators instead of inserting
+  rows raw (a verified finding from the last API grade report).
+  Every imported cell is checked against its column's declared
+  type -- SQLite affinity no longer silently coerces `"5"` into an
+  integer column or `12.5` into a cents column -- and codes,
+  dates, timestamps, times and emails get the same validation
+  their create paths apply.
+- After inserting, still inside the import transaction, the
+  cross-entity invariants the domain modules maintain are
+  re-checked: specimen tank fit and tank bioload capacity, event
+  and entry-slot capacity, event/ticket/retail/group money
+  arithmetic, seawater allocated-plus-remaining volume, volunteer
+  hours and keeper/volunteer shift overlaps, sponsorship
+  exclusivity, quarantine observation timing, member guest-pass
+  allowance, cohort counts, and training reward/daily-cap/plan-step
+  consistency. A crafted export landing a state the domain rules
+  would have refused rolls back whole with
+  `import_domain_invalid` and the violations listed. Rules that
+  are only true at placement time (incompatibilities discovered
+  after co-residence, group size after a death, a tank in
+  maintenance with residents) are deliberately not re-checked, so
+  a real database always round-trips.
+- `reefly import --dry-run` validates a file (values, foreign
+  keys, domain invariants) against a scratch database without
+  touching the real one and without needing an actor, and
+  `reefly validate` runs the same invariant checks read-only on a
+  live database.
+- No schema change; schema stays at migration 32.
+
 ## 0.35.0
 
 - Animal training program: a behaviour catalogue (husbandry,
