@@ -829,6 +829,54 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                 AND COALESCE(SUM(st.status = 'passed'), 0) != COUNT(st.id))
         """,
     ),
+    (
+        "census sign-off",
+        """
+        SELECT 'census ' || s.code || ' is reconciled but has '
+            || COUNT(l.id) || ' uncounted or unresolved line(s)'
+        FROM census_sessions s
+        JOIN census_lines l ON l.session_code = s.code
+        WHERE s.status = 'reconciled'
+          AND l.status IN ('pending', 'variance')
+        GROUP BY s.code
+        """,
+    ),
+    (
+        "census separation of duties",
+        """
+        SELECT 'census line ' || l.id || ' was resolved by its own'
+            || ' counter ' || l.resolved_by
+        FROM census_lines l
+        JOIN census_sessions s ON s.code = l.session_code
+        WHERE l.resolved_by IS NOT NULL
+          AND l.resolved_by = s.counter_code
+        """,
+    ),
+    (
+        "census count attempts",
+        """
+        SELECT 'census line ' || l.id || ' counted '
+            || l.counted_quantity || ' but its latest count attempt'
+            || ' says ' || c.counted_quantity
+        FROM census_lines l
+        JOIN census_counts c ON c.line_id = l.id
+        WHERE c.id = (SELECT MAX(id) FROM census_counts
+                      WHERE line_id = l.id)
+          AND l.counted_quantity IS NOT NULL
+          AND c.counted_quantity != l.counted_quantity
+        """,
+    ),
+    (
+        "census live session per tank",
+        """
+        SELECT 'tank ' || tank_code || ' has ' || COUNT(*)
+            || ' live census sessions'
+        FROM census_sessions
+        WHERE status IN ('open', 'submitted')
+        GROUP BY tank_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
 )
 
 

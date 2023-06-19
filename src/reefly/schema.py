@@ -3343,4 +3343,102 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        33,
+        """
+        CREATE TABLE census_sessions (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            counter_code TEXT NOT NULL REFERENCES keepers (code),
+            verifier_code TEXT REFERENCES keepers (code),
+            kind TEXT NOT NULL DEFAULT 'routine'
+                CHECK (kind IN ('routine', 'annual', 'spot',
+                                'post-incident', 'pre-transfer')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'submitted', 'reconciled',
+                                  'cancelled')),
+            scheduled_on TEXT NOT NULL,
+            submitted_on TEXT,
+            reconciled_on TEXT,
+            tolerance_percent REAL NOT NULL DEFAULT 0
+                CHECK (tolerance_percent BETWEEN 0 AND 25),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (verifier_code IS NULL
+                   OR verifier_code != counter_code),
+            CHECK (status != 'reconciled'
+                   OR (verifier_code IS NOT NULL
+                       AND reconciled_on IS NOT NULL
+                       AND submitted_on IS NOT NULL))
+        );
+        CREATE INDEX census_sessions_tank_idx
+            ON census_sessions (tank_code, status, scheduled_on);
+        CREATE INDEX census_sessions_counter_idx
+            ON census_sessions (counter_code, status);
+
+        CREATE TABLE census_lines (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_code TEXT NOT NULL
+                REFERENCES census_sessions (code),
+            specimen_code TEXT REFERENCES specimens (code),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            expected_quantity INTEGER NOT NULL
+                CHECK (expected_quantity >= 0),
+            counted_quantity INTEGER
+                CHECK (counted_quantity IS NULL
+                       OR counted_quantity >= 0),
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'matched', 'variance',
+                                  'resolved')),
+            resolution TEXT NOT NULL DEFAULT ''
+                CHECK (resolution IN ('', 'mortality',
+                                      'unrecorded-birth',
+                                      'transfer-error', 'escape',
+                                      'theft-suspected', 'data-error',
+                                      'accepted-variance')),
+            resolution_note TEXT NOT NULL DEFAULT '',
+            resolved_by TEXT REFERENCES keepers (code),
+            resolved_on TEXT,
+            adjustment_applied INTEGER NOT NULL DEFAULT 0
+                CHECK (adjustment_applied IN (0, 1)),
+            created_specimen_code TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (session_code, specimen_code),
+            CHECK (status != 'matched'
+                   OR counted_quantity = expected_quantity),
+            CHECK (status != 'variance'
+                   OR (counted_quantity IS NOT NULL
+                       AND counted_quantity != expected_quantity)),
+            CHECK (status != 'resolved'
+                   OR (resolution != '' AND resolved_by IS NOT NULL
+                       AND resolved_on IS NOT NULL))
+        );
+        CREATE INDEX census_lines_session_idx
+            ON census_lines (session_code, status);
+        CREATE INDEX census_lines_specimen_idx
+            ON census_lines (specimen_code);
+
+        CREATE TABLE census_counts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            line_id INTEGER NOT NULL REFERENCES census_lines (id),
+            counted_quantity INTEGER NOT NULL
+                CHECK (counted_quantity >= 0),
+            counted_by TEXT NOT NULL REFERENCES keepers (code),
+            method TEXT NOT NULL DEFAULT 'visual'
+                CHECK (method IN ('visual', 'photo', 'video', 'net',
+                                  'dive')),
+            counted_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX census_counts_line_idx
+            ON census_counts (line_id, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
