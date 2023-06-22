@@ -595,7 +595,7 @@ def test_training_cli(tmp_path, capsys):
 
 def test_migration_32_tables_exist():
     store = make_store()
-    assert store.schema_version() == 32
+    assert store.schema_version() >= 32
     for table in (
         "training_behaviors",
         "training_plans",
