@@ -19,6 +19,7 @@ from reefly import (
     air,
     biosecurity,
     breeding,
+    census,
     collection,
     compliance,
     cultures,
@@ -2876,6 +2877,73 @@ def build_parser() -> argparse.ArgumentParser:
     report = train_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=30)
+
+    census_cmd = sub.add_parser(
+        "census", help="animal census counts and reconciliation"
+    )
+    census_sub = census_cmd.add_subparsers(dest="action", required=True)
+    create = census_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--tank", required=True)
+    create.add_argument("--counter", required=True)
+    create.add_argument("--kind", default="routine")
+    create.add_argument("--scheduled-on")
+    create.add_argument("--tolerance-percent", type=float, default=0.0)
+    create.add_argument("--notes", default="")
+    listing = census_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--tank")
+    listing.add_argument("--counter")
+    show = census_sub.add_parser("show")
+    show.add_argument("code")
+    count = census_sub.add_parser("count")
+    count.add_argument("code")
+    count.add_argument("--specimen")
+    count.add_argument("--line-id", type=int)
+    count.add_argument("--counted", type=int, required=True)
+    count.add_argument("--counted-by")
+    count.add_argument("--method", default="visual")
+    count.add_argument("--on")
+    count.add_argument("--notes", default="")
+    found = census_sub.add_parser("found")
+    found.add_argument("code")
+    found.add_argument("--species", required=True)
+    found.add_argument("--counted", type=int, required=True)
+    found.add_argument("--counted-by")
+    found.add_argument("--method", default="visual")
+    found.add_argument("--on")
+    found.add_argument("--notes", default="")
+    submit = census_sub.add_parser("submit")
+    submit.add_argument("code")
+    submit.add_argument("--on")
+    reopen = census_sub.add_parser("reopen")
+    reopen.add_argument("code")
+    reopen.add_argument("--reason", default="")
+    resolve = census_sub.add_parser("resolve")
+    resolve.add_argument("code")
+    resolve.add_argument("--specimen")
+    resolve.add_argument("--line-id", type=int)
+    resolve.add_argument("--resolution", required=True)
+    resolve.add_argument("--resolved-by", required=True)
+    resolve.add_argument("--note", required=True)
+    resolve.add_argument("--on")
+    resolve.add_argument("--new-specimen")
+    reconcile = census_sub.add_parser("reconcile")
+    reconcile.add_argument("code")
+    reconcile.add_argument("--verifier", required=True)
+    reconcile.add_argument("--on")
+    cancel = census_sub.add_parser("cancel")
+    cancel.add_argument("code")
+    cancel.add_argument("--reason", required=True)
+    variances = census_sub.add_parser("variances")
+    variances.add_argument("--as-of")
+    variances.add_argument("--threatened-only", action="store_true")
+    due = census_sub.add_parser("due")
+    due.add_argument("--as-of")
+    due.add_argument("--interval-days", type=int, default=90)
+    report = census_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=365)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -8892,6 +8960,144 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 training.training_report(store, as_of=args.as_of, days=args.days)
             )
+    if command == "census":
+        if args.action == "create":
+            return _one(
+                census.create_session(
+                    store,
+                    actor,
+                    code=args.code,
+                    tank_code=args.tank,
+                    counter_code=args.counter,
+                    kind=args.kind,
+                    scheduled_on=args.scheduled_on,
+                    tolerance_percent=args.tolerance_percent,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                census.list_sessions(
+                    store,
+                    status=args.status,
+                    tank_code=args.tank,
+                    counter_code=args.counter,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("counter_code", "COUNTER"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("scheduled_on", "SCHEDULED"),
+                    ("expected_animals", "EXPECTED"),
+                    ("counted_animals", "COUNTED"),
+                    ("variance_lines", "VARIANCES"),
+                    ("accuracy_percent", "ACCURACY_%"),
+                ],
+            )
+        if args.action == "show":
+            return _one(census.get_session(store, args.code))
+        if args.action == "count":
+            return _one(
+                census.record_count(
+                    store,
+                    actor,
+                    args.code,
+                    specimen_code=args.specimen,
+                    line_id=args.line_id,
+                    counted_quantity=args.counted,
+                    counted_by=args.counted_by,
+                    method=args.method,
+                    counted_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "found":
+            return _one(
+                census.record_found(
+                    store,
+                    actor,
+                    args.code,
+                    species_code=args.species,
+                    counted_quantity=args.counted,
+                    counted_by=args.counted_by,
+                    method=args.method,
+                    counted_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "submit":
+            return _one(
+                census.submit_session(store, actor, args.code, submitted_on=args.on)
+            )
+        if args.action == "reopen":
+            return _one(
+                census.reopen_session(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "resolve":
+            return _one(
+                census.resolve_line(
+                    store,
+                    actor,
+                    args.code,
+                    specimen_code=args.specimen,
+                    line_id=args.line_id,
+                    resolution=args.resolution,
+                    resolved_by=args.resolved_by,
+                    note=args.note,
+                    resolved_on=args.on,
+                    new_specimen_code=args.new_specimen,
+                )
+            )
+        if args.action == "reconcile":
+            return _one(
+                census.reconcile_session(
+                    store,
+                    actor,
+                    args.code,
+                    verifier_code=args.verifier,
+                    reconciled_on=args.on,
+                )
+            )
+        if args.action == "cancel":
+            return _one(
+                census.cancel_session(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "variances":
+            return _rows(
+                census.list_variances(
+                    store, as_of=args.as_of, threatened_only=args.threatened_only
+                ),
+                [
+                    ("session_code", "CENSUS"),
+                    ("tank_code", "TANK"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("species_code", "SPECIES"),
+                    ("expected_quantity", "EXPECTED"),
+                    ("counted_quantity", "COUNTED"),
+                    ("variance", "VARIANCE"),
+                    ("threatened", "THREATENED"),
+                    ("age_days", "AGE_DAYS"),
+                ],
+            )
+        if args.action == "due":
+            return _rows(
+                census.due_census(
+                    store, as_of=args.as_of, interval_days=args.interval_days
+                ),
+                [
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("animals", "ANIMALS"),
+                    ("threatened_animals", "THREATENED"),
+                    ("last_reconciled_on", "LAST_RECONCILED"),
+                    ("overdue_days", "OVERDUE_DAYS"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(census.census_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
