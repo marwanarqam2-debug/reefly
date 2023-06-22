@@ -273,3 +273,18 @@ Advancement requires the plan criterion over consecutive completed
 sessions on the current step; a run of poor sessions flags the plan
 for a named review (continue, regress, pause) instead of silently
 stalling.
+
+## Animal census
+
+`census.py` proves the specimen register against the animals
+actually in the water. A session snapshots expected quantities per
+specimen record; count attempts are attributed and kept, with the
+latest deciding each line, and unrecorded animals enter as
+expected-zero lines that can be registered on resolution through
+the normal placement checks. Variance resolution enforces
+separation of duties (resolver and verifier are never the counter),
+applies mortality/escape/theft/birth adjustments to the specimen
+record atomically, refuses stale lines whose record moved after
+the snapshot, and never accepts a threatened species' variance
+inside tolerance. Due-census reporting keeps tanks from going
+uncounted indefinitely, quarantine tanks on a shorter interval.

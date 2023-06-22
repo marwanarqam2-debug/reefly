@@ -3,6 +3,34 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.37.0
+
+- Animal census and reconciliation (schema migration 33). A census
+  session snapshots a tank's live specimen records with expected
+  quantities frozen; keepers record attributed count attempts
+  (visual, photo, video, net, dive -- recounts kept, latest decides)
+  and animals found that the register does not know become
+  expected-zero lines. One live session per tank; decommissioned
+  tanks and inactive counters are refused.
+- Variances are investigated after submission, never edited away:
+  the resolver may not be the counter, mortality / escape / theft /
+  unrecorded-birth resolutions adjust the specimen record in the
+  same transaction (including mortality records and registering
+  found animals through the usual placement checks), and an
+  accepted variance is only allowed inside the session tolerance
+  and never for a threatened species. A line whose record moved
+  after the snapshot is stale and refuses adjustment. Sign-off
+  needs a verifier who is not the counter and every line matched
+  or resolved; a session with applied adjustments cannot be
+  cancelled or reopened.
+- `census due` lists tanks whose last reconciled census is older
+  than the interval (30 days for quarantine tanks) or that were
+  never counted, with threatened-animal counts; `census report`
+  rolls up accuracy, resolutions, adjustments and per-counter
+  accuracy. Import/validate gained census invariants (sign-off
+  completeness, separation of duties, count-attempt consistency,
+  one live session per tank).
+
 ## 0.36.0
 
 - Import now re-runs the domain validators instead of inserting

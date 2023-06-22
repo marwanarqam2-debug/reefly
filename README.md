@@ -2,7 +2,8 @@
 
 Public aquarium operations from the command line: exhibits, tanks,
 species profiles, specimens, quarantine, water chemistry, feeding,
-health, life-support equipment, visitor operations, keeper
+health, life-support equipment, animal census, visitor
+operations, keeper
 operations, giving, compliance, retail/cafe and reporting --
 in one stdlib-only Python CLI backed by SQLite.
 
@@ -251,6 +252,15 @@ reefly training session-record PLAN-1 --trials 10 --successes 9 --reward-feed PE
 reefly training plans --needs-review
 reefly training due --within-days 7
 reefly training report --days 30
+reefly census create CEN-1 --tank REEF-1 --counter ANA --scheduled-on 2026-08-03
+reefly census count CEN-1 --specimen CLOWNS-1 --counted 6 --on 2026-08-03
+reefly census found CEN-1 --species GOBY --counted 2 --on 2026-08-03
+reefly census submit CEN-1 --on 2026-08-03
+reefly census variances --threatened-only
+reefly census resolve CEN-1 --specimen GOBY-1 --resolution mortality --resolved-by BEN --note "remains found" --on 2026-08-04
+reefly census reconcile CEN-1 --verifier BEN --on 2026-08-04
+reefly census due --interval-days 90
+reefly census report --days 365
 reefly digest today
 reefly digest week --days 7
 reefly health
