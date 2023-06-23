@@ -3441,4 +3441,121 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        34,
+        """
+        CREATE TABLE coral_colonies (
+            code TEXT PRIMARY KEY,
+            specimen_code TEXT NOT NULL UNIQUE
+                REFERENCES specimens (code),
+            growth_form TEXT NOT NULL
+                CHECK (growth_form IN ('branching', 'plating',
+                                       'encrusting', 'massive',
+                                       'soft', 'mushroom')),
+            max_frags_per_cutting INTEGER NOT NULL DEFAULT 20
+                CHECK (max_frags_per_cutting BETWEEN 1 AND 500),
+            recovery_days INTEGER NOT NULL DEFAULT 90
+                CHECK (recovery_days BETWEEN 7 AND 730),
+            health TEXT NOT NULL DEFAULT 'stable'
+                CHECK (health IN ('thriving', 'stable', 'stressed',
+                                  'diseased')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            enrolled_on TEXT NOT NULL,
+            last_cut_on TEXT,
+            next_cut_on TEXT,
+            retire_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (next_cut_on IS NULL OR last_cut_on IS NOT NULL),
+            CHECK (next_cut_on IS NULL OR next_cut_on > last_cut_on)
+        );
+
+        CREATE TABLE frag_batches (
+            code TEXT PRIMARY KEY,
+            colony_code TEXT NOT NULL REFERENCES coral_colonies (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            grow_out_tank_code TEXT NOT NULL REFERENCES tanks (code),
+            method TEXT NOT NULL DEFAULT 'bone-cutters'
+                CHECK (method IN ('bone-cutters', 'bandsaw', 'dremel',
+                                  'scalpel', 'natural-break')),
+            plug_type TEXT NOT NULL DEFAULT 'ceramic-plug'
+                CHECK (plug_type IN ('ceramic-plug', 'frag-tile',
+                                     'live-rock', 'sand-bed', 'none')),
+            status TEXT NOT NULL DEFAULT 'healing'
+                CHECK (status IN ('healing', 'grow-out', 'closed')),
+            cut_on TEXT NOT NULL,
+            healing_days INTEGER NOT NULL DEFAULT 21
+                CHECK (healing_days BETWEEN 1 AND 180),
+            healed_on TEXT NOT NULL,
+            ready_size_cm REAL NOT NULL DEFAULT 3
+                CHECK (ready_size_cm BETWEEN 0.5 AND 100),
+            closed_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (healed_on > cut_on),
+            CHECK (status != 'closed' OR closed_on IS NOT NULL)
+        );
+        CREATE INDEX frag_batches_colony_idx
+            ON frag_batches (colony_code, cut_on);
+        CREATE INDEX frag_batches_tank_idx
+            ON frag_batches (grow_out_tank_code, status);
+
+        CREATE TABLE frags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES frag_batches (code),
+            label TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'healing'
+                CHECK (status IN ('healing', 'growing', 'ready',
+                                  'sold', 'transferred', 'dead',
+                                  'discarded')),
+            initial_size_cm REAL NOT NULL CHECK (initial_size_cm > 0),
+            current_size_cm REAL NOT NULL CHECK (current_size_cm > 0),
+            ready_on TEXT,
+            disposed_on TEXT,
+            sale_price_cents INTEGER
+                CHECK (sale_price_cents IS NULL
+                       OR sale_price_cents > 0),
+            recipient TEXT NOT NULL DEFAULT '',
+            disposition_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (batch_code, label),
+            CHECK (status != 'sold'
+                   OR (sale_price_cents IS NOT NULL
+                       AND recipient != '' AND disposed_on IS NOT NULL)),
+            CHECK (status NOT IN ('dead', 'discarded')
+                   OR (disposition_reason != ''
+                       AND disposed_on IS NOT NULL)),
+            CHECK (status != 'ready' OR ready_on IS NOT NULL)
+        );
+        CREATE INDEX frags_batch_idx ON frags (batch_code, status);
+
+        CREATE TABLE frag_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            frag_id INTEGER NOT NULL REFERENCES frags (id),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            observed_on TEXT NOT NULL,
+            size_cm REAL NOT NULL CHECK (size_cm > 0),
+            polyp_extension INTEGER NOT NULL DEFAULT 3
+                CHECK (polyp_extension BETWEEN 0 AND 5),
+            tissue_loss_percent REAL NOT NULL DEFAULT 0
+                CHECK (tissue_loss_percent BETWEEN 0 AND 100),
+            algae_percent REAL NOT NULL DEFAULT 0
+                CHECK (algae_percent BETWEEN 0 AND 100),
+            health TEXT NOT NULL DEFAULT 'stable'
+                CHECK (health IN ('thriving', 'stable', 'stressed',
+                                  'diseased')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX frag_observations_frag_idx
+            ON frag_observations (frag_id, observed_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

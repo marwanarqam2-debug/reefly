@@ -877,6 +877,56 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         HAVING COUNT(*) > 1
         """,
     ),
+    (
+        "frag readiness timing",
+        """
+        SELECT 'frag ' || f.batch_code || '/' || f.label
+            || ' was ready/disposed on '
+            || COALESCE(f.ready_on, f.disposed_on)
+            || ' before its batch healed on ' || b.healed_on
+        FROM frags f
+        JOIN frag_batches b ON b.code = f.batch_code
+        WHERE (f.ready_on IS NOT NULL AND f.ready_on < b.healed_on)
+           OR (f.status IN ('sold', 'transferred')
+               AND f.disposed_on < b.healed_on)
+        """,
+    ),
+    (
+        "frag batch closure",
+        """
+        SELECT 'frag batch ' || b.code || ' is ' || b.status
+            || ' but has ' || COUNT(f.id) || ' live frag(s)'
+        FROM frag_batches b
+        JOIN frags f ON f.batch_code = b.code
+        WHERE b.status = 'closed'
+          AND f.status IN ('healing', 'growing', 'ready')
+        GROUP BY b.code, b.status
+        """,
+    ),
+    (
+        "colony cutting cap",
+        """
+        SELECT 'frag batch ' || b.code || ' cut ' || COUNT(f.id)
+            || ' frags over colony ' || b.colony_code || ' cap '
+            || c.max_frags_per_cutting
+        FROM frag_batches b
+        JOIN coral_colonies c ON c.code = b.colony_code
+        JOIN frags f ON f.batch_code = b.code
+        GROUP BY b.code, b.colony_code, c.max_frags_per_cutting
+        HAVING COUNT(f.id) > c.max_frags_per_cutting
+        """,
+    ),
+    (
+        "frag observation order",
+        """
+        SELECT 'frag observation ' || o.id || ' predates its batch'
+            || ' cut date ' || b.cut_on
+        FROM frag_observations o
+        JOIN frags f ON f.id = o.frag_id
+        JOIN frag_batches b ON b.code = f.batch_code
+        WHERE o.observed_on < b.cut_on
+        """,
+    ),
 )
 
 
