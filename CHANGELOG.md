@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.39.0
+
+- Cold chain monitoring (schema migration 35): storage units
+  (freezer, fridge, cold room, ultra-low) with plausible-band rails
+  per kind, a check interval and a calibration due date; stored
+  items link feed and medication stock (or labelled other stock)
+  into a unit, inheriting expiry from the stock record and refusing
+  quantities the pool does not hold.
+- Temperature readings are attributed and chronological. An
+  out-of-band reading opens an excursion or extends the open one,
+  tracking worst deviation; over two degrees out of band is
+  critical and quarantines every stored item in the unit.
+  Quarantine bites where stock is used: while any stored quantity
+  of a feed or medication sits quarantined, feeding plans and
+  treatment doses refuse that pool. A quarantined item is released
+  or discarded by a named keeper with a reason; discarding deducts
+  the quantity from the stock pool atomically.
+- Excursions acknowledge separately from resolving, and resolve
+  only with a corrective action plus an in-range reading proving
+  recovery; resolving never releases quarantined stock by itself.
+  Decommissioning refuses a unit holding stock or an unresolved
+  excursion. `coldchain due` lists overdue checks and
+  calibrations; the report rolls up in-range percent, excursions,
+  quarantined and expired stock per unit. Import/validate gained
+  cold-chain invariants (reading range flags, quarantine severity,
+  one open excursion per unit, decommissioned units empty).
+
 ## 0.38.0
 
 - Coral propagation (schema migration 34): resident specimens enrol

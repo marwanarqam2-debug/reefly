@@ -299,3 +299,17 @@ derived growth rate decide readiness against explicit criteria.
 Only ready frags leave alive, sales are integer cents with a named
 buyer, and batch closure, survival and revenue are derived from
 frag dispositions rather than declared.
+
+## Cold chain
+
+`coldchain.py` watches the freezers and fridges that feed and
+medication depend on. Units carry a temperature band (railed by
+kind), check interval and calibration due date; readings are
+chronological and attributed, and an out-of-band reading opens or
+extends an excursion whose worst deviation decides severity.
+Critical excursions quarantine the unit's stored stock, and the
+quarantine is enforced at the point of use -- `feeding.py` and
+`health.py` consult it before drawing from a stock pool. Release
+and discard are per-item keeper decisions, discard writing the
+quantity off the pool; excursion resolution needs a corrective
+action and a recovery reading, and never releases stock itself.

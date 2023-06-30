@@ -269,6 +269,14 @@ reefly coral dispose 1 --disposition sold --keeper ANA --price 30.00 --recipient
 reefly coral colonies --cuttable-only
 reefly coral due
 reefly coral report
+reefly coldchain unit-create FREEZER-1 --name "Feed freezer" --kind freezer --temp-min-c -25 --temp-max-c -18
+reefly coldchain store --unit FREEZER-1 --kind feed --feed MYSIS --quantity 2000 --unit-label g
+reefly coldchain reading --unit FREEZER-1 --keeper ANA --temp-c -20
+reefly coldchain excursions --status open
+reefly coldchain items --status quarantined
+reefly coldchain decide 1 --decision discard --keeper BEN --reason "thawed through"
+reefly coldchain due
+reefly coldchain report
 reefly digest today
 reefly digest week --days 7
 reefly health
