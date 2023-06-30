@@ -20,6 +20,7 @@ from reefly import (
     biosecurity,
     breeding,
     census,
+    coldchain,
     collection,
     compliance,
     cultures,
@@ -3034,6 +3035,93 @@ def build_parser() -> argparse.ArgumentParser:
     report = coral_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=365)
+
+    cold_cmd = sub.add_parser(
+        "coldchain", help="cold chain: storage units, readings, excursions"
+    )
+    cold_sub = cold_cmd.add_subparsers(dest="action", required=True)
+    unit_create = cold_sub.add_parser("unit-create")
+    unit_create.add_argument("code")
+    unit_create.add_argument("--name", required=True)
+    unit_create.add_argument("--kind", required=True)
+    unit_create.add_argument("--temp-min-c", type=float, required=True)
+    unit_create.add_argument("--temp-max-c", type=float, required=True)
+    unit_create.add_argument("--location", default="")
+    unit_create.add_argument("--check-interval-days", type=int, default=1)
+    unit_create.add_argument("--calibration-interval-days", type=int, default=180)
+    unit_create.add_argument("--commissioned-on")
+    unit_create.add_argument("--notes", default="")
+    units = cold_sub.add_parser("units")
+    units.add_argument("--status")
+    units.add_argument("--kind")
+    units.add_argument("--as-of")
+    unit_show = cold_sub.add_parser("unit-show")
+    unit_show.add_argument("code")
+    unit_show.add_argument("--as-of")
+    unit_status = cold_sub.add_parser("unit-status")
+    unit_status.add_argument("code")
+    unit_status.add_argument("new_status")
+    unit_status.add_argument("--reason", default="")
+    calibrate = cold_sub.add_parser("calibrate")
+    calibrate.add_argument("code")
+    calibrate.add_argument("--keeper", required=True)
+    calibrate.add_argument("--on")
+    calibrate.add_argument("--notes", default="")
+    store_item = cold_sub.add_parser("store")
+    store_item.add_argument("--unit", required=True)
+    store_item.add_argument("--kind", required=True)
+    store_item.add_argument("--quantity", type=float, required=True)
+    store_item.add_argument("--unit-label", required=True)
+    store_item.add_argument("--feed")
+    store_item.add_argument("--medication")
+    store_item.add_argument("--label", default="")
+    store_item.add_argument("--stored-on")
+    store_item.add_argument("--expires-on")
+    store_item.add_argument("--notes", default="")
+    items = cold_sub.add_parser("items")
+    items.add_argument("--unit")
+    items.add_argument("--status")
+    items.add_argument("--kind")
+    items.add_argument("--as-of")
+    remove = cold_sub.add_parser("remove")
+    remove.add_argument("item_id", type=int)
+    remove.add_argument("--reason", default="")
+    decide = cold_sub.add_parser("decide")
+    decide.add_argument("item_id", type=int)
+    decide.add_argument("--decision", required=True)
+    decide.add_argument("--keeper", required=True)
+    decide.add_argument("--reason", required=True)
+    decide.add_argument("--on")
+    reading = cold_sub.add_parser("reading")
+    reading.add_argument("--unit", required=True)
+    reading.add_argument("--keeper", required=True)
+    reading.add_argument("--temp-c", type=float, required=True)
+    reading.add_argument("--on")
+    reading.add_argument("--time", default="09:00")
+    reading.add_argument("--source", default="manual")
+    reading.add_argument("--notes", default="")
+    readings = cold_sub.add_parser("readings")
+    readings.add_argument("--unit", required=True)
+    readings.add_argument("--limit", type=int, default=50)
+    excursions = cold_sub.add_parser("excursions")
+    excursions.add_argument("--unit")
+    excursions.add_argument("--status")
+    excursions.add_argument("--severity")
+    excursions.add_argument("--as-of")
+    ack = cold_sub.add_parser("acknowledge")
+    ack.add_argument("excursion_id", type=int)
+    ack.add_argument("--keeper", required=True)
+    ack.add_argument("--on")
+    resolve = cold_sub.add_parser("resolve")
+    resolve.add_argument("excursion_id", type=int)
+    resolve.add_argument("--keeper", required=True)
+    resolve.add_argument("--corrective-action", required=True)
+    resolve.add_argument("--on")
+    due = cold_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = cold_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -9370,6 +9458,199 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         if args.action == "report":
             return _one(
                 propagation.propagation_report(store, as_of=args.as_of, days=args.days)
+            )
+    if command == "coldchain":
+        if args.action == "unit-create":
+            return _one(
+                coldchain.create_unit(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    temp_min_c=args.temp_min_c,
+                    temp_max_c=args.temp_max_c,
+                    location=args.location,
+                    check_interval_days=args.check_interval_days,
+                    calibration_interval_days=args.calibration_interval_days,
+                    commissioned_on=args.commissioned_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "units":
+            return _rows(
+                coldchain.list_units(
+                    store, status=args.status, kind=args.kind, as_of=args.as_of
+                ),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("temp_min_c", "MIN_C"),
+                    ("temp_max_c", "MAX_C"),
+                    ("last_temp_c", "LAST_C"),
+                    ("last_reading_on", "LAST_CHECK"),
+                    ("check_overdue", "CHECK_OVERDUE"),
+                    ("stored_items", "STORED"),
+                    ("quarantined_items", "QUARANTINED"),
+                    ("open_excursions", "EXCURSIONS"),
+                ],
+            )
+        if args.action == "unit-show":
+            return _one(coldchain.get_unit(store, args.code, as_of=args.as_of))
+        if args.action == "unit-status":
+            return _one(
+                coldchain.set_unit_status(
+                    store, actor, args.code, args.new_status, reason=args.reason
+                )
+            )
+        if args.action == "calibrate":
+            return _one(
+                coldchain.record_calibration(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    calibrated_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "store":
+            return _one(
+                coldchain.store_item(
+                    store,
+                    actor,
+                    unit_code=args.unit,
+                    item_kind=args.kind,
+                    quantity=args.quantity,
+                    unit_label=args.unit_label,
+                    feed_code=args.feed,
+                    medication_code=args.medication,
+                    label=args.label,
+                    stored_on=args.stored_on,
+                    expires_on=args.expires_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "items":
+            return _rows(
+                coldchain.list_items(
+                    store,
+                    unit_code=args.unit,
+                    status=args.status,
+                    item_kind=args.kind,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("unit_code", "UNIT"),
+                    ("item_kind", "KIND"),
+                    ("label", "LABEL"),
+                    ("quantity", "QTY"),
+                    ("unit_label", "UNIT_LABEL"),
+                    ("status", "STATUS"),
+                    ("expires_on", "EXPIRES"),
+                    ("expired", "EXPIRED"),
+                ],
+            )
+        if args.action == "remove":
+            return _one(
+                coldchain.remove_item(store, actor, args.item_id, reason=args.reason)
+            )
+        if args.action == "decide":
+            return _one(
+                coldchain.decide_quarantined_item(
+                    store,
+                    actor,
+                    args.item_id,
+                    decision=args.decision,
+                    keeper_code=args.keeper,
+                    reason=args.reason,
+                    decided_on=args.on,
+                )
+            )
+        if args.action == "reading":
+            return _one(
+                coldchain.record_reading(
+                    store,
+                    actor,
+                    unit_code=args.unit,
+                    keeper_code=args.keeper,
+                    temp_c=args.temp_c,
+                    read_on=args.on,
+                    read_time=args.time,
+                    source=args.source,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "readings":
+            return _rows(
+                coldchain.list_readings(store, unit_code=args.unit, limit=args.limit),
+                [
+                    ("id", "ID"),
+                    ("read_on", "ON"),
+                    ("read_time", "AT"),
+                    ("temp_c", "TEMP_C"),
+                    ("in_range", "IN_RANGE"),
+                    ("keeper_code", "KEEPER"),
+                    ("source", "SOURCE"),
+                ],
+            )
+        if args.action == "excursions":
+            return _rows(
+                coldchain.list_excursions(
+                    store,
+                    unit_code=args.unit,
+                    status=args.status,
+                    severity=args.severity,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("unit_code", "UNIT"),
+                    ("status", "STATUS"),
+                    ("severity", "SEVERITY"),
+                    ("started_on", "STARTED"),
+                    ("worst_deviation_c", "WORST_DEV_C"),
+                    ("reading_count", "READINGS"),
+                    ("quarantined_items", "QUARANTINED"),
+                ],
+            )
+        if args.action == "acknowledge":
+            return _one(
+                coldchain.acknowledge_excursion(
+                    store,
+                    actor,
+                    args.excursion_id,
+                    keeper_code=args.keeper,
+                    acknowledged_on=args.on,
+                )
+            )
+        if args.action == "resolve":
+            return _one(
+                coldchain.resolve_excursion(
+                    store,
+                    actor,
+                    args.excursion_id,
+                    keeper_code=args.keeper,
+                    corrective_action=args.corrective_action,
+                    resolved_on=args.on,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                coldchain.due_checks(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("last_reading_on", "LAST_CHECK"),
+                    ("calibration_due_on", "CALIBRATION_DUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                coldchain.coldchain_report(store, as_of=args.as_of, days=args.days)
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
