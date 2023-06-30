@@ -927,6 +927,54 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         WHERE o.observed_on < b.cut_on
         """,
     ),
+    (
+        "cold-chain reading range",
+        """
+        SELECT 'temperature reading ' || r.id || ' for ' || r.unit_code
+            || ' claims in_range=' || r.in_range || ' at ' || r.temp_c
+            || 'C against band ' || u.temp_min_c || '..'
+            || u.temp_max_c || 'C'
+        FROM temperature_readings r
+        JOIN storage_units u ON u.code = r.unit_code
+        WHERE r.in_range != (r.temp_c BETWEEN u.temp_min_c
+                             AND u.temp_max_c)
+        """,
+    ),
+    (
+        "cold-chain quarantine severity",
+        """
+        SELECT 'stored item ' || i.id || ' is quarantined by'
+            || ' excursion ' || i.quarantine_excursion_id
+            || ' which is only ' || e.severity
+        FROM stored_items i
+        JOIN temperature_excursions e
+          ON e.id = i.quarantine_excursion_id
+        WHERE i.status = 'quarantined' AND e.severity != 'critical'
+        """,
+    ),
+    (
+        "cold-chain open excursion per unit",
+        """
+        SELECT 'storage unit ' || unit_code || ' has ' || COUNT(*)
+            || ' unresolved excursions'
+        FROM temperature_excursions
+        WHERE status != 'resolved'
+        GROUP BY unit_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "cold-chain decommissioned unit",
+        """
+        SELECT 'storage unit ' || u.code || ' is decommissioned but'
+            || ' holds ' || COUNT(i.id) || ' item(s)'
+        FROM storage_units u
+        JOIN stored_items i ON i.unit_code = u.code
+        WHERE u.status = 'decommissioned'
+          AND i.status IN ('stored', 'quarantined')
+        GROUP BY u.code
+        """,
+    ),
 )
 
 

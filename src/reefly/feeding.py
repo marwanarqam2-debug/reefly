@@ -365,6 +365,10 @@ def record_feeding(
             else float(plan["ration_grams"])
         )
         feed = get_feed(store, str(plan["feed_code"]))
+        # Cold chain: quarantined stored stock blocks the pool.
+        from reefly import coldchain as coldchain_mod
+
+        coldchain_mod.assert_feed_usable(store, str(feed["code"]))
         if feed["expires_on"] and str(feed["expires_on"]) < fed:
             raise ConflictError(
                 f"feed {feed['code']} expired on {feed['expires_on']};"

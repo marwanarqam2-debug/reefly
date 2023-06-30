@@ -485,6 +485,10 @@ def administer(
                 code="course_not_active",
             )
         med = get_medication(store, str(course["medication_code"]))
+        # Cold chain: quarantined stored stock blocks the pool.
+        from reefly import coldchain as coldchain_mod
+
+        coldchain_mod.assert_medication_usable(store, str(med["code"]))
         if med["expires_on"] and str(med["expires_on"]) < given:
             raise ConflictError(
                 f"medication {med['code']} expired on {med['expires_on']}",

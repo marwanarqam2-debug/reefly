@@ -3558,4 +3558,126 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        35,
+        """
+        CREATE TABLE storage_units (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('freezer', 'fridge', 'cold-room',
+                                'ultra-low')),
+            location TEXT NOT NULL DEFAULT '',
+            temp_min_c REAL NOT NULL,
+            temp_max_c REAL NOT NULL,
+            check_interval_days INTEGER NOT NULL DEFAULT 1
+                CHECK (check_interval_days BETWEEN 1 AND 30),
+            calibration_interval_days INTEGER NOT NULL DEFAULT 180
+                CHECK (calibration_interval_days BETWEEN 7 AND 3650),
+            last_calibrated_on TEXT,
+            calibration_due_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance',
+                                  'decommissioned')),
+            commissioned_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (temp_min_c < temp_max_c)
+        );
+
+        CREATE TABLE temperature_excursions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES storage_units (code),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved')),
+            severity TEXT NOT NULL DEFAULT 'warning'
+                CHECK (severity IN ('warning', 'critical')),
+            started_on TEXT NOT NULL,
+            started_minutes INTEGER NOT NULL
+                CHECK (started_minutes BETWEEN 0 AND 1439),
+            worst_deviation_c REAL NOT NULL
+                CHECK (worst_deviation_c > 0),
+            reading_count INTEGER NOT NULL DEFAULT 1
+                CHECK (reading_count >= 1),
+            last_reading_on TEXT NOT NULL,
+            acknowledged_by TEXT REFERENCES keepers (code),
+            acknowledged_on TEXT,
+            resolved_by TEXT REFERENCES keepers (code),
+            resolved_on TEXT,
+            corrective_action TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'acknowledged'
+                   OR (acknowledged_by IS NOT NULL
+                       AND acknowledged_on IS NOT NULL)),
+            CHECK (status != 'resolved'
+                   OR (resolved_by IS NOT NULL
+                       AND resolved_on IS NOT NULL
+                       AND corrective_action != ''))
+        );
+        CREATE INDEX excursions_unit_idx
+            ON temperature_excursions (unit_code, status);
+
+        CREATE TABLE stored_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES storage_units (code),
+            item_kind TEXT NOT NULL
+                CHECK (item_kind IN ('feed', 'medication', 'other')),
+            feed_code TEXT REFERENCES feed_items (code),
+            medication_code TEXT REFERENCES medications (code),
+            label TEXT NOT NULL,
+            quantity REAL NOT NULL CHECK (quantity > 0),
+            unit_label TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'stored'
+                CHECK (status IN ('stored', 'quarantined',
+                                  'discarded', 'removed')),
+            stored_on TEXT NOT NULL,
+            expires_on TEXT,
+            quarantine_excursion_id INTEGER
+                REFERENCES temperature_excursions (id),
+            decision_reason TEXT NOT NULL DEFAULT '',
+            decided_by TEXT REFERENCES keepers (code),
+            decided_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((item_kind = 'feed' AND feed_code IS NOT NULL
+                    AND medication_code IS NULL)
+                   OR (item_kind = 'medication'
+                       AND medication_code IS NOT NULL
+                       AND feed_code IS NULL)
+                   OR (item_kind = 'other' AND feed_code IS NULL
+                       AND medication_code IS NULL)),
+            CHECK (status != 'quarantined'
+                   OR quarantine_excursion_id IS NOT NULL)
+        );
+        CREATE INDEX stored_items_unit_idx
+            ON stored_items (unit_code, status);
+        CREATE INDEX stored_items_feed_idx
+            ON stored_items (feed_code, status);
+        CREATE INDEX stored_items_medication_idx
+            ON stored_items (medication_code, status);
+
+        CREATE TABLE temperature_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES storage_units (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            read_on TEXT NOT NULL,
+            read_minutes INTEGER NOT NULL
+                CHECK (read_minutes BETWEEN 0 AND 1439),
+            temp_c REAL NOT NULL,
+            in_range INTEGER NOT NULL CHECK (in_range IN (0, 1)),
+            source TEXT NOT NULL DEFAULT 'manual'
+                CHECK (source IN ('manual', 'logger', 'alarm')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX readings_unit_idx
+            ON temperature_readings (unit_code, read_on, read_minutes);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
