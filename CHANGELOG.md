@@ -3,6 +3,30 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.38.0
+
+- Coral propagation (schema migration 34): resident specimens enrol
+  as mother colonies with a growth form, a per-cutting frag cap and
+  a recovery period. Cutting is refused for a retired, non-resident,
+  stressed or diseased colony, before its recovery date, over the
+  frag cap, into a grow-out tank the species cannot live in, or
+  beyond the tank's rack capacity (one live frag per 50 litres).
+- Each cutting creates a batch of individually labelled frags with
+  a healing period; health observations record size, polyp
+  extension, tissue loss and algae cover chronologically, heavy
+  tissue loss marks a frag diseased whatever was claimed, and
+  growth rate in mm/month is derived from the observation history.
+- Readiness is earned (healed, at ready size, latest health
+  thriving/stable, tissue loss under 10%, polyp extension at least
+  3) and a diseased ready frag drops back to growing. Only ready
+  frags are sold (integer-cent price, named buyer) or transferred;
+  deaths and discards need a reason, and a batch closes itself when
+  its last frag is dispositioned. Reports roll up survival, yield
+  and revenue per colony and species, colonies cuttable/recovering,
+  mean growth and observations due. Import/validate gained frag
+  invariants (readiness timing, batch closure, cutting cap,
+  observation order).
+
 ## 0.37.0
 
 - Animal census and reconciliation (schema migration 33). A census

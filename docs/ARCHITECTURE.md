@@ -288,3 +288,14 @@ record atomically, refuses stale lines whose record moved after
 the snapshot, and never accepts a threatened species' variance
 inside tolerance. Due-census reporting keeps tanks from going
 uncounted indefinitely, quarantine tanks on a shorter interval.
+
+## Coral propagation
+
+`propagation.py` farms corals without eating the broodstock: mother
+colonies carry a frag cap and recovery period that cutting enforces,
+grow-out tanks must fit the species and hold rack space by volume,
+and frags are labelled individuals whose healing, observations and
+derived growth rate decide readiness against explicit criteria.
+Only ready frags leave alive, sales are integer cents with a named
+buyer, and batch closure, survival and revenue are derived from
+frag dispositions rather than declared.

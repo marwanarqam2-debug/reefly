@@ -261,6 +261,14 @@ reefly census resolve CEN-1 --specimen GOBY-1 --resolution mortality --resolved-
 reefly census reconcile CEN-1 --verifier BEN --on 2026-08-04
 reefly census due --interval-days 90
 reefly census report --days 365
+reefly coral colony-create MOTHER-1 --specimen ACRO-1 --growth-form branching
+reefly coral cut BATCH-1 --colony MOTHER-1 --keeper ANA --grow-out-tank FRAG-1 --frags 10
+reefly coral observe 1 --keeper ANA --size-cm 3.5 --polyp-extension 4
+reefly coral ready --batch BATCH-1
+reefly coral dispose 1 --disposition sold --keeper ANA --price 30.00 --recipient "Reef Shop"
+reefly coral colonies --cuttable-only
+reefly coral due
+reefly coral report
 reefly digest today
 reefly digest week --days 7
 reefly health
