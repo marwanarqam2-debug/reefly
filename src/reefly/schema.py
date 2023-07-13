@@ -3680,4 +3680,148 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        36,
+        """
+        CREATE TABLE species_acoustic_profiles (
+            species_code TEXT PRIMARY KEY REFERENCES species (code),
+            sensitivity TEXT NOT NULL
+                CHECK (sensitivity IN ('low', 'moderate', 'high',
+                                       'very-high')),
+            max_rms_db REAL NOT NULL
+                CHECK (max_rms_db BETWEEN 70 AND 170),
+            max_peak_db REAL NOT NULL
+                CHECK (max_peak_db BETWEEN 80 AND 200),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (max_peak_db >= max_rms_db)
+        );
+
+        CREATE TABLE acoustic_sensors (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'hydrophone'
+                CHECK (kind IN ('hydrophone', 'accelerometer',
+                                'air-microphone')),
+            position TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'maintenance',
+                                  'decommissioned')),
+            check_interval_days INTEGER NOT NULL DEFAULT 7
+                CHECK (check_interval_days BETWEEN 1 AND 365),
+            calibration_interval_days INTEGER NOT NULL DEFAULT 365
+                CHECK (calibration_interval_days BETWEEN 30 AND 1825),
+            installed_on TEXT NOT NULL,
+            last_calibrated_on TEXT,
+            next_calibration_due_on TEXT NOT NULL,
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (last_calibrated_on IS NULL
+                   OR last_calibrated_on >= installed_on),
+            CHECK (next_calibration_due_on > installed_on)
+        );
+        CREATE INDEX acoustic_sensors_tank_idx
+            ON acoustic_sensors (tank_code, status);
+
+        CREATE TABLE acoustic_exceedances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sensor_code TEXT NOT NULL REFERENCES acoustic_sensors (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'acknowledged', 'resolved')),
+            severity TEXT NOT NULL DEFAULT 'warning'
+                CHECK (severity IN ('warning', 'critical')),
+            opened_on TEXT NOT NULL,
+            last_reading_on TEXT NOT NULL,
+            worst_rms_db REAL NOT NULL,
+            worst_peak_db REAL NOT NULL,
+            budget_rms_db REAL NOT NULL,
+            budget_peak_db REAL NOT NULL,
+            reading_count INTEGER NOT NULL DEFAULT 1
+                CHECK (reading_count >= 1),
+            acknowledged_by TEXT REFERENCES keepers (code),
+            acknowledged_on TEXT,
+            resolved_by TEXT REFERENCES keepers (code),
+            resolved_on TEXT,
+            mitigation TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (last_reading_on >= opened_on),
+            CHECK (status != 'acknowledged'
+                   OR (acknowledged_by IS NOT NULL
+                       AND acknowledged_on IS NOT NULL)),
+            CHECK (status != 'resolved'
+                   OR (resolved_by IS NOT NULL
+                       AND resolved_on IS NOT NULL
+                       AND mitigation != ''))
+        );
+        CREATE INDEX acoustic_exceedances_sensor_idx
+            ON acoustic_exceedances (sensor_code, status);
+        CREATE INDEX acoustic_exceedances_tank_idx
+            ON acoustic_exceedances (tank_code, status);
+
+        CREATE TABLE acoustic_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sensor_code TEXT NOT NULL REFERENCES acoustic_sensors (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            read_on TEXT NOT NULL,
+            read_minutes INTEGER NOT NULL
+                CHECK (read_minutes BETWEEN 0 AND 1439),
+            rms_db REAL NOT NULL CHECK (rms_db BETWEEN 40 AND 200),
+            peak_db REAL NOT NULL CHECK (peak_db BETWEEN 40 AND 220),
+            dominant_source TEXT NOT NULL DEFAULT 'unknown'
+                CHECK (dominant_source IN ('pump', 'filter', 'chiller',
+                                           'visitor', 'construction',
+                                           'feeding', 'other',
+                                           'unknown')),
+            equipment_code TEXT REFERENCES equipment (code),
+            budget_rms_db REAL NOT NULL,
+            budget_peak_db REAL NOT NULL,
+            compliant INTEGER NOT NULL CHECK (compliant IN (0, 1)),
+            exceedance_id INTEGER REFERENCES acoustic_exceedances (id),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (peak_db >= rms_db),
+            CHECK (compliant = (rms_db <= budget_rms_db
+                                AND peak_db <= budget_peak_db)),
+            CHECK (compliant = 1 OR exceedance_id IS NOT NULL)
+        );
+        CREATE INDEX acoustic_readings_sensor_idx
+            ON acoustic_readings (sensor_code, read_on, read_minutes);
+
+        CREATE TABLE acoustic_mitigations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            exceedance_id INTEGER NOT NULL
+                REFERENCES acoustic_exceedances (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('isolation-mount', 'pump-service',
+                                'barrier', 'schedule-change',
+                                'equipment-replace', 'other')),
+            description TEXT NOT NULL,
+            owner_code TEXT NOT NULL REFERENCES keepers (code),
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'done', 'cancelled')),
+            completed_by TEXT REFERENCES keepers (code),
+            completed_on TEXT,
+            cost_cents INTEGER
+                CHECK (cost_cents IS NULL OR cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'done'
+                   OR (completed_by IS NOT NULL
+                       AND completed_on IS NOT NULL))
+        );
+        CREATE INDEX acoustic_mitigations_exceedance_idx
+            ON acoustic_mitigations (exceedance_id, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
