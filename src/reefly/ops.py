@@ -975,6 +975,65 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         GROUP BY u.code
         """,
     ),
+    (
+        "acoustic reading compliance",
+        """
+        SELECT 'acoustic reading ' || r.id || ' for ' || r.sensor_code
+            || ' claims compliant=' || r.compliant || ' at rms '
+            || r.rms_db || ' peak ' || r.peak_db || ' against budget '
+            || r.budget_rms_db || '/' || r.budget_peak_db
+        FROM acoustic_readings r
+        WHERE r.compliant != (r.rms_db <= r.budget_rms_db
+                              AND r.peak_db <= r.budget_peak_db)
+        """,
+    ),
+    (
+        "acoustic open exceedance per sensor",
+        """
+        SELECT 'acoustic sensor ' || sensor_code || ' has ' || COUNT(*)
+            || ' unresolved exceedances'
+        FROM acoustic_exceedances
+        WHERE status != 'resolved'
+        GROUP BY sensor_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "acoustic sensitivity cap",
+        """
+        SELECT 'species ' || species_code || ' is ' || sensitivity
+            || ' sensitivity but profiled at ' || max_rms_db
+            || ' dB RMS'
+        FROM species_acoustic_profiles
+        WHERE (sensitivity = 'very-high' AND max_rms_db > 115)
+           OR (sensitivity = 'high' AND max_rms_db > 125)
+           OR (sensitivity = 'moderate' AND max_rms_db > 135)
+           OR (sensitivity = 'low' AND max_rms_db > 145)
+        """,
+    ),
+    (
+        "acoustic decommissioned sensor",
+        """
+        SELECT 'acoustic sensor ' || s.code
+            || ' is decommissioned but has ' || COUNT(e.id)
+            || ' unresolved exceedance(s)'
+        FROM acoustic_sensors s
+        JOIN acoustic_exceedances e ON e.sensor_code = s.code
+        WHERE s.status = 'decommissioned' AND e.status != 'resolved'
+        GROUP BY s.code
+        """,
+    ),
+    (
+        "acoustic exceedance tank",
+        """
+        SELECT 'acoustic exceedance ' || e.id || ' names tank '
+            || e.tank_code || ' but sensor ' || e.sensor_code
+            || ' sits in ' || s.tank_code
+        FROM acoustic_exceedances e
+        JOIN acoustic_sensors s ON s.code = e.sensor_code
+        WHERE e.tank_code != s.tank_code
+        """,
+    ),
 )
 
 

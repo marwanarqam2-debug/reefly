@@ -16,6 +16,7 @@ from collections.abc import Callable
 
 from reefly import (
     __version__,
+    acoustics,
     air,
     biosecurity,
     breeding,
@@ -3120,6 +3121,104 @@ def build_parser() -> argparse.ArgumentParser:
     due = cold_sub.add_parser("due")
     due.add_argument("--as-of")
     report = cold_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    acoustic_cmd = sub.add_parser(
+        "acoustic", help="acoustics: noise budgets, sensors, exceedances"
+    )
+    acoustic_sub = acoustic_cmd.add_subparsers(dest="action", required=True)
+    profile_set = acoustic_sub.add_parser("profile-set")
+    profile_set.add_argument("species")
+    profile_set.add_argument("--sensitivity", required=True)
+    profile_set.add_argument("--max-rms-db", type=float, required=True)
+    profile_set.add_argument("--max-peak-db", type=float, required=True)
+    profile_set.add_argument("--notes", default="")
+    profiles = acoustic_sub.add_parser("profiles")
+    profiles.add_argument("--sensitivity")
+    profile_show = acoustic_sub.add_parser("profile-show")
+    profile_show.add_argument("species")
+    budget = acoustic_sub.add_parser("budget")
+    budget.add_argument("tank")
+    sensor_create = acoustic_sub.add_parser("sensor-create")
+    sensor_create.add_argument("code")
+    sensor_create.add_argument("--tank", required=True)
+    sensor_create.add_argument("--name", required=True)
+    sensor_create.add_argument("--kind", default="hydrophone")
+    sensor_create.add_argument("--position", default="")
+    sensor_create.add_argument("--check-interval-days", type=int, default=7)
+    sensor_create.add_argument("--calibration-interval-days", type=int, default=365)
+    sensor_create.add_argument("--installed-on")
+    sensor_create.add_argument("--notes", default="")
+    sensors = acoustic_sub.add_parser("sensors")
+    sensors.add_argument("--tank")
+    sensors.add_argument("--status")
+    sensors.add_argument("--as-of")
+    sensor_show = acoustic_sub.add_parser("sensor-show")
+    sensor_show.add_argument("code")
+    sensor_show.add_argument("--as-of")
+    sensor_status = acoustic_sub.add_parser("sensor-status")
+    sensor_status.add_argument("code")
+    sensor_status.add_argument("new_status")
+    sensor_status.add_argument("--reason", default="")
+    calibrate = acoustic_sub.add_parser("calibrate")
+    calibrate.add_argument("code")
+    calibrate.add_argument("--keeper", required=True)
+    calibrate.add_argument("--on")
+    calibrate.add_argument("--notes", default="")
+    reading = acoustic_sub.add_parser("reading")
+    reading.add_argument("--sensor", required=True)
+    reading.add_argument("--keeper", required=True)
+    reading.add_argument("--rms-db", type=float, required=True)
+    reading.add_argument("--peak-db", type=float, required=True)
+    reading.add_argument("--on")
+    reading.add_argument("--time", default="09:00")
+    reading.add_argument("--source", default="unknown")
+    reading.add_argument("--equipment")
+    reading.add_argument("--notes", default="")
+    readings = acoustic_sub.add_parser("readings")
+    readings.add_argument("--sensor")
+    readings.add_argument("--tank")
+    readings.add_argument("--limit", type=int, default=50)
+    exceedances = acoustic_sub.add_parser("exceedances")
+    exceedances.add_argument("--sensor")
+    exceedances.add_argument("--tank")
+    exceedances.add_argument("--status")
+    exceedances.add_argument("--severity")
+    exceedances.add_argument("--as-of")
+    ack = acoustic_sub.add_parser("acknowledge")
+    ack.add_argument("exceedance_id", type=int)
+    ack.add_argument("--keeper", required=True)
+    ack.add_argument("--on")
+    mitigation_add = acoustic_sub.add_parser("mitigation-add")
+    mitigation_add.add_argument("exceedance_id", type=int)
+    mitigation_add.add_argument("--kind", required=True)
+    mitigation_add.add_argument("--description", required=True)
+    mitigation_add.add_argument("--owner", required=True)
+    mitigation_add.add_argument("--due-on", required=True)
+    mitigation_add.add_argument("--cost-cents", type=int)
+    mitigation_add.add_argument("--notes", default="")
+    mitigations = acoustic_sub.add_parser("mitigations")
+    mitigations.add_argument("--exceedance", type=int)
+    mitigations.add_argument("--status")
+    mitigations.add_argument("--as-of")
+    mitigation_complete = acoustic_sub.add_parser("mitigation-complete")
+    mitigation_complete.add_argument("mitigation_id", type=int)
+    mitigation_complete.add_argument("--keeper", required=True)
+    mitigation_complete.add_argument("--on")
+    mitigation_complete.add_argument("--cost-cents", type=int)
+    mitigation_complete.add_argument("--notes", default="")
+    mitigation_cancel = acoustic_sub.add_parser("mitigation-cancel")
+    mitigation_cancel.add_argument("mitigation_id", type=int)
+    mitigation_cancel.add_argument("--reason", required=True)
+    resolve = acoustic_sub.add_parser("resolve")
+    resolve.add_argument("exceedance_id", type=int)
+    resolve.add_argument("--keeper", required=True)
+    resolve.add_argument("--mitigation", required=True)
+    resolve.add_argument("--on")
+    due = acoustic_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = acoustic_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -9651,6 +9750,237 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         if args.action == "report":
             return _one(
                 coldchain.coldchain_report(store, as_of=args.as_of, days=args.days)
+            )
+    if command == "acoustic":
+        if args.action == "profile-set":
+            return _one(
+                acoustics.set_profile(
+                    store,
+                    actor,
+                    species_code=args.species,
+                    sensitivity=args.sensitivity,
+                    max_rms_db=args.max_rms_db,
+                    max_peak_db=args.max_peak_db,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "profiles":
+            return _rows(
+                acoustics.list_profiles(store, sensitivity=args.sensitivity),
+                [
+                    ("species_code", "SPECIES"),
+                    ("sensitivity", "SENSITIVITY"),
+                    ("max_rms_db", "MAX_RMS_DB"),
+                    ("max_peak_db", "MAX_PEAK_DB"),
+                ],
+            )
+        if args.action == "profile-show":
+            return _one(acoustics.get_profile(store, args.species))
+        if args.action == "budget":
+            return _one(acoustics.tank_budget(store, args.tank))
+        if args.action == "sensor-create":
+            return _one(
+                acoustics.create_sensor(
+                    store,
+                    actor,
+                    code=args.code,
+                    tank_code=args.tank,
+                    name=args.name,
+                    kind=args.kind,
+                    position=args.position,
+                    check_interval_days=args.check_interval_days,
+                    calibration_interval_days=args.calibration_interval_days,
+                    installed_on=args.installed_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "sensors":
+            return _rows(
+                acoustics.list_sensors(
+                    store,
+                    tank_code=args.tank,
+                    status=args.status,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("last_rms_db", "LAST_RMS_DB"),
+                    ("last_reading_on", "LAST_CHECK"),
+                    ("check_overdue", "CHECK_OVERDUE"),
+                    ("calibration_overdue", "CAL_OVERDUE"),
+                    ("open_exceedances", "EXCEEDANCES"),
+                ],
+            )
+        if args.action == "sensor-show":
+            return _one(acoustics.get_sensor(store, args.code, as_of=args.as_of))
+        if args.action == "sensor-status":
+            return _one(
+                acoustics.set_sensor_status(
+                    store,
+                    actor,
+                    args.code,
+                    args.new_status,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "calibrate":
+            return _one(
+                acoustics.record_calibration(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    calibrated_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "reading":
+            return _one(
+                acoustics.record_reading(
+                    store,
+                    actor,
+                    sensor_code=args.sensor,
+                    keeper_code=args.keeper,
+                    rms_db=args.rms_db,
+                    peak_db=args.peak_db,
+                    read_on=args.on,
+                    read_time=args.time,
+                    dominant_source=args.source,
+                    equipment_code=args.equipment,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "readings":
+            return _rows(
+                acoustics.list_readings(
+                    store,
+                    sensor_code=args.sensor,
+                    tank_code=args.tank,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("sensor_code", "SENSOR"),
+                    ("tank_code", "TANK"),
+                    ("read_on", "ON"),
+                    ("read_time", "AT"),
+                    ("rms_db", "RMS_DB"),
+                    ("peak_db", "PEAK_DB"),
+                    ("compliant", "COMPLIANT"),
+                    ("dominant_source", "SOURCE"),
+                ],
+            )
+        if args.action == "exceedances":
+            return _rows(
+                acoustics.list_exceedances(
+                    store,
+                    sensor_code=args.sensor,
+                    tank_code=args.tank,
+                    status=args.status,
+                    severity=args.severity,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("sensor_code", "SENSOR"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("severity", "SEVERITY"),
+                    ("opened_on", "OPENED"),
+                    ("worst_rms_db", "WORST_RMS_DB"),
+                    ("rms_over_db", "RMS_OVER_DB"),
+                    ("reading_count", "READINGS"),
+                    ("age_days", "AGE_DAYS"),
+                ],
+            )
+        if args.action == "acknowledge":
+            return _one(
+                acoustics.acknowledge_exceedance(
+                    store,
+                    actor,
+                    args.exceedance_id,
+                    keeper_code=args.keeper,
+                    acknowledged_on=args.on,
+                )
+            )
+        if args.action == "mitigation-add":
+            return _one(
+                acoustics.add_mitigation(
+                    store,
+                    actor,
+                    args.exceedance_id,
+                    kind=args.kind,
+                    description=args.description,
+                    owner_code=args.owner,
+                    due_on=args.due_on,
+                    cost_cents=args.cost_cents,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "mitigations":
+            return _rows(
+                acoustics.list_mitigations(
+                    store,
+                    exceedance_id=args.exceedance,
+                    status=args.status,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("exceedance_id", "EXCEEDANCE"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("owner_code", "OWNER"),
+                    ("due_on", "DUE"),
+                    ("overdue", "OVERDUE"),
+                ],
+            )
+        if args.action == "mitigation-complete":
+            return _one(
+                acoustics.complete_mitigation(
+                    store,
+                    actor,
+                    args.mitigation_id,
+                    keeper_code=args.keeper,
+                    completed_on=args.on,
+                    cost_cents=args.cost_cents,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "mitigation-cancel":
+            return _one(
+                acoustics.cancel_mitigation(
+                    store, actor, args.mitigation_id, reason=args.reason
+                )
+            )
+        if args.action == "resolve":
+            return _one(
+                acoustics.resolve_exceedance(
+                    store,
+                    actor,
+                    args.exceedance_id,
+                    keeper_code=args.keeper,
+                    mitigation=args.mitigation,
+                    resolved_on=args.on,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                acoustics.due_checks(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("kind", "KIND"),
+                    ("last_reading_on", "LAST_CHECK"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                acoustics.acoustic_report(store, as_of=args.as_of, days=args.days)
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
