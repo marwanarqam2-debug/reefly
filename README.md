@@ -277,6 +277,14 @@ reefly coldchain items --status quarantined
 reefly coldchain decide 1 --decision discard --keeper BEN --reason "thawed through"
 reefly coldchain due
 reefly coldchain report
+reefly acoustic profile-set SEAHORSE --sensitivity very-high --max-rms-db 112 --max-peak-db 140
+reefly acoustic budget REEF-1
+reefly acoustic sensor-create HYD-1 --tank REEF-1 --name "Reef hydrophone"
+reefly acoustic reading --sensor HYD-1 --keeper ANA --rms-db 118 --peak-db 145 --source pump --equipment PUMP-1
+reefly acoustic exceedances --status open
+reefly acoustic mitigation-add 1 --kind isolation-mount --description "Mounts under chiller" --owner ANA --due-on 2026-08-10
+reefly acoustic due
+reefly acoustic report
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.40.0
+
+- Acoustics (schema migration 36): species carry noise profiles
+  (sensitivity class with RMS/peak caps per class, dB re 1 uPa), and
+  a tank's noise budget is derived as the minimum across its
+  resident species, naming the limiting species and any unprofiled
+  residents; tanks with no profiled residents use a documented
+  default budget. Hydrophone/accelerometer/air-microphone sensors
+  sit in tanks on check and calibration intervals; readings are
+  attributed, chronological per sensor, snapshot the budget they
+  were judged against, and may name the life-support equipment
+  responsible (which must actually serve that tank).
+- A non-compliant reading opens or extends one exceedance per
+  sensor, tracking worst levels; 10 dB over the RMS budget or 15 dB
+  over peak is critical. Mitigation actions are owned, dated and
+  costed; a critical exceedance needs a completed mitigation, and
+  every exceedance needs a later compliant reading proving the tank
+  got quieter before it can resolve. Decommissioning a sensor with
+  an unresolved exceedance is refused. `acoustic due` lists overdue
+  checks/calibrations and occupied tanks with no active sensor; the
+  report rolls up compliant percent, exceedance sources and
+  mitigation cost per tank. Import/validate gained acoustic
+  invariants (compliance flags, one open exceedance per sensor,
+  sensitivity caps, exceedance/sensor tank agreement).
+
 ## 0.39.0
 
 - Cold chain monitoring (schema migration 35): storage units
