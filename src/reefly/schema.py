@@ -3824,4 +3824,120 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        37,
+        """
+        CREATE TABLE signs (
+            code TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('species-panel', 'exhibit-panel',
+                                'wayfinding', 'safety', 'interactive',
+                                'donor')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            species_code TEXT REFERENCES species (code),
+            author_code TEXT NOT NULL REFERENCES keepers (code),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'in-review', 'approved',
+                                  'installed', 'damaged', 'missing',
+                                  'retired')),
+            material TEXT NOT NULL DEFAULT '',
+            installed_on TEXT,
+            review_interval_days INTEGER NOT NULL DEFAULT 365
+                CHECK (review_interval_days BETWEEN 30 AND 1825),
+            last_reviewed_on TEXT,
+            next_review_due_on TEXT,
+            claimed_conservation_status TEXT
+                CHECK (claimed_conservation_status IS NULL
+                       OR claimed_conservation_status IN (
+                           'least-concern', 'near-threatened',
+                           'vulnerable', 'endangered',
+                           'critically-endangered', 'extinct-in-wild',
+                           'data-deficient')),
+            claimed_diet TEXT
+                CHECK (claimed_diet IS NULL OR claimed_diet IN (
+                    'herbivore', 'carnivore', 'omnivore',
+                    'planktivore', 'detritivore')),
+            claimed_adult_size_cm REAL
+                CHECK (claimed_adult_size_cm IS NULL
+                       OR claimed_adult_size_cm > 0),
+            qr_url TEXT NOT NULL DEFAULT '',
+            qr_status TEXT NOT NULL DEFAULT 'unchecked'
+                CHECK (qr_status IN ('ok', 'broken', 'unchecked')),
+            qr_last_checked_on TEXT,
+            replacement_cost_cents INTEGER
+                CHECK (replacement_cost_cents IS NULL
+                       OR replacement_cost_cents >= 0),
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (kind != 'species-panel' OR species_code IS NOT NULL),
+            CHECK (status NOT IN ('installed', 'damaged', 'missing')
+                   OR installed_on IS NOT NULL),
+            CHECK (qr_url != '' OR qr_status = 'unchecked')
+        );
+        CREATE INDEX signs_exhibit_idx ON signs (exhibit_code, status);
+        CREATE INDEX signs_tank_idx ON signs (tank_code, status);
+        CREATE INDEX signs_species_idx ON signs (species_code, status);
+        CREATE INDEX signs_review_idx ON signs (status, next_review_due_on);
+
+        CREATE TABLE sign_languages (
+            sign_code TEXT NOT NULL REFERENCES signs (code),
+            language TEXT NOT NULL,
+            translator TEXT NOT NULL DEFAULT '',
+            reviewed_on TEXT,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (sign_code, language)
+        );
+
+        CREATE TABLE sign_reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sign_code TEXT NOT NULL REFERENCES signs (code),
+            reviewer_code TEXT NOT NULL REFERENCES keepers (code),
+            reviewed_on TEXT NOT NULL,
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('accurate', 'needs-update',
+                                   'inaccurate')),
+            findings TEXT NOT NULL DEFAULT '',
+            mismatches TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX sign_reviews_sign_idx
+            ON sign_reviews (sign_code, reviewed_on);
+
+        CREATE TABLE sign_issues (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sign_code TEXT NOT NULL REFERENCES signs (code),
+            reported_by TEXT NOT NULL REFERENCES keepers (code),
+            reported_on TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('damaged', 'missing', 'faded',
+                                'qr-broken', 'wrong-info',
+                                'obstructed')),
+            severity TEXT NOT NULL DEFAULT 'medium'
+                CHECK (severity IN ('low', 'medium', 'high')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'in-progress', 'resolved')),
+            description TEXT NOT NULL DEFAULT '',
+            resolved_by TEXT REFERENCES keepers (code),
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER
+                CHECK (cost_cents IS NULL OR cost_cents >= 0),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'resolved'
+                   OR (resolved_by IS NOT NULL
+                       AND resolved_on IS NOT NULL
+                       AND resolution != ''))
+        );
+        CREATE INDEX sign_issues_sign_idx
+            ON sign_issues (sign_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
