@@ -1034,6 +1034,53 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         WHERE e.tank_code != s.tank_code
         """,
     ),
+    (
+        "sign language edition",
+        """
+        SELECT 'sign ' || s.code || ' is ' || s.status
+            || ' with no language edition'
+        FROM signs s
+        WHERE s.status IN ('approved', 'installed', 'damaged')
+          AND NOT EXISTS (SELECT 1 FROM sign_languages l
+                          WHERE l.sign_code = s.code)
+        """,
+    ),
+    (
+        "sign condition issue",
+        """
+        SELECT 'sign ' || s.code || ' is ' || s.status
+            || ' with no open matching issue'
+        FROM signs s
+        WHERE s.status IN ('damaged', 'missing')
+          AND NOT EXISTS (SELECT 1 FROM sign_issues i
+                          WHERE i.sign_code = s.code
+                            AND i.kind = s.status
+                            AND i.status != 'resolved')
+        """,
+    ),
+    (
+        "sign open QR issue",
+        """
+        SELECT 'sign ' || sign_code || ' has ' || COUNT(*)
+            || ' open QR issues'
+        FROM sign_issues
+        WHERE kind = 'qr-broken' AND status != 'resolved'
+        GROUP BY sign_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "sign tank exhibit",
+        """
+        SELECT 'sign ' || s.code || ' names exhibit ' || s.exhibit_code
+            || ' but tank ' || s.tank_code || ' is in '
+            || t.exhibit_code
+        FROM signs s
+        JOIN tanks t ON t.code = s.tank_code
+        WHERE s.exhibit_code IS NOT NULL
+          AND s.exhibit_code != t.exhibit_code
+        """,
+    ),
 )
 
 

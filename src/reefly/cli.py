@@ -46,6 +46,7 @@ from reefly import (
     retail,
     safety,
     seawater,
+    signage,
     species,
     specimens,
     tanks,
@@ -3221,6 +3222,95 @@ def build_parser() -> argparse.ArgumentParser:
     report = acoustic_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
+
+    sign_cmd = sub.add_parser(
+        "sign", help="signage: panels, accuracy review, condition issues"
+    )
+    sign_sub = sign_cmd.add_subparsers(dest="action", required=True)
+    create = sign_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--title", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--author", required=True)
+    create.add_argument("--exhibit")
+    create.add_argument("--tank")
+    create.add_argument("--species")
+    create.add_argument("--material", default="")
+    create.add_argument("--review-interval-days", type=int, default=365)
+    create.add_argument("--claimed-conservation-status")
+    create.add_argument("--claimed-diet")
+    create.add_argument("--claimed-adult-size-cm", type=float)
+    create.add_argument("--qr-url", default="")
+    create.add_argument("--replacement-cost-cents", type=int)
+    create.add_argument("--notes", default="")
+    listing = sign_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--kind")
+    listing.add_argument("--exhibit")
+    listing.add_argument("--tank")
+    listing.add_argument("--species")
+    listing.add_argument("--as-of")
+    show = sign_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    claims = sign_sub.add_parser("claims")
+    claims.add_argument("code")
+    claims.add_argument("--claimed-conservation-status")
+    claims.add_argument("--claimed-diet")
+    claims.add_argument("--claimed-adult-size-cm", type=float)
+    language_add = sign_sub.add_parser("language-add")
+    language_add.add_argument("code")
+    language_add.add_argument("--language", required=True)
+    language_add.add_argument("--translator", default="")
+    language_add.add_argument("--reviewed-on")
+    language_remove = sign_sub.add_parser("language-remove")
+    language_remove.add_argument("code")
+    language_remove.add_argument("--language", required=True)
+    status = sign_sub.add_parser("status")
+    status.add_argument("code")
+    status.add_argument("new_status")
+    status.add_argument("--keeper")
+    status.add_argument("--on")
+    status.add_argument("--reason", default="")
+    review = sign_sub.add_parser("review")
+    review.add_argument("code")
+    review.add_argument("--reviewer", required=True)
+    review.add_argument("--outcome", required=True)
+    review.add_argument("--on")
+    review.add_argument("--findings", default="")
+    reviews = sign_sub.add_parser("reviews")
+    reviews.add_argument("--sign")
+    reviews.add_argument("--limit", type=int, default=50)
+    issue = sign_sub.add_parser("issue")
+    issue.add_argument("code")
+    issue.add_argument("--kind", required=True)
+    issue.add_argument("--reporter", required=True)
+    issue.add_argument("--on")
+    issue.add_argument("--severity", default="medium")
+    issue.add_argument("--description", default="")
+    issues = sign_sub.add_parser("issues")
+    issues.add_argument("--sign")
+    issues.add_argument("--status")
+    issues.add_argument("--kind")
+    issues.add_argument("--severity")
+    issues.add_argument("--as-of")
+    issue_start = sign_sub.add_parser("issue-start")
+    issue_start.add_argument("issue_id", type=int)
+    issue_resolve = sign_sub.add_parser("issue-resolve")
+    issue_resolve.add_argument("issue_id", type=int)
+    issue_resolve.add_argument("--keeper", required=True)
+    issue_resolve.add_argument("--resolution", required=True)
+    issue_resolve.add_argument("--on")
+    issue_resolve.add_argument("--cost-cents", type=int)
+    qr_check = sign_sub.add_parser("qr-check")
+    qr_check.add_argument("code")
+    qr_check.add_argument("--keeper", required=True)
+    qr_check.add_argument("--result", required=True, choices=["ok", "broken"])
+    qr_check.add_argument("--on")
+    due = sign_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = sign_sub.add_parser("report")
+    report.add_argument("--as-of")
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -9982,6 +10072,187 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 acoustics.acoustic_report(store, as_of=args.as_of, days=args.days)
             )
+    if command == "sign":
+        if args.action == "create":
+            return _one(
+                signage.create_sign(
+                    store,
+                    actor,
+                    code=args.code,
+                    title=args.title,
+                    kind=args.kind,
+                    author_code=args.author,
+                    exhibit_code=args.exhibit,
+                    tank_code=args.tank,
+                    species_code=args.species,
+                    material=args.material,
+                    review_interval_days=args.review_interval_days,
+                    claimed_conservation_status=(args.claimed_conservation_status),
+                    claimed_diet=args.claimed_diet,
+                    claimed_adult_size_cm=args.claimed_adult_size_cm,
+                    qr_url=args.qr_url,
+                    replacement_cost_cents=args.replacement_cost_cents,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                signage.list_signs(
+                    store,
+                    status=args.status,
+                    kind=args.kind,
+                    exhibit_code=args.exhibit,
+                    tank_code=args.tank,
+                    species_code=args.species,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("tank_code", "TANK"),
+                    ("species_code", "SPECIES"),
+                    ("next_review_due_on", "REVIEW_DUE"),
+                    ("review_overdue", "OVERDUE"),
+                    ("open_issues", "ISSUES"),
+                ],
+            )
+        if args.action == "show":
+            return _one(signage.get_sign(store, args.code, as_of=args.as_of))
+        if args.action == "claims":
+            return _one(
+                signage.update_claims(
+                    store,
+                    actor,
+                    args.code,
+                    claimed_conservation_status=(args.claimed_conservation_status),
+                    claimed_diet=args.claimed_diet,
+                    claimed_adult_size_cm=args.claimed_adult_size_cm,
+                )
+            )
+        if args.action == "language-add":
+            return _one(
+                signage.add_language(
+                    store,
+                    actor,
+                    args.code,
+                    language=args.language,
+                    translator=args.translator,
+                    reviewed_on=args.reviewed_on,
+                )
+            )
+        if args.action == "language-remove":
+            return _one(
+                signage.remove_language(store, actor, args.code, language=args.language)
+            )
+        if args.action == "status":
+            return _one(
+                signage.set_sign_status(
+                    store,
+                    actor,
+                    args.code,
+                    args.new_status,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "review":
+            return _one(
+                signage.review_sign(
+                    store,
+                    actor,
+                    args.code,
+                    reviewer_code=args.reviewer,
+                    outcome=args.outcome,
+                    reviewed_on=args.on,
+                    findings=args.findings,
+                )
+            )
+        if args.action == "reviews":
+            return _rows(
+                signage.list_reviews(store, sign_code=args.sign, limit=args.limit),
+                [
+                    ("id", "ID"),
+                    ("sign_code", "SIGN"),
+                    ("reviewed_on", "ON"),
+                    ("outcome", "OUTCOME"),
+                    ("reviewer_code", "REVIEWER"),
+                ],
+            )
+        if args.action == "issue":
+            return _one(
+                signage.report_issue(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    reporter_code=args.reporter,
+                    reported_on=args.on,
+                    severity=args.severity,
+                    description=args.description,
+                )
+            )
+        if args.action == "issues":
+            return _rows(
+                signage.list_issues(
+                    store,
+                    sign_code=args.sign,
+                    status=args.status,
+                    kind=args.kind,
+                    severity=args.severity,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("sign_code", "SIGN"),
+                    ("kind", "KIND"),
+                    ("severity", "SEVERITY"),
+                    ("status", "STATUS"),
+                    ("reported_on", "REPORTED"),
+                    ("age_days", "AGE_DAYS"),
+                ],
+            )
+        if args.action == "issue-start":
+            return _one(signage.start_issue(store, actor, args.issue_id))
+        if args.action == "issue-resolve":
+            return _one(
+                signage.resolve_issue(
+                    store,
+                    actor,
+                    args.issue_id,
+                    keeper_code=args.keeper,
+                    resolution=args.resolution,
+                    resolved_on=args.on,
+                    cost_cents=args.cost_cents,
+                )
+            )
+        if args.action == "qr-check":
+            return _one(
+                signage.check_qr(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    ok=args.result == "ok",
+                    checked_on=args.on,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                signage.due_signs(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("exhibit_code", "EXHIBIT"),
+                    ("next_review_due_on", "REVIEW_DUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(signage.signage_report(store, as_of=args.as_of))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
