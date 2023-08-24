@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.41.0
+
+- Signage (schema migration 37): interpretive panels move draft ->
+  in-review -> approved -> installed. Approval needs a language
+  edition, an approver who is not the author, and printed claims
+  (conservation status, diet, adult size within 20%) that agree with
+  the linked species profile -- the accuracy check is mechanical, and
+  claims are editable only before printing. Wayfinding/safety signs
+  need a placement; a tank placement derives its exhibit and a
+  mismatched exhibit is refused.
+- Installed signs review on an interval; an inaccurate review opens
+  a high-severity wrong-info issue and pulls the next review in to
+  thirty days (needs-update caps at ninety), and a review cannot
+  call a sign accurate while its claims disagree with the profile.
+  Condition issues (damaged, missing, faded, QR-broken, wrong-info,
+  obstructed) move damaged/missing signs to that state until the
+  issue resolves; QR checks open one deduplicated issue and mark
+  the sign broken until fixed. `sign due` lists overdue reviews,
+  stale/broken QR codes and claim drift; the report derives species
+  and tank panel coverage from the resident collection, language
+  editions, open issues and replacement-cost exposure.
+  Import/validate gained signage invariants (language editions on
+  approved signs, condition state backed by an open issue, one open
+  QR issue per sign, sign/tank exhibit agreement).
+
 ## 0.40.0
 
 - Acoustics (schema migration 36): species carry noise profiles

@@ -285,6 +285,16 @@ reefly acoustic exceedances --status open
 reefly acoustic mitigation-add 1 --kind isolation-mount --description "Mounts under chiller" --owner ANA --due-on 2026-08-10
 reefly acoustic due
 reefly acoustic report
+reefly sign create SIGN-CLOWN --title "Ocellaris Clownfish" --kind species-panel --author ANA --tank REEF-1 --species CLOWN --claimed-conservation-status least-concern --claimed-diet omnivore --claimed-adult-size-cm 11 --qr-url https://example.org/clownfish
+reefly sign language-add SIGN-CLOWN --language en
+reefly sign status SIGN-CLOWN in-review
+reefly sign status SIGN-CLOWN approved --keeper BEN
+reefly sign status SIGN-CLOWN installed
+reefly sign review SIGN-CLOWN --reviewer BEN --outcome accurate
+reefly sign issue SIGN-CLOWN --kind damaged --reporter ANA --severity high --description "cracked acrylic"
+reefly sign issues --status open
+reefly sign due
+reefly sign report
 reefly digest today
 reefly digest week --days 7
 reefly health
