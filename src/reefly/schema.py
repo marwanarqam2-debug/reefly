@@ -3940,4 +3940,109 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        38,
+        """
+        CREATE TABLE chemicals (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            hazard_class TEXT NOT NULL
+                CHECK (hazard_class IN ('corrosive-acid',
+                                        'corrosive-alkali',
+                                        'oxidiser', 'flammable',
+                                        'toxic', 'environmental',
+                                        'general')),
+            signal_word TEXT NOT NULL DEFAULT 'warning'
+                CHECK (signal_word IN ('danger', 'warning', 'none')),
+            unit TEXT NOT NULL CHECK (unit IN ('litre', 'kg')),
+            ppe TEXT NOT NULL DEFAULT '',
+            sds_reference TEXT NOT NULL DEFAULT '',
+            sds_reviewed_on TEXT,
+            sds_review_interval_days INTEGER NOT NULL DEFAULT 365
+                CHECK (sds_review_interval_days BETWEEN 30 AND 1825),
+            max_storage_temp_c REAL,
+            reorder_level REAL NOT NULL DEFAULT 0
+                CHECK (reorder_level >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE chemical_storage_areas (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT '',
+            ventilated INTEGER NOT NULL DEFAULT 0
+                CHECK (ventilated IN (0, 1)),
+            bunded INTEGER NOT NULL DEFAULT 0
+                CHECK (bunded IN (0, 1)),
+            max_temp_c REAL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'closed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE chemical_containers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chemical_code TEXT NOT NULL REFERENCES chemicals (code),
+            area_code TEXT NOT NULL
+                REFERENCES chemical_storage_areas (code),
+            label TEXT NOT NULL DEFAULT '',
+            initial_quantity REAL NOT NULL CHECK (initial_quantity > 0),
+            quantity REAL NOT NULL CHECK (quantity >= 0),
+            received_on TEXT NOT NULL,
+            expires_on TEXT,
+            opened_on TEXT,
+            status TEXT NOT NULL DEFAULT 'in-stock'
+                CHECK (status IN ('in-stock', 'in-use', 'empty',
+                                  'quarantined', 'disposed')),
+            supplier TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER
+                CHECK (cost_cents IS NULL OR cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (quantity <= initial_quantity),
+            CHECK (expires_on IS NULL OR expires_on > received_on),
+            CHECK (opened_on IS NULL OR opened_on >= received_on),
+            CHECK (status NOT IN ('empty', 'disposed') OR quantity = 0)
+        );
+        CREATE INDEX chemical_containers_chemical_idx
+            ON chemical_containers (chemical_code, status);
+        CREATE INDEX chemical_containers_area_idx
+            ON chemical_containers (area_code, status);
+
+        CREATE TABLE chemical_movements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            container_id INTEGER NOT NULL
+                REFERENCES chemical_containers (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('dispense', 'return', 'transfer',
+                                'dispose', 'spill', 'count')),
+            quantity REAL NOT NULL CHECK (quantity >= 0),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            moved_on TEXT NOT NULL,
+            tank_code TEXT REFERENCES tanks (code),
+            equipment_code TEXT REFERENCES equipment (code),
+            to_area_code TEXT REFERENCES chemical_storage_areas (code),
+            incident_id INTEGER REFERENCES incidents (id),
+            method TEXT NOT NULL DEFAULT '',
+            variance REAL,
+            reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind != 'transfer' OR to_area_code IS NOT NULL),
+            CHECK (kind != 'spill' OR incident_id IS NOT NULL)
+        );
+        CREATE INDEX chemical_movements_container_idx
+            ON chemical_movements (container_id, moved_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
