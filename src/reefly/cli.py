@@ -21,6 +21,7 @@ from reefly import (
     biosecurity,
     breeding,
     census,
+    chemicals,
     coldchain,
     collection,
     compliance,
@@ -3311,6 +3312,122 @@ def build_parser() -> argparse.ArgumentParser:
     due.add_argument("--as-of")
     report = sign_sub.add_parser("report")
     report.add_argument("--as-of")
+
+    chemical_cmd = sub.add_parser(
+        "chemical", help="chemicals: hazmat inventory, segregation, spills"
+    )
+    chemical_sub = chemical_cmd.add_subparsers(dest="action", required=True)
+    create = chemical_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--hazard-class", required=True)
+    create.add_argument("--unit", required=True)
+    create.add_argument("--signal-word", default="warning")
+    create.add_argument("--ppe", default="")
+    create.add_argument("--sds-reference", default="")
+    create.add_argument("--sds-reviewed-on")
+    create.add_argument("--sds-review-interval-days", type=int, default=365)
+    create.add_argument("--max-storage-temp-c", type=float)
+    create.add_argument("--reorder-level", type=float, default=0)
+    create.add_argument("--notes", default="")
+    listing = chemical_sub.add_parser("list")
+    listing.add_argument("--hazard-class")
+    listing.add_argument("--status")
+    listing.add_argument("--as-of")
+    show = chemical_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    sds = chemical_sub.add_parser("sds-review")
+    sds.add_argument("code")
+    sds.add_argument("--keeper", required=True)
+    sds.add_argument("--on")
+    sds.add_argument("--sds-reference", default="")
+    retire = chemical_sub.add_parser("retire")
+    retire.add_argument("code")
+    retire.add_argument("--reason", required=True)
+    area_create = chemical_sub.add_parser("area-create")
+    area_create.add_argument("code")
+    area_create.add_argument("--name", required=True)
+    area_create.add_argument("--location", default="")
+    area_create.add_argument("--ventilated", action="store_true")
+    area_create.add_argument("--bunded", action="store_true")
+    area_create.add_argument("--max-temp-c", type=float)
+    area_create.add_argument("--notes", default="")
+    areas = chemical_sub.add_parser("areas")
+    areas.add_argument("--status")
+    area_close = chemical_sub.add_parser("area-close")
+    area_close.add_argument("code")
+    area_close.add_argument("--reason", required=True)
+    receive = chemical_sub.add_parser("receive")
+    receive.add_argument("--chemical", required=True)
+    receive.add_argument("--area", required=True)
+    receive.add_argument("--quantity", type=float, required=True)
+    receive.add_argument("--on")
+    receive.add_argument("--expires-on")
+    receive.add_argument("--label", default="")
+    receive.add_argument("--supplier", default="")
+    receive.add_argument("--cost-cents", type=int)
+    receive.add_argument("--notes", default="")
+    containers = chemical_sub.add_parser("containers")
+    containers.add_argument("--chemical")
+    containers.add_argument("--area")
+    containers.add_argument("--status")
+    containers.add_argument("--as-of")
+    container_show = chemical_sub.add_parser("container-show")
+    container_show.add_argument("container_id", type=int)
+    container_show.add_argument("--as-of")
+    dispense = chemical_sub.add_parser("dispense")
+    dispense.add_argument("container_id", type=int)
+    dispense.add_argument("--keeper", required=True)
+    dispense.add_argument("--quantity", type=float, required=True)
+    dispense.add_argument("--on")
+    dispense.add_argument("--tank")
+    dispense.add_argument("--equipment")
+    dispense.add_argument("--notes", default="")
+    give_back = chemical_sub.add_parser("return")
+    give_back.add_argument("container_id", type=int)
+    give_back.add_argument("--keeper", required=True)
+    give_back.add_argument("--quantity", type=float, required=True)
+    give_back.add_argument("--on")
+    give_back.add_argument("--notes", default="")
+    transfer = chemical_sub.add_parser("transfer")
+    transfer.add_argument("container_id", type=int)
+    transfer.add_argument("--keeper", required=True)
+    transfer.add_argument("--to-area", required=True)
+    transfer.add_argument("--on")
+    transfer.add_argument("--notes", default="")
+    dispose = chemical_sub.add_parser("dispose")
+    dispose.add_argument("container_id", type=int)
+    dispose.add_argument("--keeper", required=True)
+    dispose.add_argument("--method", required=True)
+    dispose.add_argument("--on")
+    dispose.add_argument("--reason", default="")
+    spill = chemical_sub.add_parser("spill")
+    spill.add_argument("container_id", type=int)
+    spill.add_argument("--keeper", required=True)
+    spill.add_argument("--quantity", type=float, required=True)
+    spill.add_argument("--on")
+    spill.add_argument("--description", default="")
+    clear = chemical_sub.add_parser("clear-quarantine")
+    clear.add_argument("container_id", type=int)
+    clear.add_argument("--keeper", required=True)
+    clear.add_argument("--reason", required=True)
+    count = chemical_sub.add_parser("count")
+    count.add_argument("container_id", type=int)
+    count.add_argument("--keeper", required=True)
+    count.add_argument("--counted", type=float, required=True)
+    count.add_argument("--on")
+    count.add_argument("--reason", default="")
+    movements = chemical_sub.add_parser("movements")
+    movements.add_argument("--container", type=int)
+    movements.add_argument("--chemical")
+    movements.add_argument("--kind")
+    movements.add_argument("--limit", type=int, default=50)
+    due = chemical_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = chemical_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
 
     digest_cmd = sub.add_parser("digest", help="operations digest")
     digest_cmd.add_argument("--date")
@@ -10253,6 +10370,247 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(signage.signage_report(store, as_of=args.as_of))
+    if command == "chemical":
+        if args.action == "create":
+            return _one(
+                chemicals.create_chemical(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    hazard_class=args.hazard_class,
+                    unit=args.unit,
+                    signal_word=args.signal_word,
+                    ppe=args.ppe,
+                    sds_reference=args.sds_reference,
+                    sds_reviewed_on=args.sds_reviewed_on,
+                    sds_review_interval_days=args.sds_review_interval_days,
+                    max_storage_temp_c=args.max_storage_temp_c,
+                    reorder_level=args.reorder_level,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                chemicals.list_chemicals(
+                    store,
+                    hazard_class=args.hazard_class,
+                    status=args.status,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("hazard_class", "HAZARD"),
+                    ("unit", "UNIT"),
+                    ("on_hand", "ON_HAND"),
+                    ("containers_on_site", "CONTAINERS"),
+                    ("below_reorder", "BELOW_REORDER"),
+                    ("sds_overdue", "SDS_OVERDUE"),
+                ],
+            )
+        if args.action == "show":
+            return _one(chemicals.get_chemical(store, args.code, as_of=args.as_of))
+        if args.action == "sds-review":
+            return _one(
+                chemicals.record_sds_review(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    reviewed_on=args.on,
+                    sds_reference=args.sds_reference,
+                )
+            )
+        if args.action == "retire":
+            return _one(
+                chemicals.retire_chemical(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "area-create":
+            return _one(
+                chemicals.create_area(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    location=args.location,
+                    ventilated=args.ventilated,
+                    bunded=args.bunded,
+                    max_temp_c=args.max_temp_c,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "areas":
+            return _rows(
+                chemicals.list_areas(store, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("status", "STATUS"),
+                    ("ventilated", "VENTILATED"),
+                    ("bunded", "BUNDED"),
+                    ("containers", "CONTAINERS"),
+                ],
+            )
+        if args.action == "area-close":
+            return _one(
+                chemicals.close_area(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "receive":
+            return _one(
+                chemicals.receive_container(
+                    store,
+                    actor,
+                    chemical_code=args.chemical,
+                    area_code=args.area,
+                    quantity=args.quantity,
+                    received_on=args.on,
+                    expires_on=args.expires_on,
+                    label=args.label,
+                    supplier=args.supplier,
+                    cost_cents=args.cost_cents,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "containers":
+            return _rows(
+                chemicals.list_containers(
+                    store,
+                    chemical_code=args.chemical,
+                    area_code=args.area,
+                    status=args.status,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("id", "ID"),
+                    ("chemical_code", "CHEMICAL"),
+                    ("area_code", "AREA"),
+                    ("quantity", "QTY"),
+                    ("unit", "UNIT"),
+                    ("status", "STATUS"),
+                    ("expires_on", "EXPIRES"),
+                    ("expired", "EXPIRED"),
+                ],
+            )
+        if args.action == "container-show":
+            return _one(
+                chemicals.get_container(store, args.container_id, as_of=args.as_of)
+            )
+        if args.action == "dispense":
+            return _one(
+                chemicals.dispense(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    quantity=args.quantity,
+                    moved_on=args.on,
+                    tank_code=args.tank,
+                    equipment_code=args.equipment,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "return":
+            return _one(
+                chemicals.return_to_container(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    quantity=args.quantity,
+                    moved_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "transfer":
+            return _one(
+                chemicals.transfer_container(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    to_area_code=args.to_area,
+                    moved_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "dispose":
+            return _one(
+                chemicals.dispose_container(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    method=args.method,
+                    moved_on=args.on,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "spill":
+            return _one(
+                chemicals.record_spill(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    quantity=args.quantity,
+                    moved_on=args.on,
+                    description=args.description,
+                )
+            )
+        if args.action == "clear-quarantine":
+            return _one(
+                chemicals.clear_quarantine(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "count":
+            return _one(
+                chemicals.count_container(
+                    store,
+                    actor,
+                    args.container_id,
+                    keeper_code=args.keeper,
+                    counted_quantity=args.counted,
+                    moved_on=args.on,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "movements":
+            return _rows(
+                chemicals.list_movements(
+                    store,
+                    container_id=args.container,
+                    chemical_code=args.chemical,
+                    kind=args.kind,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("container_id", "CONTAINER"),
+                    ("chemical_code", "CHEMICAL"),
+                    ("kind", "KIND"),
+                    ("quantity", "QTY"),
+                    ("keeper_code", "KEEPER"),
+                    ("moved_on", "ON"),
+                ],
+            )
+        if args.action == "due":
+            return _rows(
+                chemicals.due_chemicals(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("hazard_class", "HAZARD"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                chemicals.chemical_report(store, as_of=args.as_of, days=args.days)
+            )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 

@@ -1081,6 +1081,61 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
           AND s.exhibit_code != t.exhibit_code
         """,
     ),
+    (
+        "chemical segregation",
+        """
+        SELECT 'area ' || a.area_code || ' holds incompatible '
+            || a.hazard_class || ' and ' || b.hazard_class
+        FROM (SELECT DISTINCT cc.area_code, c.hazard_class
+              FROM chemical_containers cc
+              JOIN chemicals c ON c.code = cc.chemical_code
+              WHERE cc.status IN ('in-stock', 'in-use', 'quarantined')) a
+        JOIN (SELECT DISTINCT cc.area_code, c.hazard_class
+              FROM chemical_containers cc
+              JOIN chemicals c ON c.code = cc.chemical_code
+              WHERE cc.status IN ('in-stock', 'in-use', 'quarantined')) b
+          ON b.area_code = a.area_code AND a.hazard_class < b.hazard_class
+        WHERE (a.hazard_class = 'corrosive-acid'
+               AND b.hazard_class IN ('corrosive-alkali', 'flammable',
+                                      'oxidiser'))
+           OR (a.hazard_class = 'flammable'
+               AND b.hazard_class = 'oxidiser')
+        """,
+    ),
+    (
+        "chemical expired dispense",
+        """
+        SELECT 'movement ' || m.id || ' dispensed container '
+            || m.container_id || ' on ' || m.moved_on
+            || ' after it expired on ' || cc.expires_on
+        FROM chemical_movements m
+        JOIN chemical_containers cc ON cc.id = m.container_id
+        WHERE m.kind = 'dispense' AND cc.expires_on IS NOT NULL
+          AND m.moved_on > cc.expires_on
+        """,
+    ),
+    (
+        "chemical container quantity",
+        """
+        SELECT 'container ' || id || ' is ' || status || ' holding '
+            || quantity || ' of ' || initial_quantity
+        FROM chemical_containers
+        WHERE quantity > initial_quantity
+           OR (status IN ('empty', 'disposed') AND quantity != 0)
+        """,
+    ),
+    (
+        "chemical drain disposal",
+        """
+        SELECT 'movement ' || m.id || ' sent ' || c.hazard_class
+            || ' chemical ' || c.code || ' to drain'
+        FROM chemical_movements m
+        JOIN chemical_containers cc ON cc.id = m.container_id
+        JOIN chemicals c ON c.code = cc.chemical_code
+        WHERE m.kind = 'dispose' AND m.method = 'diluted-drain'
+          AND c.hazard_class != 'general'
+        """,
+    ),
 )
 
 
