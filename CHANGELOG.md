@@ -3,6 +3,32 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.42.0
+
+- Chemicals (schema migration 38): hazardous inventory as containers
+  in storage areas. Chemicals carry hazard class, signal word (a
+  corrosive/toxic may not claim 'none'), PPE, SDS reference with a
+  review interval, maximum storage temperature and reorder level;
+  areas declare ventilation, bunding and maximum temperature.
+  Receiving or transferring a container checks segregation against
+  what already lives in the area (acids away from alkalis, oxidisers
+  and flammables; oxidisers away from flammables), facility rules
+  (flammables/toxics ventilated, corrosives/toxics/oxidisers bunded)
+  and temperature limits, re-checked inside the write transaction.
+- Dispensing is attributed and may name the tank or equipment;
+  expired or quarantined stock refuses, returns cannot exceed the
+  received quantity, and disposal needs a method with drain disposal
+  restricted to general-class chemicals. A spill decrements the
+  container, quarantines the remainder until a keeper clears it, and
+  raises a linked chemical-spill safety incident with severity from
+  hazard class and quantity. Physical counts reconcile with a
+  variance reason required over ten percent. `chemical due` lists
+  overdue SDS reviews, below-reorder chemicals, expiring/expired and
+  quarantined containers; the report rolls up on-hand by hazard
+  class and movements by kind. Import/validate gained chemical
+  invariants (segregation, expired dispensing, container quantities,
+  drain disposal).
+
 ## 0.41.0
 
 - Signage (schema migration 37): interpretive panels move draft ->

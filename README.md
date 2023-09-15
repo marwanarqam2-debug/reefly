@@ -295,6 +295,15 @@ reefly sign issue SIGN-CLOWN --kind damaged --reporter ANA --severity high --des
 reefly sign issues --status open
 reefly sign due
 reefly sign report
+reefly chemical area-create STORE-A --name "Acid store" --ventilated --bunded --max-temp-c 25
+reefly chemical create HCL --name "Hydrochloric acid 10%" --hazard-class corrosive-acid --unit litre --signal-word danger --sds-reviewed-on 2026-08-03 --reorder-level 5
+reefly chemical receive --chemical HCL --area STORE-A --quantity 20 --expires-on 2027-08-03
+reefly chemical dispense 1 --keeper ANA --quantity 2.5 --tank REEF-1
+reefly chemical spill 1 --keeper ANA --quantity 6 --description "drum knocked over"
+reefly chemical clear-quarantine 1 --keeper BEN --reason "inspected, drum sound"
+reefly chemical count 1 --keeper ANA --counted 11 --reason "decanting losses"
+reefly chemical due
+reefly chemical report
 reefly digest today
 reefly digest week --days 7
 reefly health
