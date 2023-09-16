@@ -4045,4 +4045,132 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        39,
+        """
+        CREATE TABLE pest_profiles (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('rodent', 'insect', 'arachnid',
+                                    'bird', 'mollusc', 'other')),
+            risk TEXT NOT NULL DEFAULT 'medium'
+                CHECK (risk IN ('low', 'medium', 'high')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE pest_zones (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            sensitivity TEXT NOT NULL
+                CHECK (sensitivity IN ('animal-area', 'food-area',
+                                       'public', 'back-of-house',
+                                       'plant-room')),
+            location TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'closed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX pest_zones_exhibit_idx
+            ON pest_zones (exhibit_code, status);
+
+        CREATE TABLE pest_monitors (
+            code TEXT PRIMARY KEY,
+            zone_code TEXT NOT NULL REFERENCES pest_zones (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('snap-trap', 'live-trap', 'glue-board',
+                                'bait-station', 'pheromone-trap',
+                                'light-trap')),
+            installed_on TEXT NOT NULL,
+            check_interval_days INTEGER NOT NULL DEFAULT 14
+                CHECK (check_interval_days BETWEEN 1 AND 90),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'removed')),
+            removed_on TEXT,
+            removal_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'removed'
+                   OR (removed_on IS NOT NULL AND removal_reason != ''))
+        );
+        CREATE INDEX pest_monitors_zone_idx
+            ON pest_monitors (zone_code, status);
+
+        CREATE TABLE pest_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            monitor_code TEXT NOT NULL REFERENCES pest_monitors (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            inspected_on TEXT NOT NULL,
+            result TEXT NOT NULL
+                CHECK (result IN ('clear', 'catch', 'activity',
+                                  'damaged', 'missing')),
+            catch_count INTEGER NOT NULL DEFAULT 0
+                CHECK (catch_count >= 0),
+            pest_code TEXT REFERENCES pest_profiles (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (result != 'catch'
+                   OR (catch_count >= 1 AND pest_code IS NOT NULL)),
+            CHECK (result = 'catch' OR catch_count = 0)
+        );
+        CREATE INDEX pest_inspections_monitor_idx
+            ON pest_inspections (monitor_code, inspected_on);
+
+        CREATE TABLE pest_sightings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES pest_zones (code),
+            pest_code TEXT REFERENCES pest_profiles (code),
+            reported_by TEXT NOT NULL REFERENCES keepers (code),
+            reported_on TEXT NOT NULL,
+            severity TEXT NOT NULL DEFAULT 'medium'
+                CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'actioned', 'closed')),
+            closed_by TEXT REFERENCES keepers (code),
+            closed_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (closed_by IS NOT NULL AND closed_on IS NOT NULL
+                       AND resolution != ''))
+        );
+        CREATE INDEX pest_sightings_zone_idx
+            ON pest_sightings (zone_code, status);
+
+        CREATE TABLE pest_treatments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES pest_zones (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            treated_on TEXT NOT NULL,
+            method TEXT NOT NULL
+                CHECK (method IN ('baiting', 'spraying', 'fumigation',
+                                  'proofing', 'trapping', 'sanitation')),
+            chemical_code TEXT REFERENCES chemicals (code),
+            sighting_id INTEGER REFERENCES pest_sightings (id),
+            area_closed INTEGER NOT NULL DEFAULT 0
+                CHECK (area_closed IN (0, 1)),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (method NOT IN ('spraying', 'fumigation')
+                   OR chemical_code IS NOT NULL),
+            CHECK (method IN ('baiting', 'spraying', 'fumigation')
+                   OR chemical_code IS NULL)
+        );
+        CREATE INDEX pest_treatments_zone_idx
+            ON pest_treatments (zone_code, treated_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
