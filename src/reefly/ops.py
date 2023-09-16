@@ -1136,6 +1136,65 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
           AND c.hazard_class != 'general'
         """,
     ),
+    (
+        "pest inspection catch",
+        """
+        SELECT 'inspection ' || id || ' is ' || result || ' with catch '
+            || catch_count || ' pest ' || COALESCE(pest_code, 'none')
+        FROM pest_inspections
+        WHERE (result = 'catch'
+               AND (catch_count < 1 OR pest_code IS NULL))
+           OR (result != 'catch' AND catch_count != 0)
+           OR (result IN ('damaged', 'missing')
+               AND pest_code IS NOT NULL)
+        """,
+    ),
+    (
+        "pest sighting closure",
+        """
+        SELECT 'sighting ' || id || ' closed by '
+            || COALESCE(closed_by, 'nobody') || ' on '
+            || COALESCE(closed_on, 'never') || ' reported '
+            || reported_on || ' by ' || reported_by
+        FROM pest_sightings
+        WHERE (status = 'closed'
+               AND (closed_by IS NULL OR closed_on IS NULL
+                    OR resolution = '' OR closed_on < reported_on
+                    OR (severity IN ('high', 'critical')
+                        AND closed_by = reported_by)))
+           OR (status != 'closed' AND closed_on IS NOT NULL)
+        """,
+    ),
+    (
+        "pest treatment chemical",
+        """
+        SELECT 'treatment ' || t.id || ' (' || t.method || ') names '
+            || COALESCE(t.chemical_code, 'no chemical')
+        FROM pest_treatments t
+        LEFT JOIN chemicals c ON c.code = t.chemical_code
+        WHERE (t.method IN ('spraying', 'fumigation')
+               AND t.chemical_code IS NULL)
+           OR (t.method IN ('proofing', 'trapping', 'sanitation')
+               AND t.chemical_code IS NOT NULL)
+           OR (t.chemical_code IS NOT NULL
+               AND c.hazard_class NOT IN ('toxic', 'environmental',
+                                          'general'))
+        """,
+    ),
+    (
+        "pest monitor inspection window",
+        """
+        SELECT 'inspection ' || i.id || ' on ' || i.inspected_on
+            || ' is outside monitor ' || m.code || ' life '
+            || m.installed_on || ' to '
+            || COALESCE(m.removed_on, 'present')
+        FROM pest_inspections i
+        JOIN pest_monitors m ON m.code = i.monitor_code
+        WHERE i.inspected_on < m.installed_on
+           OR (m.removed_on IS NOT NULL
+               AND i.inspected_on > m.removed_on)
+        """,
+    ),
 )
 
 
