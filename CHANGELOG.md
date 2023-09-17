@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.43.0
+
+- Pest management (schema migration 39): integrated pest management
+  as profiles, sensitivity-zoned areas, deployed monitors, sightings
+  and treatments. Monitors (snap/live traps, glue boards, bait
+  stations, pheromone/light traps) are inspected chronologically by
+  active keepers and the result must agree with the catch count -- a
+  catch names the pest, clear/activity/damaged/missing caught
+  nothing, and a damaged or missing monitor stays due until seen
+  whole or removed. Zones cannot close with monitors deployed or
+  sightings open; profiles cannot retire with open sightings.
+- Sightings carry severity response windows (critical same-day,
+  high two days, medium a week, low a fortnight) and closing a high
+  or critical sighting needs a keeper other than the reporter.
+  Treatments respect the animals: spraying/fumigating an animal or
+  food area needs the area closed and its exhibit not open, must
+  name an active toxic/environmental/general chemical from the
+  hazmat register, baiting needs a bait station in the zone, and
+  proofing/sanitation/trapping may not claim a chemical. A treatment
+  linked to a sighting marks it actioned. `pest due` lists overdue
+  checks, damaged monitors, ageing sightings and unmonitored zones;
+  the report rolls up catches, catch rate and treatments.
+  Import/validate gained pest invariants (catch arithmetic, sighting
+  closure, treatment chemicals, monitor inspection windows).
+
 ## 0.42.0
 
 - Chemicals (schema migration 38): hazardous inventory as containers

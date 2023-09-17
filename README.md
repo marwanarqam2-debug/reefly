@@ -304,6 +304,14 @@ reefly chemical clear-quarantine 1 --keeper BEN --reason "inspected, drum sound"
 reefly chemical count 1 --keeper ANA --counted 11 --reason "decanting losses"
 reefly chemical due
 reefly chemical report
+reefly pest profile-create RAT --name "Brown rat" --category rodent --risk high
+reefly pest zone-create PLANT --name "Plant room" --sensitivity plant-room
+reefly pest monitor-create BAIT-1 --zone PLANT --kind bait-station --installed-on 2026-08-03
+reefly pest inspect BAIT-1 --keeper ANA --result catch --on 2026-08-04 --catch-count 2 --pest RAT
+reefly pest sighting-report --zone PLANT --keeper ANA --description "droppings by the sump" --severity high --pest RAT --on 2026-08-03
+reefly pest treat --zone PLANT --keeper ANA --method baiting --on 2026-08-04 --sighting 1
+reefly pest due
+reefly pest report
 reefly digest today
 reefly digest week --days 7
 reefly health

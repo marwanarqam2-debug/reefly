@@ -313,3 +313,24 @@ quarantine is enforced at the point of use -- `feeding.py` and
 and discard are per-item keeper decisions, discard writing the
 quantity off the pool; excursion resolution needs a corrective
 action and a recovery reading, and never releases stock itself.
+
+## Pest management
+
+`pests.py` runs integrated pest management around live animals.
+Profiles name the pest and its risk; zones declare sensitivity
+(animal area, food area, public, back of house, plant room) and may
+belong to an exhibit. Monitors -- snap traps, bait stations,
+pheromone and light traps, glue boards, live traps -- are inspected
+on an interval by an active keeper, chronologically, and the result
+must agree with the count: a catch names the pest, a clear board
+caught nothing, and a damaged or missing monitor stays on the due
+list until seen whole or removed. Sightings carry a severity with a
+response window, and closing a high or critical one needs a second
+keeper. Treatments respect the animals: spraying or fumigating an
+animal or food area needs the area closed and its exhibit not open,
+must name an active toxic/environmental/general chemical from the
+hazmat register, baiting needs a bait station deployed in the zone,
+and proofing/sanitation/trapping may not claim a chemical. A
+treatment linked to a sighting marks it actioned; the due list and
+report roll up overdue checks, open sightings, unmonitored zones,
+catches and catch rate.
