@@ -4173,4 +4173,101 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        40,
+        """
+        CREATE TABLE waste_streams (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('general', 'recycling', 'compost',
+                                    'food', 'hazardous', 'clinical',
+                                    'e-waste', 'scrap-metal')),
+            contamination_limit_percent REAL NOT NULL DEFAULT 10
+                CHECK (contamination_limit_percent BETWEEN 0 AND 100),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE waste_contractors (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            licence_ref TEXT NOT NULL DEFAULT '',
+            licence_expires_on TEXT,
+            licensed_hazardous INTEGER NOT NULL DEFAULT 0
+                CHECK (licensed_hazardous IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (licensed_hazardous = 0
+                   OR (licence_ref != ''
+                       AND licence_expires_on IS NOT NULL))
+        );
+
+        CREATE TABLE waste_bins (
+            code TEXT PRIMARY KEY,
+            stream_code TEXT NOT NULL REFERENCES waste_streams (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            location TEXT NOT NULL,
+            capacity_kg REAL NOT NULL CHECK (capacity_kg > 0),
+            installed_on TEXT NOT NULL,
+            collection_interval_days INTEGER NOT NULL DEFAULT 7
+                CHECK (collection_interval_days BETWEEN 1 AND 31),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'removed')),
+            removed_on TEXT,
+            removal_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'removed'
+                   OR (removed_on IS NOT NULL AND removal_reason != ''))
+        );
+        CREATE INDEX waste_bins_stream_idx
+            ON waste_bins (stream_code, status);
+
+        CREATE TABLE waste_collections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bin_code TEXT NOT NULL REFERENCES waste_bins (code),
+            contractor_code TEXT NOT NULL
+                REFERENCES waste_contractors (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            collected_on TEXT NOT NULL,
+            weight_kg REAL NOT NULL CHECK (weight_kg > 0),
+            contamination_percent REAL NOT NULL DEFAULT 0
+                CHECK (contamination_percent BETWEEN 0 AND 100),
+            outcome TEXT NOT NULL DEFAULT 'accepted'
+                CHECK (outcome IN ('accepted', 'rejected')),
+            rejection_reason TEXT NOT NULL DEFAULT '',
+            manifest_ref TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER
+                CHECK (cost_cents IS NULL OR cost_cents >= 0),
+            overfill_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (outcome != 'rejected' OR rejection_reason != ''),
+            CHECK (outcome != 'accepted' OR rejection_reason = '')
+        );
+        CREATE INDEX waste_collections_bin_idx
+            ON waste_collections (bin_code, collected_on);
+
+        CREATE TABLE waste_goals (
+            month TEXT PRIMARY KEY,
+            diversion_target_percent REAL NOT NULL
+                CHECK (diversion_target_percent BETWEEN 0 AND 100),
+            set_by TEXT NOT NULL REFERENCES keepers (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
