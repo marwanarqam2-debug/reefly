@@ -58,6 +58,7 @@ from reefly import (
     utilities,
     visitors,
     volunteers,
+    waste,
     water,
     watercare,
     welfare,
@@ -3532,6 +3533,90 @@ def build_parser() -> argparse.ArgumentParser:
     due = pest_sub.add_parser("due")
     due.add_argument("--as-of")
     report = pest_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    waste_cmd = sub.add_parser(
+        "waste", help="waste and recycling: streams, bins, diversion"
+    )
+    waste_sub = waste_cmd.add_subparsers(dest="action", required=True)
+    create = waste_sub.add_parser("stream-create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--category", required=True)
+    create.add_argument("--contamination-limit-percent", type=float, default=10)
+    create.add_argument("--notes", default="")
+    listing = waste_sub.add_parser("streams")
+    listing.add_argument("--category")
+    listing.add_argument("--status")
+    show = waste_sub.add_parser("stream-show")
+    show.add_argument("code")
+    retire = waste_sub.add_parser("stream-retire")
+    retire.add_argument("code")
+    retire.add_argument("--reason", required=True)
+    contractor_create = waste_sub.add_parser("contractor-create")
+    contractor_create.add_argument("code")
+    contractor_create.add_argument("--name", required=True)
+    contractor_create.add_argument("--licence-ref", default="")
+    contractor_create.add_argument("--licence-expires-on")
+    contractor_create.add_argument("--licensed-hazardous", action="store_true")
+    contractor_create.add_argument("--notes", default="")
+    contractors = waste_sub.add_parser("contractors")
+    contractors.add_argument("--status")
+    contractors.add_argument("--as-of")
+    contractor_status = waste_sub.add_parser("contractor-status")
+    contractor_status.add_argument("code")
+    contractor_status.add_argument("status")
+    contractor_status.add_argument("--reason", required=True)
+    bin_create = waste_sub.add_parser("bin-create")
+    bin_create.add_argument("code")
+    bin_create.add_argument("--stream", required=True)
+    bin_create.add_argument("--location", required=True)
+    bin_create.add_argument("--capacity-kg", type=float, required=True)
+    bin_create.add_argument("--exhibit")
+    bin_create.add_argument("--installed-on")
+    bin_create.add_argument("--collection-interval-days", type=int, default=7)
+    bin_create.add_argument("--notes", default="")
+    bins = waste_sub.add_parser("bins")
+    bins.add_argument("--stream")
+    bins.add_argument("--status")
+    bins.add_argument("--exhibit")
+    bins.add_argument("--as-of")
+    bin_show = waste_sub.add_parser("bin-show")
+    bin_show.add_argument("code")
+    bin_show.add_argument("--as-of")
+    bin_remove = waste_sub.add_parser("bin-remove")
+    bin_remove.add_argument("code")
+    bin_remove.add_argument("--reason", required=True)
+    bin_remove.add_argument("--on")
+    collect = waste_sub.add_parser("collect")
+    collect.add_argument("code")
+    collect.add_argument("--contractor", required=True)
+    collect.add_argument("--keeper", required=True)
+    collect.add_argument("--weight-kg", type=float, required=True)
+    collect.add_argument("--on")
+    collect.add_argument("--contamination-percent", type=float, default=0)
+    collect.add_argument("--outcome", default="accepted")
+    collect.add_argument("--rejection-reason", default="")
+    collect.add_argument("--manifest-ref", default="")
+    collect.add_argument("--cost-cents", type=int)
+    collect.add_argument("--overfill-reason", default="")
+    collect.add_argument("--notes", default="")
+    collections = waste_sub.add_parser("collections")
+    collections.add_argument("--bin")
+    collections.add_argument("--stream")
+    collections.add_argument("--contractor")
+    collections.add_argument("--outcome")
+    collections.add_argument("--limit", type=int, default=50)
+    goal = waste_sub.add_parser("goal-set")
+    goal.add_argument("--month", required=True)
+    goal.add_argument("--diversion-target-percent", type=float, required=True)
+    goal.add_argument("--keeper", required=True)
+    goal.add_argument("--notes", default="")
+    waste_sub.add_parser("goals")
+    due = waste_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = waste_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -10953,6 +11038,184 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(pests.pest_report(store, as_of=args.as_of, days=args.days))
+    if command == "waste":
+        if args.action == "stream-create":
+            return _one(
+                waste.create_stream(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    category=args.category,
+                    contamination_limit_percent=(args.contamination_limit_percent),
+                    notes=args.notes,
+                )
+            )
+        if args.action == "streams":
+            return _rows(
+                waste.list_streams(store, category=args.category, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("category", "CATEGORY"),
+                    ("status", "STATUS"),
+                    ("active_bins", "BINS"),
+                    ("accepted_kg", "ACCEPTED_KG"),
+                    ("diverted", "DIVERTED"),
+                ],
+            )
+        if args.action == "stream-show":
+            return _one(waste.get_stream(store, args.code))
+        if args.action == "stream-retire":
+            return _one(
+                waste.retire_stream(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "contractor-create":
+            return _one(
+                waste.create_contractor(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    licence_ref=args.licence_ref,
+                    licence_expires_on=args.licence_expires_on,
+                    licensed_hazardous=args.licensed_hazardous,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "contractors":
+            return _rows(
+                waste.list_contractors(store, status=args.status, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("status", "STATUS"),
+                    ("licensed_hazardous", "HAZARDOUS"),
+                    ("licence_expires_on", "LICENCE_EXPIRES"),
+                    ("licence_expired", "EXPIRED"),
+                ],
+            )
+        if args.action == "contractor-status":
+            return _one(
+                waste.set_contractor_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "bin-create":
+            return _one(
+                waste.create_bin(
+                    store,
+                    actor,
+                    code=args.code,
+                    stream_code=args.stream,
+                    location=args.location,
+                    capacity_kg=args.capacity_kg,
+                    exhibit_code=args.exhibit,
+                    installed_on=args.installed_on,
+                    collection_interval_days=args.collection_interval_days,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "bins":
+            return _rows(
+                waste.list_bins(
+                    store,
+                    stream_code=args.stream,
+                    status=args.status,
+                    exhibit_code=args.exhibit,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("stream_code", "STREAM"),
+                    ("location", "LOCATION"),
+                    ("status", "STATUS"),
+                    ("next_due_on", "NEXT_DUE"),
+                    ("overdue", "OVERDUE"),
+                ],
+            )
+        if args.action == "bin-show":
+            return _one(waste.get_bin(store, args.code, as_of=args.as_of))
+        if args.action == "bin-remove":
+            return _one(
+                waste.remove_bin(
+                    store,
+                    actor,
+                    args.code,
+                    reason=args.reason,
+                    removed_on=args.on,
+                )
+            )
+        if args.action == "collect":
+            return _one(
+                waste.record_collection(
+                    store,
+                    actor,
+                    args.code,
+                    contractor_code=args.contractor,
+                    keeper_code=args.keeper,
+                    weight_kg=args.weight_kg,
+                    collected_on=args.on,
+                    contamination_percent=args.contamination_percent,
+                    outcome=args.outcome,
+                    rejection_reason=args.rejection_reason,
+                    manifest_ref=args.manifest_ref,
+                    cost_cents=args.cost_cents,
+                    overfill_reason=args.overfill_reason,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "collections":
+            return _rows(
+                waste.list_collections(
+                    store,
+                    bin_code=args.bin,
+                    stream_code=args.stream,
+                    contractor_code=args.contractor,
+                    outcome=args.outcome,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("bin_code", "BIN"),
+                    ("stream_code", "STREAM"),
+                    ("weight_kg", "KG"),
+                    ("contamination_percent", "CONTAMINATION"),
+                    ("outcome", "OUTCOME"),
+                    ("collected_on", "ON"),
+                ],
+            )
+        if args.action == "goal-set":
+            return _one(
+                waste.set_goal(
+                    store,
+                    actor,
+                    month=args.month,
+                    diversion_target_percent=args.diversion_target_percent,
+                    keeper_code=args.keeper,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "goals":
+            return _rows(
+                waste.list_goals(store),
+                [
+                    ("month", "MONTH"),
+                    ("diversion_target_percent", "TARGET_PERCENT"),
+                    ("set_by", "SET_BY"),
+                ],
+            )
+        if args.action == "due":
+            return _rows(
+                waste.due_waste(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("stream_code", "STREAM"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(waste.waste_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 

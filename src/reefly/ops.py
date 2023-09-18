@@ -1195,6 +1195,63 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                AND i.inspected_on > m.removed_on)
         """,
     ),
+    (
+        "waste contamination outcome",
+        """
+        SELECT 'collection ' || c.id || ' accepted at '
+            || c.contamination_percent || '% over the '
+            || s.contamination_limit_percent || '% limit of '
+            || s.code
+        FROM waste_collections c
+        JOIN waste_bins b ON b.code = c.bin_code
+        JOIN waste_streams s ON s.code = b.stream_code
+        WHERE c.outcome = 'accepted'
+          AND c.contamination_percent
+              > s.contamination_limit_percent
+        """,
+    ),
+    (
+        "waste manifest and licence",
+        """
+        SELECT 'collection ' || c.id || ' (' || s.category
+            || ') manifest ' || COALESCE(NULLIF(c.manifest_ref, ''),
+                                         'missing')
+            || ' contractor ' || c.contractor_code
+        FROM waste_collections c
+        JOIN waste_bins b ON b.code = c.bin_code
+        JOIN waste_streams s ON s.code = b.stream_code
+        JOIN waste_contractors w ON w.code = c.contractor_code
+        WHERE s.category IN ('hazardous', 'clinical')
+          AND (c.manifest_ref = '' OR w.licensed_hazardous = 0
+               OR (w.licence_expires_on IS NOT NULL
+                   AND w.licence_expires_on < c.collected_on))
+        """,
+    ),
+    (
+        "waste overfill reason",
+        """
+        SELECT 'collection ' || c.id || ' weighed ' || c.weight_kg
+            || ' kg over bin ' || b.code || ' capacity '
+            || b.capacity_kg || ' kg with no overfill reason'
+        FROM waste_collections c
+        JOIN waste_bins b ON b.code = c.bin_code
+        WHERE c.weight_kg > b.capacity_kg AND c.overfill_reason = ''
+        """,
+    ),
+    (
+        "waste bin collection window",
+        """
+        SELECT 'collection ' || c.id || ' on ' || c.collected_on
+            || ' is outside bin ' || b.code || ' life '
+            || b.installed_on || ' to '
+            || COALESCE(b.removed_on, 'present')
+        FROM waste_collections c
+        JOIN waste_bins b ON b.code = c.bin_code
+        WHERE c.collected_on < b.installed_on
+           OR (b.removed_on IS NOT NULL
+               AND c.collected_on > b.removed_on)
+        """,
+    ),
 )
 
 
