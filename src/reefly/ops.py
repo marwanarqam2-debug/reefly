@@ -21,9 +21,11 @@ bioload, event and slot capacity, money arithmetic, seawater
 volume accounting, shift and training caps, sponsorship
 exclusivity, quarantine timing) inside the same transaction -- a
 crafted export that lands a state the domain rules would have
-refused is rolled back whole, with the violations listed. A
-dry-run import validates against a scratch database and touches
-nothing. The same invariant checks are available on a live
+refused is rolled back whole, with the violations listed. A forced
+import that wipes a non-empty file database first takes a verified
+pre-import backup beside it, so the wipe is never the only copy of
+what was there. A dry-run import validates against a scratch
+database and touches nothing. The same invariant checks are available on a live
 database through :func:`domain_violations`. The audit trail itself
 is queryable by actor, action, entity and time window.
 """
@@ -1265,12 +1267,47 @@ def domain_violations(store: Store) -> list[str]:
     return _domain_violations(store.conn)
 
 
-def _domain_violations(conn: sqlite3.Connection) -> list[str]:
+def _domain_violations(
+    conn: sqlite3.Connection, *, limit: int | None = None
+) -> list[str]:
+    """Every invariant violation, exhaustively.
+
+    The checks used to cap each query at twenty rows, which made
+    ``validate`` under-report exactly when a database was badly
+    broken. The full list is the honest answer; callers that only
+    display violations truncate for display, not for counting.
+    """
     violations: list[str] = []
     for _label, sql in _DOMAIN_CHECKS:
-        rows = conn.execute(sql + " LIMIT 20").fetchall()
+        if limit is not None:
+            rows = conn.execute(sql + " LIMIT ?", (limit,)).fetchall()
+        else:
+            rows = conn.execute(sql).fetchall()
         violations.extend(str(row[0]) for row in rows)
     return violations
+
+
+def _pre_import_backup(store: Store, actor: str) -> str | None:
+    """Back up a file database before a forced import wipes it.
+
+    Returns the backup path, or ``None`` for an in-memory database
+    (nothing on disk to preserve). The backup is a normal verified
+    Reefly backup with its manifest sidecar, named beside the live
+    database with the UTC time it was taken; a same-second collision
+    gets a numeric suffix rather than overwriting an earlier backup.
+    """
+    if str(store.path) == ":memory:":
+        return None
+    stamp = now_iso().replace("-", "").replace(":", "")
+    candidate = store.path.with_name(f"{store.path.name}.pre-import-{stamp}.bak")
+    counter = 2
+    while candidate.exists():
+        candidate = store.path.with_name(
+            f"{store.path.name}.pre-import-{stamp}-{counter}.bak"
+        )
+        counter += 1
+    result = create_backup(store, actor, candidate)
+    return str(result["path"])
 
 
 def import_data(
@@ -1295,6 +1332,7 @@ def import_data(
         result["path"] = str(store.path)
         result["dry_run"] = True
         result["wiped_existing"] = False
+        result["pre_import_backup"] = None
         return result
     actor = require_actor(actor)
     validated = _validate_import_payload(store, payload)
@@ -1310,6 +1348,7 @@ def import_data(
             code="database_not_empty",
         )
     imported = {name: len(validated.get(name, [])) for name in tables}
+    pre_import_backup = _pre_import_backup(store, actor) if non_empty else None
     try:
         with store.mutate(actor) as conn:
             if non_empty:
@@ -1369,6 +1408,7 @@ def import_data(
         "counts": imported,
         "total_rows": sum(imported.values()),
         "wiped_existing": bool(non_empty),
+        "pre_import_backup": pre_import_backup,
         "domain_violations": [],
         "dry_run": False,
     }
