@@ -312,6 +312,13 @@ reefly pest sighting-report --zone PLANT --keeper ANA --description "droppings b
 reefly pest treat --zone PLANT --keeper ANA --method baiting --on 2026-08-04 --sighting 1
 reefly pest due
 reefly pest report
+reefly waste stream-create CARD --name "Cardboard and paper" --category recycling --contamination-limit-percent 10
+reefly waste contractor-create CITY --name "City Waste Co"
+reefly waste bin-create BIN-CARD --stream CARD --location "back dock" --capacity-kg 500 --installed-on 2026-08-03
+reefly waste collect BIN-CARD --contractor CITY --keeper ANA --weight-kg 300 --on 2026-08-05 --contamination-percent 3 --cost-cents 4500
+reefly waste goal-set --month 2026-08 --diversion-target-percent 60 --keeper ANA
+reefly waste due
+reefly waste report
 reefly digest today
 reefly digest week --days 7
 reefly health

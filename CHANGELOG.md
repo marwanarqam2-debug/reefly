@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.44.0
+
+- Waste and recycling (schema migration 40): streams with categories
+  and contamination limits (recycling/compost/food/e-waste/scrap
+  metal diverted from landfill; general/hazardous/clinical not),
+  contractors with licence references, expiry dates and a hazardous
+  flag, and bins with capacity and collection intervals. A stream
+  cannot retire with bins deployed; a suspended contractor collects
+  nothing; collections are chronological per bin.
+- A collection is weighed and inspected: contamination over the
+  stream limit cannot be accepted -- the load is rejected with a
+  reason -- weight over bin capacity needs an overfill reason, and
+  hazardous/clinical loads need a manifest reference and a
+  hazardous-licensed contractor whose licence is in date on the day.
+  Monthly diversion goals are compared with diversion derived from
+  accepted weights only. `waste due` lists overdue bins, streams
+  with no bin and licences expired or expiring; the report rolls up
+  accepted/diverted/landfill weights, rejected loads, weighted
+  contamination, cost per tonne and the current month against its
+  goal. Import/validate gained waste invariants (contamination
+  outcome, manifest and licence, overfill reason, bin windows).
+
 ## 0.43.0
 
 - Pest management (schema migration 39): integrated pest management

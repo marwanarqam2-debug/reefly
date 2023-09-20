@@ -334,3 +334,21 @@ and proofing/sanitation/trapping may not claim a chemical. A
 treatment linked to a sighting marks it actioned; the due list and
 report roll up overdue checks, open sightings, unmonitored zones,
 catches and catch rate.
+
+## Waste and recycling
+
+`waste.py` separates the streams an aquarium actually produces.
+Each stream declares a category and a contamination limit;
+recycling, compost, food, e-waste and scrap metal count as diverted
+from landfill, general/hazardous/clinical do not, and a stream
+cannot retire while its bins are deployed. Contractors carry a
+licence reference, expiry and a hazardous flag, and a suspended
+contractor collects nothing. Collections are chronological per bin,
+weighed and inspected: contamination over the stream limit cannot
+be accepted (the load is rejected with a reason), weight over bin
+capacity needs an overfill reason, and hazardous/clinical loads need
+a manifest reference plus a hazardous-licensed contractor whose
+licence is in date that day. Monthly diversion goals compare
+against diversion derived from accepted weights only, so rejected
+loads never flatter the number; the due list surfaces overdue bins,
+streams with no bin, and licences expired or expiring.
