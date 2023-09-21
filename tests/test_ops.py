@@ -480,3 +480,81 @@ def test_import_dry_run_and_validate(tmp_path, capsys) -> None:  # type: ignore[
     # The live store now holds a violation, so its export must fail
     # dry-run validation against any target.
     assert main(["--db", db, "import", export, "--dry-run"]) == 2
+
+
+def test_forced_import_takes_pre_import_backup(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    store = Store(tmp_path / "live.db")
+    seed(store)
+    payload = ops.export_data(store)
+    # Change live data after exporting; the forced import wipes it,
+    # so the pre-import backup must hold the changed state.
+    retail.restock_product(store, ACTOR, "PLUSH", quantity=10, reason="extra")
+    result = ops.import_data(store, ACTOR, payload, force=True)
+    assert result["wiped_existing"] is True
+    assert retail.get_product(store, "PLUSH")["stock"] == 3
+    backup = result["pre_import_backup"]
+    assert backup is not None
+    backup_path = tmp_path / os.path.basename(backup)
+    assert backup_path.exists()
+    assert mode(backup_path) == 0o600
+    assert (tmp_path / (backup_path.name + ".manifest.json")).exists()
+    info = ops.verify_backup(backup_path)
+    assert info["schema_version"] == LATEST_VERSION
+    # The backup restores the pre-wipe state, not the imported one.
+    ops.restore_backup(store, ACTOR, backup_path, tmp_path / "restored.db")
+    restored = Store(tmp_path / "restored.db")
+    assert retail.get_product(restored, "PLUSH")["stock"] == 13
+    restored.close()
+    store.close()
+    # In-memory forced imports have nothing on disk to back up.
+    memory = make_store()
+    seed(memory)
+    memory_payload = ops.export_data(memory)
+    memory_result = ops.import_data(memory, ACTOR, memory_payload, force=True)
+    assert memory_result["pre_import_backup"] is None
+    # Dry runs never back up or wipe.
+    dry = ops.import_data(memory, ACTOR, memory_payload, dry_run=True)
+    assert dry["pre_import_backup"] is None
+    assert dry["wiped_existing"] is False
+    # An import into an empty file database needs no backup.
+    empty = Store(tmp_path / "empty.db")
+    empty_result = ops.import_data(empty, ACTOR, payload)
+    assert empty_result["pre_import_backup"] is None
+    empty.close()
+
+
+def test_domain_violations_are_exhaustive() -> None:
+    from reefly import keepers, waste
+
+    store = make_store()
+    keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="keeper")
+    waste.create_stream(
+        store,
+        ACTOR,
+        code="GEN",
+        name="General",
+        category="general",
+        contamination_limit_percent=100,
+    )
+    waste.create_contractor(store, ACTOR, code="CITY", name="City Waste")
+    waste.create_bin(
+        store,
+        ACTOR,
+        code="BIN-GEN",
+        stream_code="GEN",
+        location="dock",
+        capacity_kg=100,
+        installed_on="2026-08-03",
+    )
+    # 25 overfilled collections written behind the domain module's
+    # back: validate must report all 25, not a capped sample.
+    for day in range(1, 26):
+        store.conn.execute(
+            "INSERT INTO waste_collections (bin_code, contractor_code,"
+            " keeper_code, collected_on, weight_kg, created_at)"
+            " VALUES ('BIN-GEN', 'CITY', 'ANA', ?, 500, '2026-08-03')",
+            (f"2026-08-{day:02d}",),
+        )
+    violations = ops.domain_violations(store)
+    overfill = [v for v in violations if "overfill reason" in v]
+    assert len(overfill) == 25
