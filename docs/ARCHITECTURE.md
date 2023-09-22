@@ -94,13 +94,16 @@ tables in foreign-key-safe order; import validates format, schema,
 tables, columns and counts, re-runs the value validators on every
 cell (declared column types, codes, dates, times, emails -- SQLite
 affinity coercion is refused), refuses a non-empty database unless
-forced (wipe-and-replace in one transaction), and verifies counts,
+forced (wipe-and-replace in one transaction, after taking a verified
+pre-import backup beside the live database so the wipe is never the
+only copy of what was there), and verifies counts,
 foreign keys and the cross-entity domain invariants
 (`ops.domain_violations`: tank fit/bioload, capacities, money
 arithmetic, volume accounting, shift and training caps, exclusivity,
 quarantine timing) inside the transaction before committing.
 `import --dry-run` validates against a scratch database;
-`reefly validate` runs the invariant checks on a live database.
+`reefly validate` runs the invariant checks on a live database and
+reports every violation exhaustively, never a capped sample.
 Placement-time-only rules are not re-checked, so real databases
 always round-trip. The audit trail is queryable by actor, action,
 entity, code and time window, with per-actor/action/entity summaries.

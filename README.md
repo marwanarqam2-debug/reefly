@@ -335,6 +335,9 @@ reefly health
   check), `2` unusable input. Errors carry stable machine-readable
   codes, e.g. `error [tank_occupied]: ...`.
 - Schema migrations are append-only; old databases upgrade in place.
+- A forced import that wipes a non-empty database first writes a
+  verified pre-import backup beside it (`<db>.pre-import-<time>.bak`
+  with manifest) and reports its path.
 
 ## Development
 
