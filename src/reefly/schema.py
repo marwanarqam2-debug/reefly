@@ -4270,4 +4270,157 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        41,
+        """
+        CREATE TABLE lab_analytes (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            unit TEXT NOT NULL,
+            sample_kind TEXT NOT NULL
+                CHECK (sample_kind IN ('blood', 'tissue', 'swab',
+                                       'faecal', 'water', 'urine')),
+            method TEXT NOT NULL DEFAULT '',
+            turnaround_days INTEGER NOT NULL DEFAULT 3
+                CHECK (turnaround_days BETWEEN 0 AND 90),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE lab_reference_ranges (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            analyte_code TEXT NOT NULL REFERENCES lab_analytes (code),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            life_stage TEXT NOT NULL DEFAULT 'any'
+                CHECK (life_stage IN ('any', 'egg', 'larva', 'juvenile',
+                                      'subadult', 'adult', 'senior')),
+            low_value REAL NOT NULL,
+            high_value REAL NOT NULL,
+            critical_low REAL,
+            critical_high REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (analyte_code, species_code, life_stage),
+            CHECK (low_value < high_value),
+            CHECK (critical_low IS NULL OR critical_low < low_value),
+            CHECK (critical_high IS NULL OR critical_high > high_value)
+        );
+        CREATE INDEX lab_ranges_species_idx
+            ON lab_reference_ranges (species_code, analyte_code);
+
+        CREATE TABLE lab_orders (
+            code TEXT PRIMARY KEY,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            requested_by TEXT NOT NULL REFERENCES keepers (code),
+            kind TEXT NOT NULL DEFAULT 'diagnostic'
+                CHECK (kind IN ('diagnostic', 'screening', 'necropsy')),
+            priority TEXT NOT NULL DEFAULT 'routine'
+                CHECK (priority IN ('routine', 'urgent', 'stat')),
+            reason TEXT NOT NULL,
+            ordered_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            completed_on TEXT,
+            cancelled_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= ordered_on),
+            CHECK (status != 'completed' OR completed_on IS NOT NULL),
+            CHECK (status != 'cancelled' OR cancelled_reason != '')
+        );
+        CREATE INDEX lab_orders_specimen_idx
+            ON lab_orders (specimen_code, status);
+        CREATE INDEX lab_orders_due_idx ON lab_orders (status, due_on);
+
+        CREATE TABLE lab_samples (
+            code TEXT PRIMARY KEY,
+            order_code TEXT NOT NULL REFERENCES lab_orders (code),
+            analyte_code TEXT NOT NULL REFERENCES lab_analytes (code),
+            sample_kind TEXT NOT NULL
+                CHECK (sample_kind IN ('blood', 'tissue', 'swab',
+                                       'faecal', 'water', 'urine')),
+            collected_by TEXT NOT NULL REFERENCES keepers (code),
+            collected_on TEXT NOT NULL,
+            volume_ml REAL CHECK (volume_ml IS NULL OR volume_ml > 0),
+            status TEXT NOT NULL DEFAULT 'collected'
+                CHECK (status IN ('collected', 'received', 'in_analysis',
+                                  'reported', 'rejected', 'cancelled')),
+            received_on TEXT,
+            received_by TEXT REFERENCES keepers (code),
+            analysis_started_on TEXT,
+            analysis_by TEXT REFERENCES keepers (code),
+            reported_on TEXT,
+            rejected_on TEXT,
+            rejected_by TEXT REFERENCES keepers (code),
+            rejection_reason TEXT NOT NULL DEFAULT '',
+            recollect_of TEXT UNIQUE REFERENCES lab_samples (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'rejected'
+                   OR (rejected_on IS NOT NULL
+                       AND rejected_by IS NOT NULL
+                       AND rejection_reason != '')),
+            CHECK (status != 'reported' OR reported_on IS NOT NULL),
+            CHECK (recollect_of IS NULL OR recollect_of != code)
+        );
+        CREATE INDEX lab_samples_order_idx
+            ON lab_samples (order_code, status);
+        CREATE INDEX lab_samples_analyte_idx
+            ON lab_samples (analyte_code, status);
+
+        CREATE TABLE lab_custody_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sample_code TEXT NOT NULL REFERENCES lab_samples (code),
+            event TEXT NOT NULL
+                CHECK (event IN ('collected', 'received',
+                                 'analysis-started', 'reported',
+                                 'rejected', 'cancelled')),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            event_on TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX lab_custody_sample_idx
+            ON lab_custody_events (sample_code, event_on, id);
+
+        CREATE TABLE lab_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sample_code TEXT NOT NULL UNIQUE
+                REFERENCES lab_samples (code),
+            value REAL NOT NULL,
+            flag TEXT NOT NULL
+                CHECK (flag IN ('low', 'normal', 'high', 'critical-low',
+                                'critical-high', 'no-range')),
+            reference_low REAL,
+            reference_high REAL,
+            reported_by TEXT NOT NULL REFERENCES keepers (code),
+            reported_on TEXT NOT NULL,
+            acknowledged_by TEXT REFERENCES keepers (code),
+            acknowledged_on TEXT,
+            acknowledgement_notes TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((acknowledged_by IS NULL)
+                   = (acknowledged_on IS NULL)),
+            CHECK (acknowledged_by IS NULL
+                   OR acknowledged_by != reported_by),
+            CHECK (flag NOT IN ('critical-low', 'critical-high')
+                   OR reference_low IS NOT NULL
+                   OR reference_high IS NOT NULL)
+        );
+        CREATE INDEX lab_results_flag_idx
+            ON lab_results (flag, reported_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
