@@ -355,3 +355,21 @@ licence is in date that day. Monthly diversion goals compare
 against diversion derived from accepted weights only, so rejected
 loads never flatter the number; the due list surfaces overdue bins,
 streams with no bin, and licences expired or expiring.
+
+## Veterinary laboratory
+
+`lab.py` is the laboratory behind the health records. Analytes
+declare the sample kind they accept and a turnaround target;
+reference ranges are published per analyte and species, optionally
+narrowed to a life stage, with critical limits outside the normal
+band. An order names a specimen, a requesting keeper, a kind and a
+priority that sets its due date; necropsy work is the only work a
+deceased specimen may be ordered for. Samples move collected ->
+received -> in analysis -> reported/rejected with a custody event
+at each hand-off, results flag against the species range (the
+life-stage range wins, a missing range flags `no-range`), and a
+critical result stays on the due list until a keeper other than
+the reporter acknowledges it. Rejection needs a reason and earns
+exactly one linked recollection; an order completes itself when
+all samples are terminal and at least one was reported, and
+cancellation is refused once analysis has started.

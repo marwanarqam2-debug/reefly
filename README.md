@@ -319,6 +319,17 @@ reefly waste collect BIN-CARD --contractor CITY --keeper ANA --weight-kg 300 --o
 reefly waste goal-set --month 2026-08 --diversion-target-percent 60 --keeper ANA
 reefly waste due
 reefly waste report
+reefly lab analyte-create GLU --name Glucose --unit mmol/L --sample-kind blood
+reefly lab range-set --analyte GLU --species CLOWN --low 2 --high 5 --critical-low 1 --critical-high 9
+reefly lab order-create ORD-1 --specimen CLOWNS-1 --keeper ANA --reason "off feed" --priority urgent
+reefly lab sample-add SMP-1 --order ORD-1 --analyte GLU --keeper ANA --volume-ml 0.5
+reefly lab sample-receive SMP-1 --keeper BEN
+reefly lab sample-start SMP-1 --keeper BEN
+reefly lab result-report SMP-1 --value 0.8 --keeper BEN
+reefly lab results --unacknowledged-critical
+reefly lab result-ack 1 --keeper ANA
+reefly lab due
+reefly lab report
 reefly digest today
 reefly digest week --days 7
 reefly health

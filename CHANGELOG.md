@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.46.0
+
+- Veterinary laboratory diagnostics (schema migration 41): analytes
+  declare their sample kind and turnaround target, reference ranges
+  are per analyte and species (optionally per life stage) with
+  critical limits outside the normal band, and orders against a
+  specimen carry a kind (diagnostic/screening/necropsy -- necropsy
+  only for deceased specimens, deceased only for necropsy) and a
+  priority that sets the due date (stat same day, urgent two days,
+  routine a week).
+- Samples walk a chain of custody -- collected, received, in
+  analysis, reported or rejected -- with a custody event naming the
+  keeper at each hand-off. Results flag low/normal/high/critical
+  against the species range (life-stage range wins; no published
+  range flags `no-range`), a critical result must be acknowledged
+  by a keeper other than its reporter, and a rejected sample needs
+  a reason and can be recollected exactly once, linked to the
+  original. Orders complete themselves when every sample is
+  terminal and at least one reported; cancelling refuses once a
+  sample is in analysis or reported. `lab due` lists unacknowledged
+  criticals, overdue and sample-less orders, stale custody, overdue
+  analysis, recollections owed and missing reference ranges; the
+  report rolls up turnaround, rejection and acknowledgement rates.
+  Import/validate gained lab invariants (custody order, result
+  state, critical acknowledgement, recollection links, order
+  completion).
+
 ## 0.45.0
 
 - Verified quality fixes from the last API grade report. A forced
