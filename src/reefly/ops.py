@@ -1254,6 +1254,85 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                AND c.collected_on > b.removed_on)
         """,
     ),
+    (
+        "lab custody order",
+        """
+        SELECT 'sample ' || code || ' is ' || status || ' collected '
+            || collected_on || ' received '
+            || COALESCE(received_on, 'never') || ' analysis '
+            || COALESCE(analysis_started_on, 'never') || ' reported '
+            || COALESCE(reported_on, 'never')
+        FROM lab_samples
+        WHERE (received_on IS NOT NULL AND received_on < collected_on)
+           OR (analysis_started_on IS NOT NULL
+               AND (received_on IS NULL
+                    OR analysis_started_on < received_on))
+           OR (reported_on IS NOT NULL
+               AND (analysis_started_on IS NULL
+                    OR reported_on < analysis_started_on))
+           OR (rejected_on IS NOT NULL AND rejected_on < collected_on)
+        """,
+    ),
+    (
+        "lab result sample state",
+        """
+        SELECT 'sample ' || s.code || ' is ' || s.status
+            || ' with result flag ' || COALESCE(r.flag, 'none')
+        FROM lab_samples s
+        LEFT JOIN lab_results r ON r.sample_code = s.code
+        WHERE (s.status = 'reported' AND r.id IS NULL)
+           OR (s.status != 'reported' AND r.id IS NOT NULL)
+        """,
+    ),
+    (
+        "lab critical acknowledgement",
+        """
+        SELECT 'result ' || id || ' is ' || flag || ' acknowledged by '
+            || COALESCE(acknowledged_by, 'nobody') || ' reported by '
+            || reported_by
+        FROM lab_results
+        WHERE acknowledged_by IS NOT NULL
+          AND (acknowledged_by = reported_by
+               OR flag NOT IN ('critical-low', 'critical-high')
+               OR acknowledged_on < reported_on)
+        """,
+    ),
+    (
+        "lab recollection link",
+        """
+        SELECT 'sample ' || s.code || ' recollects ' || s.recollect_of
+            || ' which is ' || o.status || ' for analyte '
+            || o.analyte_code || ' on order ' || o.order_code
+        FROM lab_samples s
+        JOIN lab_samples o ON o.code = s.recollect_of
+        WHERE o.status != 'rejected'
+           OR o.analyte_code != s.analyte_code
+           OR o.order_code != s.order_code
+           OR s.collected_on < o.rejected_on
+        """,
+    ),
+    (
+        "lab order completion",
+        """
+        SELECT 'order ' || o.code || ' is ' || o.status || ' with '
+            || SUM(CASE WHEN s.status IN ('collected', 'received',
+                    'in_analysis') THEN 1 ELSE 0 END) || ' pending and '
+            || SUM(CASE WHEN s.status = 'reported' THEN 1 ELSE 0 END)
+            || ' reported sample(s)'
+        FROM lab_orders o
+        JOIN lab_samples s ON s.order_code = o.code
+        GROUP BY o.code, o.status
+        HAVING (o.status = 'completed'
+                AND (SUM(CASE WHEN s.status IN ('collected',
+                        'received', 'in_analysis')
+                        THEN 1 ELSE 0 END) > 0
+                     OR SUM(CASE WHEN s.status = 'reported'
+                        THEN 1 ELSE 0 END) = 0))
+            OR (o.status = 'cancelled'
+                AND SUM(CASE WHEN s.status IN ('in_analysis',
+                        'reported') THEN 1 ELSE 0 END) > 0)
+        """,
+    ),
 )
 
 

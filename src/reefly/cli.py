@@ -38,6 +38,7 @@ from reefly import (
     groups,
     health,
     keepers,
+    lab,
     lighting,
     ops,
     pests,
@@ -3617,6 +3618,120 @@ def build_parser() -> argparse.ArgumentParser:
     due = waste_sub.add_parser("due")
     due.add_argument("--as-of")
     report = waste_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    lab_cmd = sub.add_parser(
+        "lab", help="veterinary laboratory: orders, samples, results"
+    )
+    lab_sub = lab_cmd.add_subparsers(dest="action", required=True)
+    create = lab_sub.add_parser("analyte-create")
+    create.add_argument("code")
+    create.add_argument("--name", required=True)
+    create.add_argument("--unit", required=True)
+    create.add_argument("--sample-kind", required=True)
+    create.add_argument("--method", default="")
+    create.add_argument("--turnaround-days", type=int, default=3)
+    create.add_argument("--notes", default="")
+    listing = lab_sub.add_parser("analytes")
+    listing.add_argument("--sample-kind")
+    listing.add_argument("--status")
+    retire = lab_sub.add_parser("analyte-retire")
+    retire.add_argument("code")
+    retire.add_argument("--reason", required=True)
+    range_set = lab_sub.add_parser("range-set")
+    range_set.add_argument("--analyte", required=True)
+    range_set.add_argument("--species", required=True)
+    range_set.add_argument("--low", type=float, required=True)
+    range_set.add_argument("--high", type=float, required=True)
+    range_set.add_argument("--critical-low", type=float)
+    range_set.add_argument("--critical-high", type=float)
+    range_set.add_argument("--life-stage", default="any")
+    range_set.add_argument("--notes", default="")
+    ranges = lab_sub.add_parser("ranges")
+    ranges.add_argument("--analyte")
+    ranges.add_argument("--species")
+    order_create = lab_sub.add_parser("order-create")
+    order_create.add_argument("code")
+    order_create.add_argument("--specimen", required=True)
+    order_create.add_argument("--keeper", required=True)
+    order_create.add_argument("--reason", required=True)
+    order_create.add_argument("--kind", default="diagnostic")
+    order_create.add_argument("--priority", default="routine")
+    order_create.add_argument("--on")
+    order_create.add_argument("--notes", default="")
+    orders = lab_sub.add_parser("orders")
+    orders.add_argument("--specimen")
+    orders.add_argument("--status")
+    orders.add_argument("--priority")
+    orders.add_argument("--as-of")
+    show = lab_sub.add_parser("order-show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    cancel = lab_sub.add_parser("order-cancel")
+    cancel.add_argument("code")
+    cancel.add_argument("--reason", required=True)
+    cancel.add_argument("--on")
+    sample_add = lab_sub.add_parser("sample-add")
+    sample_add.add_argument("code")
+    sample_add.add_argument("--order", required=True)
+    sample_add.add_argument("--analyte", required=True)
+    sample_add.add_argument("--keeper", required=True)
+    sample_add.add_argument("--on")
+    sample_add.add_argument("--volume-ml", type=float)
+    sample_add.add_argument("--location", default="")
+    sample_add.add_argument("--notes", default="")
+    samples = lab_sub.add_parser("samples")
+    samples.add_argument("--order")
+    samples.add_argument("--analyte")
+    samples.add_argument("--status")
+    samples.add_argument("--specimen")
+    samples.add_argument("--limit", type=int, default=100)
+    sample_show = lab_sub.add_parser("sample-show")
+    sample_show.add_argument("code")
+    receive = lab_sub.add_parser("sample-receive")
+    receive.add_argument("code")
+    receive.add_argument("--keeper", required=True)
+    receive.add_argument("--on")
+    receive.add_argument("--location", default="laboratory")
+    start = lab_sub.add_parser("sample-start")
+    start.add_argument("code")
+    start.add_argument("--keeper", required=True)
+    start.add_argument("--on")
+    start.add_argument("--location", default="laboratory")
+    reject = lab_sub.add_parser("sample-reject")
+    reject.add_argument("code")
+    reject.add_argument("--keeper", required=True)
+    reject.add_argument("--reason", required=True)
+    reject.add_argument("--on")
+    recollect = lab_sub.add_parser("sample-recollect")
+    recollect.add_argument("code")
+    recollect.add_argument("--new-code", required=True)
+    recollect.add_argument("--keeper", required=True)
+    recollect.add_argument("--on")
+    recollect.add_argument("--volume-ml", type=float)
+    recollect.add_argument("--location", default="")
+    recollect.add_argument("--notes", default="")
+    result = lab_sub.add_parser("result-report")
+    result.add_argument("code")
+    result.add_argument("--value", type=float, required=True)
+    result.add_argument("--keeper", required=True)
+    result.add_argument("--on")
+    result.add_argument("--notes", default="")
+    results = lab_sub.add_parser("results")
+    results.add_argument("--specimen")
+    results.add_argument("--analyte")
+    results.add_argument("--flag")
+    results.add_argument("--unacknowledged-critical", action="store_true")
+    results.add_argument("--limit", type=int, default=100)
+    ack = lab_sub.add_parser("result-ack")
+    ack.add_argument("result_id", type=int)
+    ack.add_argument("--keeper", required=True)
+    ack.add_argument("--on")
+    ack.add_argument("--notes", default="")
+    due = lab_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = lab_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -11216,6 +11331,249 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(waste.waste_report(store, as_of=args.as_of, days=args.days))
+    if command == "lab":
+        if args.action == "analyte-create":
+            return _one(
+                lab.create_analyte(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    unit=args.unit,
+                    sample_kind=args.sample_kind,
+                    method=args.method,
+                    turnaround_days=args.turnaround_days,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "analytes":
+            return _rows(
+                lab.list_analytes(
+                    store, sample_kind=args.sample_kind, status=args.status
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("unit", "UNIT"),
+                    ("sample_kind", "SAMPLE"),
+                    ("status", "STATUS"),
+                    ("reference_ranges", "RANGES"),
+                    ("open_samples", "OPEN"),
+                ],
+            )
+        if args.action == "analyte-retire":
+            return _one(lab.retire_analyte(store, actor, args.code, reason=args.reason))
+        if args.action == "range-set":
+            return _one(
+                lab.set_reference_range(
+                    store,
+                    actor,
+                    analyte_code=args.analyte,
+                    species_code=args.species,
+                    low=args.low,
+                    high=args.high,
+                    critical_low=args.critical_low,
+                    critical_high=args.critical_high,
+                    life_stage=args.life_stage,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "ranges":
+            return _rows(
+                lab.list_reference_ranges(
+                    store, analyte_code=args.analyte, species_code=args.species
+                ),
+                [
+                    ("analyte_code", "ANALYTE"),
+                    ("species_code", "SPECIES"),
+                    ("life_stage", "STAGE"),
+                    ("low_value", "LOW"),
+                    ("high_value", "HIGH"),
+                    ("critical_low", "CRIT_LOW"),
+                    ("critical_high", "CRIT_HIGH"),
+                ],
+            )
+        if args.action == "order-create":
+            return _one(
+                lab.create_order(
+                    store,
+                    actor,
+                    code=args.code,
+                    specimen_code=args.specimen,
+                    requested_by=args.keeper,
+                    reason=args.reason,
+                    kind=args.kind,
+                    priority=args.priority,
+                    ordered_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "orders":
+            return _rows(
+                lab.list_orders(
+                    store,
+                    specimen_code=args.specimen,
+                    status=args.status,
+                    priority=args.priority,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("kind", "KIND"),
+                    ("priority", "PRIORITY"),
+                    ("status", "STATUS"),
+                    ("due_on", "DUE"),
+                    ("pending", "PENDING"),
+                    ("overdue", "OVERDUE"),
+                ],
+            )
+        if args.action == "order-show":
+            order = lab.get_order(store, args.code, as_of=args.as_of)
+            return _one(order)
+        if args.action == "order-cancel":
+            order = lab.cancel_order(
+                store, actor, args.code, reason=args.reason, cancelled_on=args.on
+            )
+            return _one(order)
+        if args.action == "sample-add":
+            sample = lab.add_sample(
+                store,
+                actor,
+                args.order,
+                code=args.code,
+                analyte_code=args.analyte,
+                collected_by=args.keeper,
+                collected_on=args.on,
+                volume_ml=args.volume_ml,
+                location=args.location,
+                notes=args.notes,
+            )
+            return _one(sample)
+        if args.action == "samples":
+            return _rows(
+                lab.list_samples(
+                    store,
+                    order_code=args.order,
+                    analyte_code=args.analyte,
+                    status=args.status,
+                    specimen_code=args.specimen,
+                    limit=args.limit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("order_code", "ORDER"),
+                    ("analyte_code", "ANALYTE"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("status", "STATUS"),
+                    ("collected_on", "COLLECTED"),
+                    ("result_flag", "FLAG"),
+                ],
+            )
+        if args.action == "sample-show":
+            sample = lab.get_sample(store, args.code)
+            return _one(sample)
+        if args.action == "sample-receive":
+            sample = lab.receive_sample(
+                store,
+                actor,
+                args.code,
+                keeper_code=args.keeper,
+                on=args.on,
+                location=args.location,
+            )
+            return _one(sample)
+        if args.action == "sample-start":
+            sample = lab.start_analysis(
+                store,
+                actor,
+                args.code,
+                keeper_code=args.keeper,
+                on=args.on,
+                location=args.location,
+            )
+            return _one(sample)
+        if args.action == "sample-reject":
+            sample = lab.reject_sample(
+                store,
+                actor,
+                args.code,
+                keeper_code=args.keeper,
+                reason=args.reason,
+                on=args.on,
+            )
+            return _one(sample)
+        if args.action == "sample-recollect":
+            sample = lab.recollect_sample(
+                store,
+                actor,
+                args.code,
+                new_code=args.new_code,
+                collected_by=args.keeper,
+                collected_on=args.on,
+                volume_ml=args.volume_ml,
+                location=args.location,
+                notes=args.notes,
+            )
+            return _one(sample)
+        if args.action == "result-report":
+            return _one(
+                lab.report_result(
+                    store,
+                    actor,
+                    args.code,
+                    value=args.value,
+                    reported_by=args.keeper,
+                    reported_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "results":
+            return _rows(
+                lab.list_results(
+                    store,
+                    specimen_code=args.specimen,
+                    analyte_code=args.analyte,
+                    flag=args.flag,
+                    unacknowledged_critical=args.unacknowledged_critical,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("sample_code", "SAMPLE"),
+                    ("analyte_code", "ANALYTE"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("value", "VALUE"),
+                    ("unit", "UNIT"),
+                    ("flag", "FLAG"),
+                    ("acknowledged", "ACK"),
+                ],
+            )
+        if args.action == "result-ack":
+            return _one(
+                lab.acknowledge_result(
+                    store,
+                    actor,
+                    args.result_id,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                lab.due_lab(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            report = lab.lab_report(store, as_of=args.as_of, days=args.days)
+            return _one(report)
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
