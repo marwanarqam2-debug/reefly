@@ -4423,4 +4423,115 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        42,
+        """
+        CREATE TABLE dive_cylinders (
+            code TEXT PRIMARY KEY,
+            size_litres REAL NOT NULL CHECK (size_litres > 0),
+            last_visual_on TEXT NOT NULL,
+            last_hydro_on TEXT NOT NULL,
+            visual_interval_days INTEGER NOT NULL DEFAULT 365
+                CHECK (visual_interval_days BETWEEN 30 AND 730),
+            hydro_interval_days INTEGER NOT NULL DEFAULT 1825
+                CHECK (hydro_interval_days BETWEEN 365 AND 3650),
+            status TEXT NOT NULL DEFAULT 'available'
+                CHECK (status IN ('available', 'quarantined',
+                                  'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE dive_plans (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('cleaning', 'inspection', 'feeding',
+                                   'repair', 'survey', 'animal-care')),
+            planned_on TEXT NOT NULL,
+            start_minute INTEGER NOT NULL
+                CHECK (start_minute BETWEEN 0 AND 1439),
+            planned_duration_minutes INTEGER NOT NULL DEFAULT 45
+                CHECK (planned_duration_minutes BETWEEN 5 AND 240),
+            max_depth_m REAL NOT NULL DEFAULT 6
+                CHECK (max_depth_m > 0 AND max_depth_m <= 40),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'approved', 'in_water',
+                                  'completed', 'aborted', 'cancelled')),
+            approved_by TEXT REFERENCES keepers (code),
+            approved_on TEXT,
+            entered_minute INTEGER
+                CHECK (entered_minute IS NULL
+                       OR entered_minute BETWEEN 0 AND 1439),
+            actual_duration_minutes INTEGER
+                CHECK (actual_duration_minutes IS NULL
+                       OR actual_duration_minutes > 0),
+            findings TEXT NOT NULL DEFAULT '',
+            visibility_m REAL
+                CHECK (visibility_m IS NULL OR visibility_m >= 0),
+            water_temp_c REAL,
+            abort_reason TEXT NOT NULL DEFAULT '',
+            incident_code TEXT REFERENCES incidents (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status NOT IN ('approved', 'in_water', 'completed')
+                   OR approved_by IS NOT NULL),
+            CHECK (status != 'completed'
+                   OR actual_duration_minutes IS NOT NULL),
+            CHECK (status NOT IN ('aborted', 'cancelled')
+                   OR abort_reason != '')
+        );
+        CREATE INDEX dive_plans_tank_idx
+            ON dive_plans (tank_code, planned_on, status);
+        CREATE INDEX dive_plans_date_idx
+            ON dive_plans (planned_on, status);
+
+        CREATE TABLE dive_team_members (
+            plan_code TEXT NOT NULL REFERENCES dive_plans (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            role TEXT NOT NULL
+                CHECK (role IN ('diver', 'buddy', 'supervisor',
+                                'standby')),
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (plan_code, keeper_code)
+        );
+        CREATE INDEX dive_team_keeper_idx
+            ON dive_team_members (keeper_code, plan_code);
+
+        CREATE TABLE dive_checks (
+            plan_code TEXT NOT NULL REFERENCES dive_plans (code),
+            item TEXT NOT NULL
+                CHECK (item IN ('buddy-check', 'gas-analysis',
+                                'weights-and-buoyancy',
+                                'exposure-protection', 'communications',
+                                'emergency-oxygen', 'surface-cover',
+                                'animal-count')),
+            checked_by TEXT NOT NULL REFERENCES keepers (code),
+            checked_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (plan_code, item)
+        );
+
+        CREATE TABLE dive_cylinder_use (
+            plan_code TEXT NOT NULL REFERENCES dive_plans (code),
+            cylinder_code TEXT NOT NULL
+                REFERENCES dive_cylinders (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            start_bar REAL NOT NULL CHECK (start_bar > 0),
+            end_bar REAL CHECK (end_bar IS NULL OR end_bar >= 0),
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (plan_code, keeper_code),
+            UNIQUE (plan_code, cylinder_code),
+            CHECK (end_bar IS NULL OR end_bar <= start_bar)
+        );
+        CREATE INDEX dive_cylinder_use_cylinder_idx
+            ON dive_cylinder_use (cylinder_code, plan_code);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
