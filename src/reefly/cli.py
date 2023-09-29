@@ -27,6 +27,7 @@ from reefly import (
     compliance,
     cultures,
     digest,
+    diveops,
     effluent,
     emergency,
     equipment,
@@ -3732,6 +3733,97 @@ def build_parser() -> argparse.ArgumentParser:
     due = lab_sub.add_parser("due")
     due.add_argument("--as-of")
     report = lab_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    diveplan_cmd = sub.add_parser(
+        "diveplan", help="dive operations: team plans, checklists, cylinders"
+    )
+    diveplan_sub = diveplan_cmd.add_subparsers(dest="action", required=True)
+    create = diveplan_sub.add_parser("plan-create")
+    create.add_argument("code")
+    create.add_argument("--tank", required=True)
+    create.add_argument("--purpose", required=True)
+    create.add_argument("--on", required=True)
+    create.add_argument("--start-time", required=True)
+    create.add_argument("--duration-minutes", type=int, default=45)
+    create.add_argument("--max-depth-m", type=float, default=6)
+    create.add_argument("--notes", default="")
+    plans = diveplan_sub.add_parser("plans")
+    plans.add_argument("--tank")
+    plans.add_argument("--status")
+    plans.add_argument("--on")
+    plans.add_argument("--limit", type=int, default=100)
+    show = diveplan_sub.add_parser("plan-show")
+    show.add_argument("code")
+    team_add = diveplan_sub.add_parser("team-add")
+    team_add.add_argument("code")
+    team_add.add_argument("--keeper", required=True)
+    team_add.add_argument("--role", required=True)
+    team_remove = diveplan_sub.add_parser("team-remove")
+    team_remove.add_argument("code")
+    team_remove.add_argument("--keeper", required=True)
+    team_remove.add_argument("--reason", required=True)
+    check = diveplan_sub.add_parser("check")
+    check.add_argument("code")
+    check.add_argument("--item", required=True)
+    check.add_argument("--keeper", required=True)
+    check.add_argument("--on")
+    check.add_argument("--notes", default="")
+    cylinder_create = diveplan_sub.add_parser("cylinder-create")
+    cylinder_create.add_argument("code")
+    cylinder_create.add_argument("--size-litres", type=float, required=True)
+    cylinder_create.add_argument("--last-visual-on", required=True)
+    cylinder_create.add_argument("--last-hydro-on", required=True)
+    cylinder_create.add_argument("--visual-interval-days", type=int, default=365)
+    cylinder_create.add_argument("--hydro-interval-days", type=int, default=1825)
+    cylinder_create.add_argument("--notes", default="")
+    cylinders = diveplan_sub.add_parser("cylinders")
+    cylinders.add_argument("--status")
+    cylinders.add_argument("--as-of")
+    cylinder_status = diveplan_sub.add_parser("cylinder-status")
+    cylinder_status.add_argument("code")
+    cylinder_status.add_argument("status")
+    cylinder_status.add_argument("--reason", required=True)
+    inspection = diveplan_sub.add_parser("cylinder-inspection")
+    inspection.add_argument("code")
+    inspection.add_argument("--kind", required=True)
+    inspection.add_argument("--keeper", required=True)
+    inspection.add_argument("--on")
+    assign = diveplan_sub.add_parser("cylinder-assign")
+    assign.add_argument("code")
+    assign.add_argument("--cylinder", required=True)
+    assign.add_argument("--keeper", required=True)
+    assign.add_argument("--start-bar", type=float, required=True)
+    end = diveplan_sub.add_parser("cylinder-end")
+    end.add_argument("code")
+    end.add_argument("--keeper", required=True)
+    end.add_argument("--end-bar", type=float, required=True)
+    approve = diveplan_sub.add_parser("approve")
+    approve.add_argument("code")
+    approve.add_argument("--keeper", required=True)
+    approve.add_argument("--on")
+    enter = diveplan_sub.add_parser("enter")
+    enter.add_argument("code")
+    enter.add_argument("--on")
+    enter.add_argument("--start-time")
+    complete = diveplan_sub.add_parser("complete")
+    complete.add_argument("code")
+    complete.add_argument("--duration-minutes", type=int, required=True)
+    complete.add_argument("--findings", default="")
+    complete.add_argument("--visibility-m", type=float)
+    complete.add_argument("--water-temp-c", type=float)
+    complete.add_argument("--incident")
+    abort = diveplan_sub.add_parser("abort")
+    abort.add_argument("code")
+    abort.add_argument("--reason", required=True)
+    abort.add_argument("--incident")
+    cancel = diveplan_sub.add_parser("cancel")
+    cancel.add_argument("code")
+    cancel.add_argument("--reason", required=True)
+    due = diveplan_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = diveplan_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -11574,6 +11666,187 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         if args.action == "report":
             report = lab.lab_report(store, as_of=args.as_of, days=args.days)
             return _one(report)
+    if command == "diveplan":
+        if args.action == "plan-create":
+            return _one(
+                diveops.create_plan(
+                    store,
+                    actor,
+                    code=args.code,
+                    tank_code=args.tank,
+                    purpose=args.purpose,
+                    planned_on=args.on,
+                    start_time=args.start_time,
+                    planned_duration_minutes=args.duration_minutes,
+                    max_depth_m=args.max_depth_m,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "plans":
+            return _rows(
+                diveops.list_plans(
+                    store,
+                    tank_code=args.tank,
+                    status=args.status,
+                    planned_on=args.on,
+                    limit=args.limit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("purpose", "PURPOSE"),
+                    ("planned_on", "ON"),
+                    ("start_time", "START"),
+                    ("status", "STATUS"),
+                    ("supervisor", "SUPERVISOR"),
+                ],
+            )
+        if args.action == "plan-show":
+            return _one(diveops.get_plan(store, args.code))
+        if args.action == "team-add":
+            return _one(
+                diveops.add_team_member(
+                    store, actor, args.code, keeper_code=args.keeper, role=args.role
+                )
+            )
+        if args.action == "team-remove":
+            return _one(
+                diveops.remove_team_member(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "check":
+            return _one(
+                diveops.record_check(
+                    store,
+                    actor,
+                    args.code,
+                    item=args.item,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "cylinder-create":
+            return _one(
+                diveops.create_cylinder(
+                    store,
+                    actor,
+                    code=args.code,
+                    size_litres=args.size_litres,
+                    last_visual_on=args.last_visual_on,
+                    last_hydro_on=args.last_hydro_on,
+                    visual_interval_days=args.visual_interval_days,
+                    hydro_interval_days=args.hydro_interval_days,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "cylinders":
+            return _rows(
+                diveops.list_cylinders(store, status=args.status, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("size_litres", "LITRES"),
+                    ("status", "STATUS"),
+                    ("visual_due_on", "VISUAL_DUE"),
+                    ("hydro_due_on", "HYDRO_DUE"),
+                    ("inspection_overdue", "OVERDUE"),
+                ],
+            )
+        if args.action == "cylinder-status":
+            return _one(
+                diveops.set_cylinder_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "cylinder-inspection":
+            return _one(
+                diveops.record_inspection(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    on=args.on,
+                    keeper_code=args.keeper,
+                )
+            )
+        if args.action == "cylinder-assign":
+            return _one(
+                diveops.assign_cylinder(
+                    store,
+                    actor,
+                    args.code,
+                    cylinder_code=args.cylinder,
+                    keeper_code=args.keeper,
+                    start_bar=args.start_bar,
+                )
+            )
+        if args.action == "cylinder-end":
+            return _one(
+                diveops.record_end_pressure(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    end_bar=args.end_bar,
+                )
+            )
+        if args.action == "approve":
+            return _one(
+                diveops.approve_plan(
+                    store, actor, args.code, approver_code=args.keeper, on=args.on
+                )
+            )
+        if args.action == "enter":
+            return _one(
+                diveops.enter_water(
+                    store, actor, args.code, on=args.on, start_time=args.start_time
+                )
+            )
+        if args.action == "complete":
+            return _one(
+                diveops.complete_plan(
+                    store,
+                    actor,
+                    args.code,
+                    actual_duration_minutes=args.duration_minutes,
+                    findings=args.findings,
+                    visibility_m=args.visibility_m,
+                    water_temp_c=args.water_temp_c,
+                    incident_code=args.incident,
+                )
+            )
+        if args.action == "abort":
+            return _one(
+                diveops.abort_plan(
+                    store,
+                    actor,
+                    args.code,
+                    reason=args.reason,
+                    incident_code=args.incident,
+                )
+            )
+        if args.action == "cancel":
+            return _one(
+                diveops.cancel_plan(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "due":
+            return _rows(
+                diveops.due_diveops(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("tank_code", "TANK"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(diveops.diveops_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 

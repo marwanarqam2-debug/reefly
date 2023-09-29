@@ -1333,6 +1333,80 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                         'reported') THEN 1 ELSE 0 END) > 0)
         """,
     ),
+    (
+        "dive plan team shape",
+        """
+        SELECT 'plan ' || p.code || ' is ' || p.status || ' with '
+            || SUM(CASE WHEN m.role = 'diver' THEN 1 ELSE 0 END)
+            || ' diver(s), '
+            || SUM(CASE WHEN m.role = 'buddy' THEN 1 ELSE 0 END)
+            || ' buddy(ies), '
+            || SUM(CASE WHEN m.role = 'supervisor' THEN 1 ELSE 0 END)
+            || ' supervisor(s)'
+        FROM dive_plans p
+        LEFT JOIN dive_team_members m ON m.plan_code = p.code
+        WHERE p.status IN ('approved', 'in_water', 'completed')
+        GROUP BY p.code, p.status
+        HAVING SUM(CASE WHEN m.role = 'diver' THEN 1 ELSE 0 END) < 1
+            OR SUM(CASE WHEN m.role = 'buddy' THEN 1 ELSE 0 END) < 1
+            OR SUM(CASE WHEN m.role = 'supervisor' THEN 1 ELSE 0 END) != 1
+        """,
+    ),
+    (
+        "dive team certification",
+        """
+        SELECT 'keeper ' || m.keeper_code || ' is ' || m.role
+            || ' on plan ' || p.code || ' planned ' || p.planned_on
+            || ' with cert ' || k.dive_cert_level || ' expiring '
+            || COALESCE(k.dive_cert_expires_on, 'never')
+        FROM dive_team_members m
+        JOIN dive_plans p ON p.code = m.plan_code
+        JOIN keepers k ON k.code = m.keeper_code
+        WHERE p.status IN ('approved', 'in_water', 'completed')
+          AND (k.dive_cert_level = 'none'
+               OR k.dive_cert_expires_on IS NULL
+               OR k.dive_cert_expires_on < p.planned_on
+               OR (m.role = 'supervisor'
+                   AND (k.dive_cert_level NOT IN ('rescue', 'divemaster')
+                        OR k.first_aid_expires_on IS NULL
+                        OR k.first_aid_expires_on < p.planned_on)))
+        """,
+    ),
+    (
+        "dive checklist complete",
+        """
+        SELECT 'plan ' || p.code || ' is ' || p.status || ' with '
+            || COUNT(c.item) || ' of 8 checklist items signed'
+        FROM dive_plans p
+        LEFT JOIN dive_checks c ON c.plan_code = p.code
+        WHERE p.status IN ('approved', 'in_water', 'completed')
+        GROUP BY p.code, p.status
+        HAVING COUNT(c.item) < 8
+        """,
+    ),
+    (
+        "dive cylinder pressure",
+        """
+        SELECT 'plan ' || plan_code || ' keeper ' || keeper_code
+            || ' started ' || start_bar || ' bar ended '
+            || COALESCE(end_bar, -1) || ' bar'
+        FROM dive_cylinder_use
+        WHERE start_bar < 180
+           OR (end_bar IS NOT NULL AND end_bar > start_bar)
+        """,
+    ),
+    (
+        "dive plan approver",
+        """
+        SELECT 'plan ' || p.code || ' approved by ' || p.approved_by
+            || ' who is also its supervisor'
+        FROM dive_plans p
+        JOIN dive_team_members m ON m.plan_code = p.code
+            AND m.role = 'supervisor'
+        WHERE p.approved_by IS NOT NULL
+          AND p.approved_by = m.keeper_code
+        """,
+    ),
 )
 
 
