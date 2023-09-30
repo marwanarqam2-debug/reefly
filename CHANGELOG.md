@@ -3,6 +3,34 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.47.0
+
+- Dive operations (schema migration 42): team dive plans deepen the
+  single-diver sessions in `keepers.py` into a safety case. A plan
+  names a tank, purpose, date, start, planned bottom time and max
+  depth; the team needs at least a diver and a buddy in the water,
+  exactly one surface supervisor who does not dive (one person, one
+  role), and optional standby. In-water roles need a dive
+  certificate live on the planned date, the supervisor rescue level
+  or better with first aid in date, and depth/bottom time may not
+  exceed the weakest in-water certificate (open-water 18 m/45 min,
+  advanced and rescue 30 m/60 min, divemaster 40 m/90 min). A keeper
+  cannot be on two overlapping plans the same day.
+- No diving in a quarantine tank, a tank with an unresolved
+  biosecurity outbreak, or a tank under active chemical treatment;
+  maintenance tanks accept only repair and inspection dives. The
+  gates re-run at approval and entry. Approval also needs the full
+  eight-item pre-dive checklist signed by team members, a cylinder
+  (visual/hydro inspections in date, at least 180 bar) for every
+  in-water diver, and an approver who is not the supervisor. Entry
+  is only on the planned date; completion needs end pressures, a
+  finish below the 50 bar reserve needs a linked safety incident,
+  and aborting needs a reason. `diveplan due` lists unapproved,
+  missed and still-in-water plans and cylinder inspections; the
+  report rolls up completion, dive minutes and gas use.
+  Import/validate gained dive invariants (team shape,
+  certification, checklist, cylinder pressure, approver).
+
 ## 0.46.0
 
 - Veterinary laboratory diagnostics (schema migration 41): analytes

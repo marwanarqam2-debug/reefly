@@ -373,3 +373,19 @@ the reporter acknowledges it. Rejection needs a reason and earns
 exactly one linked recollection; an order completes itself when
 all samples are terminal and at least one was reported, and
 cancellation is refused once analysis has started.
+
+## Dive operations
+
+`diveops.py` is the safety case around a working dive, where
+`keepers.py` records the individual session. A plan carries a
+team -- diver and buddy in the water, exactly one surface
+supervisor who does not dive, optional standby -- and approval
+gates on certification (the supervisor rescue-or-better with
+first aid in date; depth and bottom time capped by the weakest
+in-water certificate), the full pre-dive checklist signed by team
+members, an in-date cylinder at 180 bar or better per in-water
+diver, and an approver who is not the supervisor. Quarantine
+tanks, unresolved outbreaks and active chemical treatment refuse
+diving at planning, approval and entry; entry is only on the
+planned date, completion needs end pressures (below the 50 bar
+reserve needs a linked incident), and aborts carry a reason.

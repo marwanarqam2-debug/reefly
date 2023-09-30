@@ -330,6 +330,19 @@ reefly lab results --unacknowledged-critical
 reefly lab result-ack 1 --keeper ANA
 reefly lab due
 reefly lab report
+reefly diveplan cylinder-create CYL-1 --size-litres 12 --last-visual-on 2026-06-01 --last-hydro-on 2025-06-01
+reefly diveplan plan-create DIVE-1 --tank REEF-1 --purpose cleaning --on 2026-08-10 --start-time 10:00
+reefly diveplan team-add DIVE-1 --keeper ANA --role diver
+reefly diveplan team-add DIVE-1 --keeper BEN --role buddy
+reefly diveplan team-add DIVE-1 --keeper DAN --role supervisor
+reefly diveplan check DIVE-1 --item buddy-check --keeper DAN
+reefly diveplan cylinder-assign DIVE-1 --cylinder CYL-1 --keeper ANA --start-bar 220
+reefly diveplan approve DIVE-1 --keeper EVE
+reefly diveplan enter DIVE-1
+reefly diveplan cylinder-end DIVE-1 --keeper ANA --end-bar 90
+reefly diveplan complete DIVE-1 --duration-minutes 40 --findings "glass scrubbed"
+reefly diveplan due
+reefly diveplan report
 reefly digest today
 reefly digest week --days 7
 reefly health
