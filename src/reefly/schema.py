@@ -4534,4 +4534,99 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        43,
+        """
+        CREATE TABLE enrichment_approvals (
+            item_code TEXT NOT NULL REFERENCES enrichment_items (code),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            status TEXT NOT NULL DEFAULT 'approved'
+                CHECK (status IN ('approved', 'suspended')),
+            approved_by TEXT NOT NULL REFERENCES keepers (code),
+            approved_on TEXT NOT NULL,
+            conditions TEXT NOT NULL DEFAULT '',
+            suspended_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (item_code, species_code),
+            CHECK (status != 'suspended' OR suspended_reason != '')
+        );
+        CREATE INDEX enrichment_approvals_species_idx
+            ON enrichment_approvals (species_code, status);
+
+        CREATE TABLE enrichment_plans (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            name TEXT NOT NULL,
+            variety_window_days INTEGER NOT NULL DEFAULT 7
+                CHECK (variety_window_days BETWEEN 1 AND 90),
+            min_kinds INTEGER NOT NULL DEFAULT 3
+                CHECK (min_kinds BETWEEN 1 AND 8),
+            min_avg_engagement REAL NOT NULL DEFAULT 2.5
+                CHECK (min_avg_engagement BETWEEN 0 AND 5),
+            starts_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'paused', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX enrichment_plans_tank_idx
+            ON enrichment_plans (tank_code, status);
+
+        CREATE TABLE enrichment_slots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            plan_code TEXT NOT NULL REFERENCES enrichment_plans (code),
+            item_code TEXT NOT NULL REFERENCES enrichment_items (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            scheduled_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'done', 'skipped',
+                                  'cancelled')),
+            session_id INTEGER REFERENCES enrichment_sessions (id),
+            completed_on TEXT,
+            skip_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'done' OR session_id IS NOT NULL),
+            CHECK (status NOT IN ('skipped', 'cancelled')
+                   OR skip_reason != '')
+        );
+        CREATE INDEX enrichment_slots_plan_idx
+            ON enrichment_slots (plan_code, scheduled_on, status);
+        CREATE INDEX enrichment_slots_item_idx
+            ON enrichment_slots (item_code, scheduled_on);
+
+        CREATE TABLE enrichment_item_states (
+            item_code TEXT PRIMARY KEY
+                REFERENCES enrichment_items (code),
+            state TEXT NOT NULL DEFAULT 'available'
+                CHECK (state IN ('available', 'needs-cleaning',
+                                 'in-repair', 'quarantined')),
+            since_on TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            updated_by TEXT NOT NULL REFERENCES keepers (code),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE enrichment_care (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_code TEXT NOT NULL REFERENCES enrichment_items (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('use', 'cleaning', 'repair-flag',
+                                'repair-done', 'quarantine', 'release')),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            care_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX enrichment_care_item_idx
+            ON enrichment_care (item_code, care_on, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
