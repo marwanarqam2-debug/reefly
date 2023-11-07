@@ -1407,6 +1407,66 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
           AND p.approved_by = m.keeper_code
         """,
     ),
+    (
+        "enrichment slot session",
+        """
+        SELECT 'slot ' || s.id || ' is ' || s.status
+            || ' with session ' || COALESCE(s.session_id, -1)
+            || ' item ' || COALESCE(es.item_code, 'none')
+        FROM enrichment_slots s
+        LEFT JOIN enrichment_sessions es ON es.id = s.session_id
+        WHERE (s.status = 'done'
+               AND (s.session_id IS NULL OR es.item_code != s.item_code))
+           OR (s.status != 'done' AND s.session_id IS NOT NULL)
+        """,
+    ),
+    (
+        "enrichment variety window",
+        """
+        SELECT 'plan ' || a.plan_code || ' item ' || a.item_code
+            || ' scheduled ' || a.scheduled_on || ' and '
+            || b.scheduled_on || ' inside a '
+            || p.variety_window_days || '-day window'
+        FROM enrichment_slots a
+        JOIN enrichment_slots b
+          ON b.plan_code = a.plan_code AND b.item_code = a.item_code
+         AND b.id > a.id
+        JOIN enrichment_plans p ON p.code = a.plan_code
+        WHERE a.status IN ('scheduled', 'done')
+          AND b.status IN ('scheduled', 'done')
+          AND ABS(julianday(a.scheduled_on)
+                  - julianday(b.scheduled_on))
+              < p.variety_window_days
+        """,
+    ),
+    (
+        "enrichment slot approval",
+        """
+        SELECT 'slot ' || s.id || ' puts item ' || s.item_code
+            || ' in tank ' || p.tank_code
+            || ' with no approved resident species'
+        FROM enrichment_slots s
+        JOIN enrichment_plans p ON p.code = s.plan_code
+        WHERE s.status = 'scheduled'
+          AND NOT EXISTS (
+              SELECT 1 FROM enrichment_approvals a
+              JOIN specimens sp ON sp.species_code = a.species_code
+              WHERE a.item_code = s.item_code
+                AND a.status = 'approved'
+                AND sp.tank_code = p.tank_code
+                AND sp.status IN ('resident', 'quarantine'))
+        """,
+    ),
+    (
+        "enrichment slot plan window",
+        """
+        SELECT 'slot ' || s.id || ' scheduled ' || s.scheduled_on
+            || ' before plan ' || p.code || ' starts ' || p.starts_on
+        FROM enrichment_slots s
+        JOIN enrichment_plans p ON p.code = s.plan_code
+        WHERE s.scheduled_on < p.starts_on
+        """,
+    ),
 )
 
 

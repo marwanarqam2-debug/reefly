@@ -30,6 +30,7 @@ from reefly import (
     diveops,
     effluent,
     emergency,
+    enrichment,
     equipment,
     events,
     exhibits,
@@ -3824,6 +3825,88 @@ def build_parser() -> argparse.ArgumentParser:
     due = diveplan_sub.add_parser("due")
     due.add_argument("--as-of")
     report = diveplan_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    enrichment_cmd = sub.add_parser(
+        "enrichment",
+        help="enrichment programme: approvals, rotation plans, item care",
+    )
+    enrichment_sub = enrichment_cmd.add_subparsers(dest="action", required=True)
+    approve = enrichment_sub.add_parser("approve")
+    approve.add_argument("code")
+    approve.add_argument("--species", required=True)
+    approve.add_argument("--keeper", required=True)
+    approve.add_argument("--on")
+    approve.add_argument("--conditions", default="")
+    approvals = enrichment_sub.add_parser("approvals")
+    approvals.add_argument("--item")
+    approvals.add_argument("--species")
+    approvals.add_argument("--status")
+    suspend = enrichment_sub.add_parser("suspend")
+    suspend.add_argument("code")
+    suspend.add_argument("--species", required=True)
+    suspend.add_argument("--reason", required=True)
+    create = enrichment_sub.add_parser("plan-create")
+    create.add_argument("code")
+    create.add_argument("--tank", required=True)
+    create.add_argument("--name", required=True)
+    create.add_argument("--variety-window-days", type=int, default=7)
+    create.add_argument("--min-kinds", type=int, default=3)
+    create.add_argument("--min-avg-engagement", type=float, default=2.5)
+    create.add_argument("--starts-on")
+    create.add_argument("--notes", default="")
+    plans = enrichment_sub.add_parser("plans")
+    plans.add_argument("--tank")
+    plans.add_argument("--status")
+    plans.add_argument("--as-of")
+    show = enrichment_sub.add_parser("plan-show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    plan_status = enrichment_sub.add_parser("plan-status")
+    plan_status.add_argument("code")
+    plan_status.add_argument("status")
+    plan_status.add_argument("--reason", required=True)
+    plan_status.add_argument("--on")
+    schedule = enrichment_sub.add_parser("schedule")
+    schedule.add_argument("code")
+    schedule.add_argument("--item", required=True)
+    schedule.add_argument("--keeper", required=True)
+    schedule.add_argument("--on", required=True)
+    schedule.add_argument("--notes", default="")
+    slots = enrichment_sub.add_parser("slots")
+    slots.add_argument("--plan")
+    slots.add_argument("--item")
+    slots.add_argument("--status")
+    slots.add_argument("--limit", type=int, default=100)
+    complete = enrichment_sub.add_parser("complete")
+    complete.add_argument("slot_id", type=int)
+    complete.add_argument("--keeper", required=True)
+    complete.add_argument("--engagement", type=int, required=True)
+    complete.add_argument("--outcome", default="engaged")
+    complete.add_argument("--duration-minutes", type=float, default=30)
+    complete.add_argument("--specimen")
+    complete.add_argument("--on")
+    complete.add_argument("--notes", default="")
+    skip = enrichment_sub.add_parser("skip")
+    skip.add_argument("slot_id", type=int)
+    skip.add_argument("--reason", required=True)
+    skip.add_argument("--on")
+    care = enrichment_sub.add_parser("care")
+    care.add_argument("code")
+    care.add_argument("--kind", required=True)
+    care.add_argument("--keeper", required=True)
+    care.add_argument("--on")
+    care.add_argument("--reason", default="")
+    states = enrichment_sub.add_parser("item-states")
+    states.add_argument("--state")
+    states.add_argument("--as-of")
+    item_state = enrichment_sub.add_parser("item-state")
+    item_state.add_argument("code")
+    item_state.add_argument("--as-of")
+    due = enrichment_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = enrichment_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -11847,6 +11930,181 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             )
         if args.action == "report":
             return _one(diveops.diveops_report(store, as_of=args.as_of, days=args.days))
+    if command == "enrichment":
+        if args.action == "approve":
+            return _one(
+                enrichment.approve_item(
+                    store,
+                    actor,
+                    item_code=args.code,
+                    species_code=args.species,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                    conditions=args.conditions,
+                )
+            )
+        if args.action == "approvals":
+            return _rows(
+                enrichment.list_approvals(
+                    store,
+                    item_code=args.item,
+                    species_code=args.species,
+                    status=args.status,
+                ),
+                [
+                    ("item_code", "ITEM"),
+                    ("item_kind", "KIND"),
+                    ("species_code", "SPECIES"),
+                    ("status", "STATUS"),
+                    ("approved_by", "APPROVED_BY"),
+                ],
+            )
+        if args.action == "suspend":
+            return _one(
+                enrichment.suspend_approval(
+                    store,
+                    actor,
+                    item_code=args.code,
+                    species_code=args.species,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "plan-create":
+            return _one(
+                enrichment.create_plan(
+                    store,
+                    actor,
+                    code=args.code,
+                    tank_code=args.tank,
+                    name=args.name,
+                    variety_window_days=args.variety_window_days,
+                    min_kinds=args.min_kinds,
+                    min_avg_engagement=args.min_avg_engagement,
+                    starts_on=args.starts_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "plans":
+            return _rows(
+                enrichment.list_plans(
+                    store, tank_code=args.tank, status=args.status, as_of=args.as_of
+                ),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("window_kinds", "KINDS"),
+                    ("min_kinds", "MIN_KINDS"),
+                    ("window_avg_engagement", "ENGAGEMENT"),
+                    ("next_slot_on", "NEXT_SLOT"),
+                ],
+            )
+        if args.action == "plan-show":
+            return _one(enrichment.get_plan(store, args.code, as_of=args.as_of))
+        if args.action == "plan-status":
+            return _one(
+                enrichment.set_plan_status(
+                    store,
+                    actor,
+                    args.code,
+                    args.status,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "schedule":
+            return _one(
+                enrichment.schedule_slot(
+                    store,
+                    actor,
+                    args.code,
+                    item_code=args.item,
+                    keeper_code=args.keeper,
+                    scheduled_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "slots":
+            return _rows(
+                enrichment.list_slots(
+                    store,
+                    plan_code=args.plan,
+                    item_code=args.item,
+                    status=args.status,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("plan_code", "PLAN"),
+                    ("item_code", "ITEM"),
+                    ("item_kind", "KIND"),
+                    ("scheduled_on", "ON"),
+                    ("status", "STATUS"),
+                    ("engagement", "ENGAGEMENT"),
+                    ("response_score", "RESPONSE"),
+                ],
+            )
+        if args.action == "complete":
+            return _one(
+                enrichment.complete_slot(
+                    store,
+                    actor,
+                    args.slot_id,
+                    keeper_code=args.keeper,
+                    engagement=args.engagement,
+                    outcome=args.outcome,
+                    duration_minutes=args.duration_minutes,
+                    specimen_code=args.specimen,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "skip":
+            return _one(
+                enrichment.skip_slot(
+                    store, actor, args.slot_id, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "care":
+            return _one(
+                enrichment.item_care(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "item-states":
+            return _rows(
+                enrichment.list_item_states(store, state=args.state, as_of=args.as_of),
+                [
+                    ("item_code", "ITEM"),
+                    ("item_kind", "KIND"),
+                    ("state", "STATE"),
+                    ("since_on", "SINCE"),
+                    ("days_in_state", "DAYS"),
+                ],
+            )
+        if args.action == "item-state":
+            return _one(enrichment.get_item_state(store, args.code, as_of=args.as_of))
+        if args.action == "due":
+            return _rows(
+                enrichment.due_enrichment(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("tank_code", "TANK"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                enrichment.enrichment_report(store, as_of=args.as_of, days=args.days)
+            )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
