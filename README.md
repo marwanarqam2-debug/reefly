@@ -343,6 +343,14 @@ reefly diveplan cylinder-end DIVE-1 --keeper ANA --end-bar 90
 reefly diveplan complete DIVE-1 --duration-minutes 40 --findings "glass scrubbed"
 reefly diveplan due
 reefly diveplan report
+reefly enrichment approve PUZZLE-1 --species CLOWN --keeper ANA
+reefly enrichment plan-create PLAN-1 --tank REEF-1 --name "Reef rotation" --variety-window-days 7 --min-kinds 3
+reefly enrichment schedule PLAN-1 --item PUZZLE-1 --keeper ANA --on 2026-08-03
+reefly enrichment complete 1 --keeper ANA --engagement 4
+reefly enrichment care PUZZLE-1 --kind cleaning --keeper BEN
+reefly enrichment item-states
+reefly enrichment due
+reefly enrichment report
 reefly digest today
 reefly digest week --days 7
 reefly health

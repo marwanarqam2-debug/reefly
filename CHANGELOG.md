@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.48.0
+
+- Enrichment programme (schema migration 43): the rotation layer
+  over the welfare module's items and sessions. Items are approved
+  per species by an active keeper, with conditions, and approval
+  can be suspended with a reason; a slot may only be scheduled
+  when the item is approved for a species actually resident in the
+  plan's tank. A rotation plan per tank declares a variety window
+  (the same item may not repeat inside it), a minimum distinct
+  kinds target and a minimum mean engagement, both measured over
+  the trailing window once the plan is a window old.
+- Completing a slot writes the scored welfare session (engagement
+  and outcome must agree; aggression cannot score above 2), links
+  it, and sends the item to needs-cleaning -- unschedulable until
+  cleaned. Damage flags in-repair with a reason, a completed
+  repair returns to needs-cleaning rather than straight into a
+  tank, and quarantine/release pass through cleaning too, every
+  transition in a care history. Pausing or retiring a plan cancels
+  its future slots. `enrichment due` lists overdue slots,
+  unscheduled plans, variety/engagement below target and stale
+  cleaning/repair; the report rolls up completion, engagement by
+  kind and items awaiting care. Import/validate gained enrichment
+  invariants (slot/session link, variety window, resident-species
+  approval, plan window).
+
 ## 0.47.0
 
 - Dive operations (schema migration 42): team dive plans deepen the

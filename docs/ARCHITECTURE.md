@@ -389,3 +389,16 @@ tanks, unresolved outbreaks and active chemical treatment refuse
 diving at planning, approval and entry; entry is only on the
 planned date, completion needs end pressures (below the 50 bar
 reserve needs a linked incident), and aborts carry a reason.
+
+## Enrichment programme
+
+`enrichment.py` runs the welfare module's items as a programme.
+Approval is per item and species, suspendable with a reason, and
+scheduling requires approval for a species resident in the plan's
+tank. A rotation plan enforces variety by calendar -- no item
+repeats inside its window -- and carries distinct-kinds and
+mean-engagement targets measured over the trailing window.
+Completing a slot writes the scored session and sends the item
+to needs-cleaning; repair and quarantine return through cleaning,
+never straight back into a tank, with every transition in a care
+history.
