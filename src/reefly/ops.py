@@ -1467,6 +1467,65 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         WHERE s.scheduled_on < p.starts_on
         """,
     ),
+    (
+        "habitat salinity fit",
+        """
+        SELECT 'feature ' || f.code || ' (' || f.kind
+            || ') does not fit ' || t.salinity_class
+            || ' tank ' || f.tank_code
+        FROM habitat_features f
+        JOIN tanks t ON t.code = f.tank_code
+        WHERE f.status != 'removed'
+          AND ((f.kind = 'planting' AND t.salinity_class = 'marine')
+               OR (f.kind = 'macroalgae-bed'
+                   AND t.salinity_class = 'fresh')
+               OR (f.kind = 'coral-structure'
+                   AND t.salinity_class != 'marine'))
+        """,
+    ),
+    (
+        "habitat coverage cap",
+        """
+        SELECT 'tank ' || tank_code || ' habitat coverage '
+            || ROUND(SUM(coverage_percent), 1) || '% exceeds 100%'
+        FROM habitat_features
+        WHERE status IN ('active', 'quarantined')
+        GROUP BY tank_code
+        HAVING SUM(coverage_percent) > 100.001
+        """,
+    ),
+    (
+        "habitat inspection window",
+        """
+        SELECT 'inspection ' || i.id || ' on ' || i.inspected_on
+            || ' is outside feature ' || f.code || ' life '
+            || COALESCE(f.installed_on, 'uninstalled') || ' to '
+            || COALESCE(f.removed_on, 'present')
+        FROM habitat_inspections i
+        JOIN habitat_features f ON f.code = i.feature_code
+        WHERE f.installed_on IS NULL
+           OR i.inspected_on < f.installed_on
+           OR (f.removed_on IS NOT NULL
+               AND i.inspected_on > f.removed_on)
+        """,
+    ),
+    (
+        "habitat work window",
+        """
+        SELECT 'work ' || w.id || ' (' || w.kind || ') scheduled '
+            || w.scheduled_on || ' completed '
+            || COALESCE(w.completed_on, 'never')
+            || ' on feature ' || f.code || ' (' || f.status || ')'
+        FROM habitat_work w
+        JOIN habitat_features f ON f.code = w.feature_code
+        WHERE f.installed_on IS NULL
+           OR w.scheduled_on < f.installed_on
+           OR (w.status = 'done' AND w.kind = 'remove'
+               AND (f.status != 'removed'
+                    OR f.removed_on != w.completed_on))
+           OR (w.status = 'scheduled' AND f.status = 'removed')
+        """,
+    ),
 )
 
 

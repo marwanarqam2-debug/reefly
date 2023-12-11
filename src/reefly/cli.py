@@ -38,6 +38,7 @@ from reefly import (
     genetics,
     giving,
     groups,
+    habitat,
     health,
     keepers,
     lab,
@@ -3907,6 +3908,88 @@ def build_parser() -> argparse.ArgumentParser:
     due = enrichment_sub.add_parser("due")
     due.add_argument("--as-of")
     report = enrichment_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    habitat_cmd = sub.add_parser(
+        "habitat",
+        help="habitat/aquascape features, inspections and work",
+    )
+    habitat_sub = habitat_cmd.add_subparsers(dest="action", required=True)
+    create = habitat_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--tank", required=True)
+    create.add_argument("--name", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--material", required=True)
+    create.add_argument("--footprint-m2", type=float, required=True)
+    create.add_argument("--coverage-percent", type=float, required=True)
+    create.add_argument("--inspection-interval-days", type=int, default=30)
+    create.add_argument("--planned-on")
+    create.add_argument("--notes", default="")
+    listing = habitat_sub.add_parser("list")
+    listing.add_argument("--tank")
+    listing.add_argument("--kind")
+    listing.add_argument("--status")
+    listing.add_argument("--flagged", action="store_true", default=None)
+    listing.add_argument("--as-of")
+    show = habitat_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    install = habitat_sub.add_parser("install")
+    install.add_argument("code")
+    install.add_argument("--keeper", required=True)
+    install.add_argument("--on")
+    quarantine = habitat_sub.add_parser("quarantine")
+    quarantine.add_argument("code")
+    quarantine.add_argument("--keeper", required=True)
+    quarantine.add_argument("--reason", required=True)
+    quarantine.add_argument("--on")
+    release = habitat_sub.add_parser("release")
+    release.add_argument("code")
+    release.add_argument("--keeper", required=True)
+    release.add_argument("--on")
+    inspect = habitat_sub.add_parser("inspect")
+    inspect.add_argument("code")
+    inspect.add_argument("--keeper", required=True)
+    inspect.add_argument("--cover-percent", type=float, required=True)
+    inspect.add_argument("--algae-percent", type=float, required=True)
+    inspect.add_argument("--stability-score", type=float, required=True)
+    inspect.add_argument("--condition-score", type=float, required=True)
+    inspect.add_argument("--action-required")
+    inspect.add_argument("--on")
+    inspect.add_argument("--notes", default="")
+    inspections = habitat_sub.add_parser("inspections")
+    inspections.add_argument("--feature")
+    inspections.add_argument("--limit", type=int, default=100)
+    work_schedule = habitat_sub.add_parser("work-schedule")
+    work_schedule.add_argument("code")
+    work_schedule.add_argument("--kind", required=True)
+    work_schedule.add_argument("--keeper", required=True)
+    work_schedule.add_argument("--on", required=True)
+    work_schedule.add_argument("--notes", default="")
+    work_list = habitat_sub.add_parser("work-list")
+    work_list.add_argument("--feature")
+    work_list.add_argument("--status")
+    work_list.add_argument("--limit", type=int, default=100)
+    work_complete = habitat_sub.add_parser("work-complete")
+    work_complete.add_argument("work_id", type=int)
+    work_complete.add_argument("--keeper", required=True)
+    work_complete.add_argument("--on")
+    work_complete.add_argument("--new-coverage-percent", type=float)
+    work_complete.add_argument("--notes", default="")
+    work_cancel = habitat_sub.add_parser("work-cancel")
+    work_cancel.add_argument("work_id", type=int)
+    work_cancel.add_argument("--reason", required=True)
+    work_cancel.add_argument("--on")
+    remove = habitat_sub.add_parser("remove")
+    remove.add_argument("code")
+    remove.add_argument("--keeper", required=True)
+    remove.add_argument("--reason", required=True)
+    remove.add_argument("--on")
+    due = habitat_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = habitat_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -12105,6 +12188,177 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 enrichment.enrichment_report(store, as_of=args.as_of, days=args.days)
             )
+    if command == "habitat":
+        if args.action == "create":
+            return _one(
+                habitat.create_feature(
+                    store,
+                    actor,
+                    code=args.code,
+                    tank_code=args.tank,
+                    name=args.name,
+                    kind=args.kind,
+                    material=args.material,
+                    footprint_m2=args.footprint_m2,
+                    coverage_percent=args.coverage_percent,
+                    inspection_interval_days=args.inspection_interval_days,
+                    planned_on=args.planned_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                habitat.list_features(
+                    store,
+                    tank_code=args.tank,
+                    kind=args.kind,
+                    status=args.status,
+                    flagged=args.flagged,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("tank_code", "TANK"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("coverage_percent", "COVERAGE"),
+                    ("flagged", "FLAGGED"),
+                    ("next_inspection_on", "NEXT_INSPECTION"),
+                ],
+            )
+        if args.action == "show":
+            return _one(habitat.get_feature(store, args.code, as_of=args.as_of))
+        if args.action == "install":
+            return _one(
+                habitat.install_feature(
+                    store, actor, args.code, keeper_code=args.keeper, on=args.on
+                )
+            )
+        if args.action == "quarantine":
+            return _one(
+                habitat.set_feature_quarantine(
+                    store,
+                    actor,
+                    args.code,
+                    quarantined=True,
+                    keeper_code=args.keeper,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "release":
+            return _one(
+                habitat.set_feature_quarantine(
+                    store,
+                    actor,
+                    args.code,
+                    quarantined=False,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                )
+            )
+        if args.action == "inspect":
+            return _one(
+                habitat.inspect_feature(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    cover_percent=args.cover_percent,
+                    algae_percent=args.algae_percent,
+                    stability_score=args.stability_score,
+                    condition_score=args.condition_score,
+                    action_required=args.action_required,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "inspections":
+            return _rows(
+                habitat.list_inspections(
+                    store, feature_code=args.feature, limit=args.limit
+                ),
+                [
+                    ("id", "ID"),
+                    ("feature_code", "FEATURE"),
+                    ("inspected_on", "ON"),
+                    ("cover_percent", "COVER"),
+                    ("algae_percent", "ALGAE"),
+                    ("stability_score", "STABILITY"),
+                    ("action_required", "ACTION"),
+                ],
+            )
+        if args.action == "work-schedule":
+            return _one(
+                habitat.schedule_work(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    keeper_code=args.keeper,
+                    scheduled_on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "work-list":
+            return _rows(
+                habitat.list_work(
+                    store,
+                    feature_code=args.feature,
+                    status=args.status,
+                    limit=args.limit,
+                ),
+                [
+                    ("id", "ID"),
+                    ("feature_code", "FEATURE"),
+                    ("kind", "KIND"),
+                    ("scheduled_on", "ON"),
+                    ("status", "STATUS"),
+                    ("keeper_code", "KEEPER"),
+                ],
+            )
+        if args.action == "work-complete":
+            return _one(
+                habitat.complete_work(
+                    store,
+                    actor,
+                    args.work_id,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                    new_coverage_percent=args.new_coverage_percent,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "work-cancel":
+            return _one(
+                habitat.cancel_work(
+                    store, actor, args.work_id, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "remove":
+            return _one(
+                habitat.remove_feature(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                habitat.due_habitat(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("tank_code", "TANK"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(habitat.habitat_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
