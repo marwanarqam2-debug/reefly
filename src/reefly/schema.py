@@ -4629,4 +4629,111 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        44,
+        """
+        CREATE TABLE habitat_features (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('rockwork', 'substrate-bed', 'planting',
+                                'macroalgae-bed', 'hide-refuge',
+                                'branching-structure',
+                                'coral-structure')),
+            material TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'active', 'quarantined',
+                                  'removed')),
+            planned_on TEXT NOT NULL,
+            installed_on TEXT,
+            removed_on TEXT,
+            footprint_m2 REAL NOT NULL CHECK (footprint_m2 > 0),
+            coverage_percent REAL NOT NULL
+                CHECK (coverage_percent > 0
+                       AND coverage_percent <= 100),
+            inspection_interval_days INTEGER NOT NULL DEFAULT 30
+                CHECK (inspection_interval_days BETWEEN 7 AND 365),
+            next_inspection_on TEXT,
+            flagged INTEGER NOT NULL DEFAULT 0
+                CHECK (flagged IN (0, 1)),
+            flag_reason TEXT NOT NULL DEFAULT '',
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (flagged = 0 OR flag_reason != ''),
+            CHECK ((status = 'planned' AND installed_on IS NULL
+                    AND removed_on IS NULL
+                    AND next_inspection_on IS NULL)
+                   OR (status IN ('active', 'quarantined')
+                       AND installed_on IS NOT NULL
+                       AND removed_on IS NULL
+                       AND next_inspection_on IS NOT NULL)
+                   OR (status = 'removed' AND installed_on IS NOT NULL
+                       AND removed_on IS NOT NULL
+                       AND next_inspection_on IS NULL)),
+            CHECK (installed_on IS NULL OR installed_on >= planned_on),
+            CHECK (removed_on IS NULL OR removed_on >= installed_on)
+        );
+        CREATE INDEX habitat_features_tank_idx
+            ON habitat_features (tank_code, status);
+        CREATE INDEX habitat_features_due_idx
+            ON habitat_features (status, next_inspection_on);
+
+        CREATE TABLE habitat_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_code TEXT NOT NULL
+                REFERENCES habitat_features (code),
+            inspected_on TEXT NOT NULL,
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            cover_percent REAL NOT NULL
+                CHECK (cover_percent BETWEEN 0 AND 100),
+            algae_percent REAL NOT NULL
+                CHECK (algae_percent BETWEEN 0 AND 100),
+            stability_score REAL NOT NULL
+                CHECK (stability_score BETWEEN 0 AND 5),
+            condition_score REAL NOT NULL
+                CHECK (condition_score BETWEEN 0 AND 5),
+            action_required TEXT NOT NULL DEFAULT 'none'
+                CHECK (action_required IN ('none', 'monitor', 'prune',
+                                           'repair', 'rescape',
+                                           'remove')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX habitat_inspections_feature_idx
+            ON habitat_inspections (feature_code, inspected_on, id);
+
+        CREATE TABLE habitat_work (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feature_code TEXT NOT NULL
+                REFERENCES habitat_features (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('prune', 'gravel-vacuum', 'rescape',
+                                'repair', 'remove')),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'done', 'cancelled')),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            scheduled_on TEXT NOT NULL,
+            completed_on TEXT,
+            completed_by TEXT REFERENCES keepers (code),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'done' AND completed_on IS NOT NULL
+                    AND completed_by IS NOT NULL)
+                   OR (status != 'done' AND completed_on IS NULL)),
+            CHECK (status != 'cancelled' OR cancel_reason != ''),
+            CHECK (completed_on IS NULL
+                   OR completed_on >= scheduled_on)
+        );
+        CREATE INDEX habitat_work_feature_idx
+            ON habitat_work (feature_code, status, scheduled_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
