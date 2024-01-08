@@ -402,3 +402,16 @@ Completing a slot writes the scored session and sends the item
 to needs-cleaning; repair and quarantine return through cleaning,
 never straight back into a tank, with every transition in a care
 history.
+
+## Habitat and aquascape
+
+`habitat.py` owns the physical aquascape inside each tank. A feature
+kind must fit the tank's salinity class and installed coverage may
+not exceed the footprint; installation refuses non-active tanks and
+exhibits that are not open. Inspections score cover, algae, stability
+and condition -- failing scores flag the feature, derive the required
+action and shorten the re-inspection interval, and release from
+quarantine needs a fresh inspection. Disturbance work is gated at
+scheduling and completion on quarantined residents, active
+breeding/spawning and active chemical treatment, and removal waits
+for open work to finish or be cancelled.

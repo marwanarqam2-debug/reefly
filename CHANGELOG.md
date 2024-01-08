@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.49.0
+
+- Habitat/aquascape management (schema migration 44): features
+  (rockwork, substrate bed, planting, macroalgae bed, hide/refuge,
+  branching and coral structure) are planned per tank with material,
+  footprint, coverage and an inspection interval, then installed,
+  quarantined and removed. A kind must fit the tank's salinity class
+  (planting fresh/brackish, macroalgae brackish/marine, coral marine
+  only), installed coverage may not exceed the tank footprint, and
+  installation refuses quarantine/maintenance tanks and exhibits that
+  are not open.
+- Inspections score cover, algae, stability and condition; failing
+  scores flag the feature, derive a required action and pull the next
+  inspection to within a week, while a clean inspection clears the
+  flag and reschedules by interval. Disturbance work (prune,
+  gravel-vacuum, rescape, repair, remove -- prune and vacuum only for
+  the kinds they fit) needs an active keeper and is blocked at
+  scheduling and completion by quarantined residents, active
+  breeding/spawning or active chemical treatment; removal waits for
+  open work. `habitat due` lists overdue inspections, flagged and
+  algae-heavy features, stale plans and overdue work; the report rolls
+  up coverage by tank and kind, inspection compliance and mean scores.
+  Import/validate gained habitat invariants (salinity fit, coverage
+  cap, inspection and work windows).
+
 ## 0.48.0
 
 - Enrichment programme (schema migration 43): the rotation layer

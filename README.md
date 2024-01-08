@@ -351,6 +351,14 @@ reefly enrichment care PUZZLE-1 --kind cleaning --keeper BEN
 reefly enrichment item-states
 reefly enrichment due
 reefly enrichment report
+reefly habitat create ROCK-1 --tank REEF-1 --name "Main rockwork" --kind rockwork --material "live rock" --footprint-m2 12.5 --coverage-percent 40
+reefly habitat install ROCK-1 --keeper ANA
+reefly habitat inspect ROCK-1 --keeper ANA --cover-percent 80 --algae-percent 20 --stability-score 4.5 --condition-score 4
+reefly habitat work-schedule ROCK-1 --kind repair --keeper ANA --on 2026-08-25
+reefly habitat work-complete 1 --keeper BEN --on 2026-08-25
+reefly habitat list --tank REEF-1
+reefly habitat due
+reefly habitat report
 reefly digest today
 reefly digest week --days 7
 reefly health
