@@ -4736,4 +4736,134 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        45,
+        """
+        CREATE TABLE education_programmes (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            audience TEXT NOT NULL
+                CHECK (audience IN ('school', 'family', 'adult',
+                                    'accessibility-group')),
+            age_min INTEGER NOT NULL CHECK (age_min BETWEEN 0 AND 120),
+            age_max INTEGER NOT NULL CHECK (age_max BETWEEN 0 AND 120),
+            capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 500),
+            duration_minutes INTEGER NOT NULL
+                CHECK (duration_minutes BETWEEN 15 AND 480),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            max_children_per_adult INTEGER NOT NULL DEFAULT 8
+                CHECK (max_children_per_adult BETWEEN 1 AND 30),
+            learning_outcomes TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'paused', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (age_min <= age_max),
+            CHECK (audience != 'adult' OR age_min >= 18),
+            CHECK (audience != 'school' OR age_max <= 19)
+        );
+
+        CREATE TABLE education_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            programme_code TEXT NOT NULL
+                REFERENCES education_programmes (code),
+            exhibit_code TEXT NOT NULL REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            educator_code TEXT REFERENCES keepers (code),
+            safeguarding_lead_code TEXT REFERENCES keepers (code),
+            session_on TEXT NOT NULL,
+            start_minute INTEGER NOT NULL
+                CHECK (start_minute BETWEEN 0 AND 1439),
+            duration_minutes INTEGER NOT NULL
+                CHECK (duration_minutes BETWEEN 15 AND 480),
+            capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 500),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'checked-in', 'completed',
+                                  'cancelled')),
+            checked_in_on TEXT,
+            completed_on TEXT,
+            attendance_children INTEGER
+                CHECK (attendance_children IS NULL
+                       OR attendance_children >= 0),
+            attendance_adults INTEGER
+                CHECK (attendance_adults IS NULL
+                       OR attendance_adults >= 0),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (start_minute + duration_minutes <= 1440),
+            CHECK (educator_code IS NULL
+                   OR safeguarding_lead_code IS NULL
+                   OR educator_code != safeguarding_lead_code),
+            CHECK (status != 'completed'
+                   OR (completed_on IS NOT NULL
+                       AND attendance_children IS NOT NULL
+                       AND attendance_adults IS NOT NULL
+                       AND educator_code IS NOT NULL)),
+            CHECK (status != 'cancelled' OR cancel_reason != '')
+        );
+        CREATE INDEX education_sessions_programme_idx
+            ON education_sessions (programme_code, session_on, status);
+        CREATE INDEX education_sessions_educator_idx
+            ON education_sessions (educator_code, session_on, status);
+        CREATE INDEX education_sessions_day_idx
+            ON education_sessions (session_on, status);
+
+        CREATE TABLE education_bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL
+                REFERENCES education_sessions (id),
+            group_name TEXT NOT NULL,
+            contact_email TEXT NOT NULL DEFAULT '',
+            children INTEGER NOT NULL DEFAULT 0 CHECK (children >= 0),
+            adults INTEGER NOT NULL DEFAULT 0 CHECK (adults >= 0),
+            youngest_age INTEGER
+                CHECK (youngest_age IS NULL
+                       OR youngest_age BETWEEN 0 AND 17),
+            oldest_age INTEGER
+                CHECK (oldest_age IS NULL
+                       OR oldest_age BETWEEN 0 AND 17),
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'waitlisted', 'checked-in',
+                                  'completed', 'cancelled', 'no-show')),
+            fee_cents INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+            booked_on TEXT NOT NULL,
+            attended_children INTEGER
+                CHECK (attended_children IS NULL
+                       OR attended_children >= 0),
+            attended_adults INTEGER
+                CHECK (attended_adults IS NULL OR attended_adults >= 0),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (children + adults >= 1),
+            CHECK ((youngest_age IS NULL) = (oldest_age IS NULL)),
+            CHECK (youngest_age IS NULL OR youngest_age <= oldest_age),
+            CHECK (children = 0 OR youngest_age IS NOT NULL),
+            CHECK (attended_children IS NULL
+                   OR attended_children <= children),
+            CHECK (attended_adults IS NULL OR attended_adults <= adults),
+            CHECK (status != 'cancelled' OR cancel_reason != '')
+        );
+        CREATE INDEX education_bookings_session_idx
+            ON education_bookings (session_id, status, id);
+
+        CREATE TABLE education_feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL
+                REFERENCES education_sessions (id),
+            score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
+            comment TEXT NOT NULL DEFAULT '',
+            recorded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX education_feedback_session_idx
+            ON education_feedback (session_id, recorded_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
