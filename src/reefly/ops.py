@@ -1526,6 +1526,111 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
            OR (w.status = 'scheduled' AND f.status = 'removed')
         """,
     ),
+    (
+        "education session capacity",
+        """
+        SELECT 'session ' || s.id || ' has ' || SUM(b.children + b.adults)
+            || ' booked over capacity ' || s.capacity
+        FROM education_sessions s
+        JOIN education_bookings b ON b.session_id = s.id
+            AND b.status IN ('booked', 'checked-in')
+        GROUP BY s.id, s.capacity
+        HAVING SUM(b.children + b.adults) > s.capacity
+        """,
+    ),
+    (
+        "education booking arithmetic",
+        """
+        SELECT 'booking ' || b.id || ' fee ' || b.fee_cents
+            || ' does not match party ' || (b.children + b.adults)
+            || ' x ' || p.fee_cents || ' (status ' || b.status || ')'
+        FROM education_bookings b
+        JOIN education_sessions s ON s.id = b.session_id
+        JOIN education_programmes p ON p.code = s.programme_code
+        WHERE (b.status IN ('booked', 'checked-in', 'completed')
+               AND b.fee_cents != (b.children + b.adults) * p.fee_cents)
+           OR (b.status IN ('waitlisted', 'cancelled', 'no-show')
+               AND b.fee_cents != 0)
+           OR COALESCE(b.attended_children, 0) > b.children
+           OR COALESCE(b.attended_adults, 0) > b.adults
+        """,
+    ),
+    (
+        "education educator overlap",
+        """
+        SELECT 'educator ' || a.educator_code || ' leads sessions '
+            || a.id || ' and ' || b.id || ' overlapping on '
+            || a.session_on
+        FROM education_sessions a
+        JOIN education_sessions b
+          ON b.educator_code = a.educator_code
+         AND b.session_on = a.session_on AND b.id > a.id
+        WHERE a.status IN ('scheduled', 'checked-in')
+          AND b.status IN ('scheduled', 'checked-in')
+          AND a.start_minute < b.start_minute + b.duration_minutes
+          AND b.start_minute < a.start_minute + a.duration_minutes
+        """,
+    ),
+    (
+        "education venue and ratio",
+        """
+        SELECT 'session ' || s.id || ' tank ' || s.tank_code
+            || ' is not in exhibit ' || s.exhibit_code
+        FROM education_sessions s
+        JOIN tanks t ON t.code = s.tank_code
+        WHERE t.exhibit_code != s.exhibit_code
+        """,
+    ),
+    (
+        "education booking fit",
+        """
+        SELECT 'booking ' || b.id || ' (' || b.children || ' children, '
+            || b.adults || ' adults, ages '
+            || COALESCE(b.youngest_age, -1) || '-'
+            || COALESCE(b.oldest_age, -1) || ') does not fit programme '
+            || p.code
+        FROM education_bookings b
+        JOIN education_sessions s ON s.id = b.session_id
+        JOIN education_programmes p ON p.code = s.programme_code
+        WHERE b.status IN ('booked', 'waitlisted', 'checked-in',
+                           'completed')
+          AND ((b.children > 0
+                AND (b.youngest_age < p.age_min
+                     OR b.oldest_age > p.age_max
+                     OR b.adults * p.max_children_per_adult < b.children))
+               OR (p.audience = 'adult' AND b.children > 0)
+               OR (p.audience IN ('school', 'family')
+                   AND b.children = 0))
+        """,
+    ),
+    (
+        "education feedback state",
+        """
+        SELECT 'feedback ' || f.id || ' on session ' || s.id
+            || ' which is ' || s.status
+        FROM education_feedback f
+        JOIN education_sessions s ON s.id = f.session_id
+        WHERE s.status != 'completed'
+           OR f.recorded_on < s.session_on
+        """,
+    ),
+    (
+        "education attendance totals",
+        """
+        SELECT 'session ' || s.id || ' attendance '
+            || s.attendance_children || '+' || s.attendance_adults
+            || ' does not match its completed bookings'
+        FROM education_sessions s
+        LEFT JOIN education_bookings b ON b.session_id = s.id
+            AND b.status = 'completed'
+        WHERE s.status = 'completed'
+        GROUP BY s.id, s.attendance_children, s.attendance_adults
+        HAVING s.attendance_children
+                   != COALESCE(SUM(b.attended_children), 0)
+            OR s.attendance_adults
+                   != COALESCE(SUM(b.attended_adults), 0)
+        """,
+    ),
 )
 
 
