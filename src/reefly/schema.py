@@ -4866,4 +4866,110 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        46,
+        """
+        CREATE TABLE feedback_cases (
+            code TEXT PRIMARY KEY,
+            channel TEXT NOT NULL
+                CHECK (channel IN ('in-person', 'email', 'phone',
+                                   'online', 'social', 'survey')),
+            category TEXT NOT NULL
+                CHECK (category IN ('exhibit', 'animals', 'staff',
+                                    'accessibility', 'safety',
+                                    'cleanliness', 'value', 'other')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            event_code TEXT REFERENCES events (code),
+            visit_on TEXT NOT NULL,
+            reported_on TEXT NOT NULL,
+            rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+            summary TEXT NOT NULL,
+            contact_name TEXT NOT NULL DEFAULT '',
+            contact_email TEXT NOT NULL DEFAULT '',
+            priority TEXT NOT NULL
+                CHECK (priority IN ('low', 'normal', 'high', 'urgent')),
+            status TEXT NOT NULL DEFAULT 'new'
+                CHECK (status IN ('new', 'triaged', 'in-progress',
+                                  'resolved', 'closed')),
+            assignee_code TEXT REFERENCES keepers (code),
+            sla_due_on TEXT NOT NULL,
+            first_response_on TEXT,
+            resolved_on TEXT,
+            closed_on TEXT,
+            reopened_count INTEGER NOT NULL DEFAULT 0
+                CHECK (reopened_count >= 0),
+            last_reopened_on TEXT,
+            escalated INTEGER NOT NULL DEFAULT 0
+                CHECK (escalated IN (0, 1)),
+            safety_incident_code TEXT REFERENCES incidents (code),
+            safety_reference TEXT NOT NULL DEFAULT '',
+            compensation_kind TEXT
+                CHECK (compensation_kind IS NULL
+                       OR compensation_kind IN ('refund', 'voucher')),
+            compensation_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (compensation_cents BETWEEN 0 AND 20000),
+            compensation_approved_by TEXT REFERENCES keepers (code),
+            resolution_note TEXT NOT NULL DEFAULT '',
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (reported_on >= visit_on),
+            CHECK (status NOT IN ('triaged', 'in-progress', 'resolved',
+                                  'closed')
+                   OR assignee_code IS NOT NULL),
+            CHECK (status NOT IN ('resolved', 'closed')
+                   OR (resolved_on IS NOT NULL
+                       AND resolution_note != '')),
+            CHECK (status != 'closed' OR closed_on IS NOT NULL),
+            CHECK ((compensation_kind IS NULL
+                    AND compensation_cents = 0)
+                   OR (compensation_kind IS NOT NULL
+                       AND compensation_cents > 0)),
+            CHECK (compensation_cents <= 5000
+                   OR compensation_approved_by IS NOT NULL),
+            CHECK (compensation_approved_by IS NULL
+                   OR compensation_approved_by != assignee_code),
+            CHECK (category != 'safety' OR status != 'closed'
+                   OR safety_incident_code IS NOT NULL
+                   OR safety_reference != '')
+        );
+        CREATE INDEX feedback_cases_status_idx
+            ON feedback_cases (status, priority, sla_due_on);
+        CREATE INDEX feedback_cases_exhibit_idx
+            ON feedback_cases (exhibit_code, category, reported_on);
+        CREATE INDEX feedback_cases_assignee_idx
+            ON feedback_cases (assignee_code, status);
+
+        CREATE TABLE feedback_responses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_code TEXT NOT NULL REFERENCES feedback_cases (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('acknowledgement', 'update', 'apology',
+                                'resolution')),
+            body TEXT NOT NULL,
+            responded_on TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX feedback_responses_case_idx
+            ON feedback_responses (case_code, responded_on, id);
+
+        CREATE TABLE feedback_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_code TEXT NOT NULL REFERENCES feedback_cases (code),
+            from_status TEXT NOT NULL DEFAULT '',
+            to_status TEXT NOT NULL,
+            keeper_code TEXT REFERENCES keepers (code),
+            reason TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX feedback_events_case_idx
+            ON feedback_events (case_code, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
