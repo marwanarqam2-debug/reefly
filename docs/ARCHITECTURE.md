@@ -415,3 +415,16 @@ quarantine needs a fresh inspection. Disturbance work is gated at
 scheduling and completion on quarantined residents, active
 breeding/spawning and active chemical treatment, and removal waits
 for open work to finish or be cancelled.
+
+## Education programmes
+
+`education.py` runs the learning offer. A programme fixes audience,
+age range, capacity, duration, fee and the adult:child supervision
+ratio; a session places it in an open exhibit (tank-side only beside
+an active, outbreak-free tank) with an educator who cannot overlap
+sessions and an independent safeguarding lead. Bookings enforce age
+fit and ratio, fill to capacity and waitlist with promotion; fees
+freeze at booking. Check-in re-checks venue, educator, safeguarding
+and ratio, completion requires per-booking attendance and turns
+unchecked groups into no-shows, and feedback scores land only on
+completed sessions.

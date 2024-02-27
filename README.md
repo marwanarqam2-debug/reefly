@@ -359,6 +359,16 @@ reefly habitat work-complete 1 --keeper BEN --on 2026-08-25
 reefly habitat list --tank REEF-1
 reefly habitat due
 reefly habitat report
+reefly education programme-create REEF-SCHOOL --name "Reef explorers" --audience school --age-min 7 --age-max 11 --capacity 30 --duration-minutes 60 --fee-cents 500
+reefly education session-schedule REEF-SCHOOL --exhibit REEF --tank REEF-1 --on 2026-08-10 --start-time 10:00 --educator ANA --safeguarding-lead BEN
+reefly education book 1 --group "Elm School" --children 16 --adults 2 --youngest-age 8 --oldest-age 10
+reefly education session-check-in 1 --on 2026-08-10
+reefly education booking-check-in 1
+reefly education booking-attend 1 --attended-children 15 --attended-adults 2
+reefly education session-complete 1 --on 2026-08-10
+reefly education feedback 1 --score 5
+reefly education due
+reefly education report
 reefly digest today
 reefly digest week --days 7
 reefly health

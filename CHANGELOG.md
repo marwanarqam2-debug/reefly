@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.50.0
+
+- Education programmes (schema migration 45): programmes for school,
+  family, adult and accessibility-group audiences carry an age range,
+  capacity, duration, per-participant fee, supervision ratio and
+  learning outcomes. Sessions run in an open exhibit, optionally
+  tank-side (quarantine/maintenance tanks and unresolved outbreaks
+  refuse, at scheduling and check-in), led by an active educator-role
+  keeper who cannot overlap sessions, with a safeguarding lead who is
+  a different person.
+- Group bookings fit the age range, keep the adult:child ratio
+  (never children without an adult), fill to capacity then waitlist
+  with in-order promotion, and freeze their fee (waitlisted groups
+  owe nothing until promoted). Check-in needs an educator, a
+  safeguarding lead when minors are booked, and the ratio met;
+  completion needs attendance per checked-in booking (never over
+  booked), turns unchecked groups into no-shows, and only then takes
+  feedback scores. Retiring a programme cancels its future sessions
+  and bookings. `education due` lists unfilled, unstaffed and
+  waitlisted upcoming sessions and overdue open sessions; the report
+  rolls up attendance, fill, fees, no-shows and mean feedback by
+  programme and audience. Import/validate gained education invariants
+  (capacity, fee arithmetic, educator overlap, venue, booking fit,
+  feedback state, attendance totals).
+
 ## 0.49.0
 
 - Habitat/aquascape management (schema migration 44): features
