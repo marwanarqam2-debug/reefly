@@ -1631,6 +1631,97 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                    != COALESCE(SUM(b.attended_adults), 0)
         """,
     ),
+    (
+        "feedback priority derivation",
+        """
+        SELECT 'case ' || code || ' (' || category || ', rating '
+            || rating || ') has priority ' || priority
+            || ' below its derived floor'
+        FROM feedback_cases
+        WHERE (category IN ('safety', 'accessibility')
+               AND priority != 'urgent')
+           OR (category NOT IN ('safety', 'accessibility')
+               AND rating <= 2 AND priority NOT IN ('high', 'urgent'))
+           OR (category NOT IN ('safety', 'accessibility')
+               AND rating = 3 AND priority = 'low')
+        """,
+    ),
+    (
+        "feedback sla date",
+        """
+        SELECT 'case ' || code || ' SLA due ' || sla_due_on
+            || ' does not follow priority ' || priority
+            || ' from ' || reported_on
+        FROM feedback_cases
+        WHERE reopened_count = 0
+          AND sla_due_on != date(reported_on,
+              CASE priority
+                  WHEN 'urgent' THEN '+1 days'
+                  WHEN 'high' THEN '+3 days'
+                  WHEN 'normal' THEN '+7 days'
+                  ELSE '+14 days' END)
+        """,
+    ),
+    (
+        "feedback resolution response",
+        """
+        SELECT 'case ' || c.code || ' is ' || c.status
+            || ' with no response on record'
+        FROM feedback_cases c
+        WHERE c.status IN ('resolved', 'closed')
+          AND NOT EXISTS (
+              SELECT 1 FROM feedback_responses r
+              WHERE r.case_code = c.code)
+        """,
+    ),
+    (
+        "feedback compensation approval",
+        """
+        SELECT 'case ' || code || ' compensation ' || compensation_cents
+            || ' approved by ' || COALESCE(compensation_approved_by, 'nobody')
+            || ' for assignee ' || COALESCE(assignee_code, 'nobody')
+        FROM feedback_cases
+        WHERE compensation_cents > 5000
+          AND (compensation_approved_by IS NULL
+               OR compensation_approved_by = assignee_code)
+        """,
+    ),
+    (
+        "feedback safety closure link",
+        """
+        SELECT 'safety case ' || code || ' closed with no incident'
+            || ' link or reference'
+        FROM feedback_cases
+        WHERE category = 'safety' AND status = 'closed'
+          AND safety_incident_code IS NULL AND safety_reference = ''
+        """,
+    ),
+    (
+        "feedback response window",
+        """
+        SELECT 'response ' || r.id || ' on ' || r.responded_on
+            || ' is outside case ' || c.code || ' life '
+            || c.reported_on || ' to ' || COALESCE(c.closed_on, 'open')
+        FROM feedback_responses r
+        JOIN feedback_cases c ON c.code = r.case_code
+        WHERE r.responded_on < c.reported_on
+           OR (c.closed_on IS NOT NULL AND c.reopened_count = 0
+               AND r.responded_on > c.closed_on)
+        """,
+    ),
+    (
+        "feedback event link exhibit",
+        """
+        SELECT 'case ' || c.code || ' links event ' || c.event_code
+            || ' in exhibit ' || e.exhibit_code
+            || ' but names exhibit ' || c.exhibit_code
+        FROM feedback_cases c
+        JOIN events e ON e.code = c.event_code
+        WHERE c.exhibit_code IS NOT NULL
+          AND e.exhibit_code IS NOT NULL
+          AND e.exhibit_code != c.exhibit_code
+        """,
+    ),
 )
 
 

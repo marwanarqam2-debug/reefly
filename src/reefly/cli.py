@@ -35,6 +35,7 @@ from reefly import (
     equipment,
     events,
     exhibits,
+    feedback,
     feeding,
     genetics,
     giving,
@@ -4084,6 +4085,86 @@ def build_parser() -> argparse.ArgumentParser:
     due = education_sub.add_parser("due")
     due.add_argument("--as-of")
     report = education_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    feedback_cmd = sub.add_parser(
+        "feedback",
+        help="visitor feedback cases and service recovery",
+    )
+    feedback_sub = feedback_cmd.add_subparsers(dest="action", required=True)
+    create = feedback_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--channel", required=True)
+    create.add_argument("--category", required=True)
+    create.add_argument("--rating", type=int, required=True)
+    create.add_argument("--summary", required=True)
+    create.add_argument("--visit-on", required=True)
+    create.add_argument("--reported-on")
+    create.add_argument("--exhibit")
+    create.add_argument("--event")
+    create.add_argument("--contact-name", default="")
+    create.add_argument("--contact-email", default="")
+    create.add_argument("--notes", default="")
+    listing = feedback_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--category")
+    listing.add_argument("--priority")
+    listing.add_argument("--exhibit")
+    listing.add_argument("--assignee")
+    listing.add_argument("--as-of")
+    listing.add_argument("--limit", type=int, default=100)
+    show = feedback_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    assign = feedback_sub.add_parser("assign")
+    assign.add_argument("code")
+    assign.add_argument("--keeper", required=True)
+    assign.add_argument("--on")
+    triage = feedback_sub.add_parser("triage")
+    triage.add_argument("code")
+    triage.add_argument("--keeper")
+    triage.add_argument("--on")
+    start = feedback_sub.add_parser("start")
+    start.add_argument("code")
+    start.add_argument("--keeper")
+    start.add_argument("--on")
+    respond = feedback_sub.add_parser("respond")
+    respond.add_argument("code")
+    respond.add_argument("--keeper", required=True)
+    respond.add_argument("--kind", required=True)
+    respond.add_argument("--body", required=True)
+    respond.add_argument("--on")
+    responses = feedback_sub.add_parser("responses")
+    responses.add_argument("code")
+    compensate = feedback_sub.add_parser("compensate")
+    compensate.add_argument("code")
+    compensate.add_argument("--kind", required=True)
+    compensate.add_argument("--amount-cents", type=int, required=True)
+    compensate.add_argument("--approved-by")
+    compensate.add_argument("--on")
+    link = feedback_sub.add_parser("link-safety")
+    link.add_argument("code")
+    link.add_argument("--incident")
+    link.add_argument("--reference", default="")
+    link.add_argument("--on")
+    resolve = feedback_sub.add_parser("resolve")
+    resolve.add_argument("code")
+    resolve.add_argument("--keeper")
+    resolve.add_argument("--resolution-note", required=True)
+    resolve.add_argument("--on")
+    close = feedback_sub.add_parser("close")
+    close.add_argument("code")
+    close.add_argument("--keeper")
+    close.add_argument("--on")
+    reopen = feedback_sub.add_parser("reopen")
+    reopen.add_argument("code")
+    reopen.add_argument("--keeper")
+    reopen.add_argument("--reason", required=True)
+    reopen.add_argument("--on")
+    due = feedback_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = feedback_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -12645,6 +12726,161 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
         if args.action == "report":
             return _one(
                 education.education_report(store, as_of=args.as_of, days=args.days)
+            )
+    if command == "feedback":
+        if args.action == "create":
+            return _one(
+                feedback.create_case(
+                    store,
+                    actor,
+                    code=args.code,
+                    channel=args.channel,
+                    category=args.category,
+                    rating=args.rating,
+                    summary=args.summary,
+                    visit_on=args.visit_on,
+                    reported_on=args.reported_on,
+                    exhibit_code=args.exhibit,
+                    event_code=args.event,
+                    contact_name=args.contact_name,
+                    contact_email=args.contact_email,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                feedback.list_cases(
+                    store,
+                    status=args.status,
+                    category=args.category,
+                    priority=args.priority,
+                    exhibit_code=args.exhibit,
+                    assignee_code=args.assignee,
+                    as_of=args.as_of,
+                    limit=args.limit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("category", "CATEGORY"),
+                    ("rating", "RATING"),
+                    ("priority", "PRIORITY"),
+                    ("status", "STATUS"),
+                    ("assignee_code", "ASSIGNEE"),
+                    ("sla_due_on", "SLA_DUE"),
+                ],
+            )
+        if args.action == "show":
+            return _one(feedback.get_case(store, args.code, as_of=args.as_of))
+        if args.action == "assign":
+            return _one(
+                feedback.assign_case(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                )
+            )
+        if args.action in ("triage", "start", "close"):
+            target = {
+                "triage": "triaged",
+                "start": "in-progress",
+                "close": "closed",
+            }[args.action]
+            return _one(
+                feedback.transition_case(
+                    store,
+                    actor,
+                    args.code,
+                    target,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                )
+            )
+        if args.action == "respond":
+            return _one(
+                feedback.respond_to_case(
+                    store,
+                    actor,
+                    args.code,
+                    keeper_code=args.keeper,
+                    kind=args.kind,
+                    body=args.body,
+                    on=args.on,
+                )
+            )
+        if args.action == "responses":
+            return _rows(
+                feedback.list_responses(store, args.code),
+                [
+                    ("id", "ID"),
+                    ("keeper_code", "KEEPER"),
+                    ("kind", "KIND"),
+                    ("responded_on", "ON"),
+                    ("body", "BODY"),
+                ],
+            )
+        if args.action == "compensate":
+            return _one(
+                feedback.set_compensation(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    amount_cents=args.amount_cents,
+                    approved_by=args.approved_by,
+                    on=args.on,
+                )
+            )
+        if args.action == "link-safety":
+            return _one(
+                feedback.link_safety(
+                    store,
+                    actor,
+                    args.code,
+                    incident_code=args.incident,
+                    reference=args.reference,
+                    on=args.on,
+                )
+            )
+        if args.action == "resolve":
+            return _one(
+                feedback.transition_case(
+                    store,
+                    actor,
+                    args.code,
+                    "resolved",
+                    keeper_code=args.keeper,
+                    resolution_note=args.resolution_note,
+                    on=args.on,
+                )
+            )
+        if args.action == "reopen":
+            return _one(
+                feedback.transition_case(
+                    store,
+                    actor,
+                    args.code,
+                    "in-progress",
+                    keeper_code=args.keeper,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                feedback.due_feedback(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("category", "CATEGORY"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(
+                feedback.feedback_report(store, as_of=args.as_of, days=args.days)
             )
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
