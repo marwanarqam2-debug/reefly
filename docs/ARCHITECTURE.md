@@ -428,3 +428,14 @@ freeze at booking. Check-in re-checks venue, educator, safeguarding
 and ratio, completion requires per-booking attendance and turns
 unchecked groups into no-shows, and feedback scores land only on
 completed sessions.
+
+## Visitor feedback and service recovery
+
+`feedback.py` owns visitor cases from report to closure. Priority is
+derived from category and rating -- safety and accessibility are
+urgent -- and sets the SLA clock; repeat exhibit/category reports
+inside 30 days escalate the new case. Triage needs an assignee,
+resolution needs a response and a note, safety cases need a linked
+incident or reference before closure, and compensation above the
+threshold needs an independent senior approver. Reopening inside 30
+days resets the SLA and feeds the reopen rate.

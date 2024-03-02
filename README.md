@@ -369,6 +369,16 @@ reefly education session-complete 1 --on 2026-08-10
 reefly education feedback 1 --score 5
 reefly education due
 reefly education report
+reefly feedback create FB-1 --channel email --category cleanliness --rating 2 --summary "dirty glass" --visit-on 2026-08-09 --exhibit REEF
+reefly feedback assign FB-1 --keeper ANA
+reefly feedback triage FB-1
+reefly feedback start FB-1
+reefly feedback respond FB-1 --keeper ANA --kind apology --body "sorry, cleaning now"
+reefly feedback compensate FB-1 --kind voucher --amount-cents 2500
+reefly feedback resolve FB-1 --resolution-note "deep cleaned"
+reefly feedback close FB-1
+reefly feedback due
+reefly feedback report
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -3,6 +3,30 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.51.0
+
+- Visitor feedback and service recovery (schema migration 46): cases
+  record channel, category, optional exhibit/event link, visit date,
+  rating and contact, and walk new -> triaged -> in-progress ->
+  resolved -> closed with a full event history. Priority is derived
+  from category and rating (safety/accessibility urgent, ratings 1-2
+  high, 3 normal, 4-5 low) and sets the SLA due date (1/3/7/14 days);
+  the same exhibit and category reported twice or more in 30 days
+  escalates the new case a level.
+- Assignment and responses need active keepers; resolution needs a
+  response and a resolution note, and a safety case cannot close
+  without a linked safety incident or a recorded reference.
+  Compensation (refund/voucher) is capped at 20000 cents, and above
+  5000 cents needs a senior approver who is not the assignee.
+  Resolved/closed cases reopen within 30 days, resetting the SLA.
+  `feedback due` lists SLA breaches, unassigned urgent cases, stale
+  in-progress work, unlinked safety cases and resolved-but-unclosed
+  cases; the report rolls up mean rating by category, exhibit and
+  channel, SLA compliance, resolution time, reopen rate and
+  compensation. Import/validate gained feedback invariants (priority
+  floor, SLA date, resolution response, compensation approval,
+  safety closure link, response window, event/exhibit match).
+
 ## 0.50.0
 
 - Education programmes (schema migration 45): programmes for school,
