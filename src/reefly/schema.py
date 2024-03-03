@@ -4972,4 +4972,134 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        47,
+        """
+        CREATE TABLE hire_spaces (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('gallery', 'theatre', 'classroom',
+                                'terrace', 'atrium', 'whole-aquarium')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            standing_capacity INTEGER NOT NULL
+                CHECK (standing_capacity >= 1),
+            seated_capacity INTEGER NOT NULL
+                CHECK (seated_capacity >= 1
+                       AND seated_capacity <= standing_capacity),
+            hourly_rate_cents INTEGER NOT NULL
+                CHECK (hourly_rate_cents >= 1),
+            min_minutes INTEGER NOT NULL DEFAULT 120
+                CHECK (min_minutes BETWEEN 30 AND 720),
+            setup_minutes INTEGER NOT NULL DEFAULT 60
+                CHECK (setup_minutes BETWEEN 0 AND 240),
+            teardown_minutes INTEGER NOT NULL DEFAULT 60
+                CHECK (teardown_minutes BETWEEN 0 AND 240),
+            after_hours_allowed INTEGER NOT NULL DEFAULT 0
+                CHECK (after_hours_allowed IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE hire_bookings (
+            code TEXT PRIMARY KEY,
+            space_code TEXT NOT NULL REFERENCES hire_spaces (code),
+            client_name TEXT NOT NULL,
+            client_kind TEXT NOT NULL
+                CHECK (client_kind IN ('corporate', 'private', 'charity',
+                                       'member', 'school')),
+            charity_number TEXT NOT NULL DEFAULT '',
+            contact_email TEXT NOT NULL DEFAULT '',
+            event_on TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            end_minutes INTEGER NOT NULL
+                CHECK (end_minutes BETWEEN 1 AND 1440
+                       AND end_minutes > start_minutes),
+            layout TEXT NOT NULL DEFAULT 'standing'
+                CHECK (layout IN ('standing', 'seated', 'theatre')),
+            guests INTEGER NOT NULL CHECK (guests >= 1),
+            status TEXT NOT NULL DEFAULT 'enquiry'
+                CHECK (status IN ('enquiry', 'provisional', 'confirmed',
+                                  'completed', 'cancelled', 'no-show')),
+            hold_expires_on TEXT,
+            hire_fee_cents INTEGER NOT NULL CHECK (hire_fee_cents >= 0),
+            discount_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (discount_cents >= 0
+                       AND discount_cents <= hire_fee_cents),
+            addons_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (addons_cents >= 0),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            deposit_due_cents INTEGER NOT NULL
+                CHECK (deposit_due_cents >= 0),
+            deposit_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_paid_cents >= 0),
+            balance_paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (balance_paid_cents >= 0),
+            cancellation_charge_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cancellation_charge_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            duty_manager_code TEXT REFERENCES keepers (code),
+            actual_guests INTEGER CHECK (actual_guests IS NULL
+                                         OR actual_guests >= 0),
+            completed_on TEXT,
+            cancelled_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (total_cents
+                   = hire_fee_cents - discount_cents + addons_cents),
+            CHECK (deposit_due_cents = (total_cents + 3) / 4),
+            CHECK (deposit_paid_cents + balance_paid_cents
+                   <= total_cents),
+            CHECK (refund_cents
+                   <= deposit_paid_cents + balance_paid_cents),
+            CHECK (client_kind != 'charity' OR charity_number != ''),
+            CHECK (status != 'provisional' OR hold_expires_on IS NOT NULL),
+            CHECK (status NOT IN ('confirmed', 'completed', 'no-show')
+                   OR deposit_paid_cents >= deposit_due_cents),
+            CHECK (status != 'completed'
+                   OR (actual_guests IS NOT NULL
+                       AND completed_on IS NOT NULL
+                       AND deposit_paid_cents + balance_paid_cents
+                           >= total_cents)),
+            CHECK (status NOT IN ('cancelled', 'no-show')
+                   OR cancelled_on IS NOT NULL)
+        );
+        CREATE INDEX hire_bookings_space_idx
+            ON hire_bookings (space_code, event_on, start_minutes);
+        CREATE INDEX hire_bookings_status_idx
+            ON hire_bookings (status, event_on);
+
+        CREATE TABLE hire_addons (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_code TEXT NOT NULL REFERENCES hire_bookings (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('catering', 'encounter', 'tour', 'av',
+                                'cleaning', 'security')),
+            description TEXT NOT NULL DEFAULT '',
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            unit_cents INTEGER NOT NULL CHECK (unit_cents >= 0),
+            total_cents INTEGER NOT NULL
+                CHECK (total_cents = quantity * unit_cents),
+            keeper_code TEXT REFERENCES keepers (code),
+            created_at TEXT NOT NULL,
+            CHECK (kind NOT IN ('encounter', 'tour')
+                   OR keeper_code IS NOT NULL),
+            CHECK (kind != 'encounter' OR quantity <= 20),
+            CHECK (kind IN ('catering', 'encounter', 'tour')
+                   OR quantity = 1)
+        );
+        CREATE INDEX hire_addons_booking_idx
+            ON hire_addons (booking_code, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
