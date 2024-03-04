@@ -3,6 +3,37 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.52.0
+
+- Venue hire (schema migration 47): spaces (gallery, theatre,
+  classroom, terrace, atrium, whole-aquarium) carry standing/seated
+  capacities, an hourly rate, a minimum hire length and
+  setup/teardown buffers, and may link to an exhibit. Bookings walk
+  enquiry -> provisional hold (14 days) -> confirmed -> completed,
+  with cancellation and no-show exits; blocking bookings cannot
+  overlap in a space once buffers count, and expired holds free the
+  space and refund anything paid.
+- Fees bill the longer of the booked span and the space minimum,
+  rounded up to the half hour; charity clients (charity number
+  required) get 25% off the hire fee and members 10%, add-ons are
+  never discounted, and the deposit is a quarter of the total.
+  Add-ons (catering, animal encounter, tour, AV, cleaning,
+  security) are per-head or flat, encounters cap at 20 guests, and
+  encounter/tour add-ons need an active keeper escort who is not
+  the duty manager. Confirmation needs the deposit paid, the
+  linked exhibit open and, for after-hours events in spaces that
+  allow them, a senior-keeper/manager duty manager. Completion
+  needs the balance settled and actual guests within capacity.
+  Cancellation charges step up inside 60/30/14 days (nothing, half
+  the deposit, the deposit, deposit plus half the balance); a
+  no-show is charged the full total. `hire due` lists expiring and
+  expired holds, soon-unconfirmed events, overdue balances, missing
+  duty managers and passed-open events; the report rolls up booked
+  and collected money, refunds, charges, discounts and add-ons by
+  status, client kind and space. Import/validate gained hire
+  invariants (arithmetic, capacity, overlap, confirmed deposit,
+  after-hours manager, add-on guests/escort, refund within paid).
+
 ## 0.51.0
 
 - Visitor feedback and service recovery (schema migration 46): cases

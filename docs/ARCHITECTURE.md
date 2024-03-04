@@ -439,3 +439,17 @@ resolution needs a response and a note, safety cases need a linked
 incident or reference before closure, and compensation above the
 threshold needs an independent senior approver. Reopening inside 30
 days resets the SLA and feeds the reopen rate.
+
+## Venue hire
+
+`venue.py` hires galleries and rooms for private events. A space
+fixes standing/seated capacities, an hourly rate, a minimum hire
+and setup/teardown buffers; blocking bookings may not overlap once
+buffers count. Fees bill the longer of span and minimum, rounded
+up to the half hour, with charity/member discounts on the fee only
+and a quarter-total deposit. Confirmation needs the deposit, an
+open linked exhibit and, after hours, a senior duty manager;
+encounter/tour add-ons need an independent keeper escort.
+Completion needs the balance settled and actual guests within
+capacity; cancellation charges step up inside 60/30/14 days and a
+no-show is charged in full.

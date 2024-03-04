@@ -379,6 +379,17 @@ reefly feedback resolve FB-1 --resolution-note "deep cleaned"
 reefly feedback close FB-1
 reefly feedback due
 reefly feedback report
+reefly hire space-create REEF-GAL --name "Reef Gallery" --kind gallery --standing-capacity 200 --seated-capacity 120 --hourly-rate-cents 12000 --exhibit REEF --after-hours
+reefly hire create HIRE-1 --space REEF-GAL --client "Acme Ltd" --client-kind corporate --event-on 2026-10-20 --start-time 19:00 --end-time 22:00 --guests 100
+reefly hire hold HIRE-1
+reefly hire addon HIRE-1 --kind catering --quantity 100 --unit-cents 2500
+reefly hire duty-manager HIRE-1 --keeper BEN
+reefly hire pay HIRE-1 --kind deposit --amount-cents 71500
+reefly hire confirm HIRE-1
+reefly hire pay HIRE-1 --kind balance --amount-cents 214500
+reefly hire complete HIRE-1 --actual-guests 112
+reefly hire due
+reefly hire report
 reefly digest today
 reefly digest week --days 7
 reefly health
