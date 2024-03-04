@@ -1722,6 +1722,106 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
           AND e.exhibit_code != c.exhibit_code
         """,
     ),
+    (
+        "hire booking arithmetic",
+        """
+        SELECT 'booking ' || code || ' total ' || total_cents
+            || ' != fee ' || hire_fee_cents || ' - discount '
+            || discount_cents || ' + add-ons ' || addons_cents
+            || ' or deposit due ' || deposit_due_cents
+        FROM hire_bookings
+        WHERE total_cents
+                  != hire_fee_cents - discount_cents + addons_cents
+           OR deposit_due_cents != (total_cents + 3) / 4
+           OR addons_cents != COALESCE((
+                  SELECT SUM(total_cents) FROM hire_addons
+                  WHERE booking_code = hire_bookings.code), 0)
+        """,
+    ),
+    (
+        "hire booking capacity",
+        """
+        SELECT 'booking ' || b.code || ' has ' || b.guests
+            || ' guests over the ' || b.layout || ' capacity of '
+            || b.space_code
+        FROM hire_bookings b
+        JOIN hire_spaces s ON s.code = b.space_code
+        WHERE b.guests > CASE WHEN b.layout = 'standing'
+                              THEN s.standing_capacity
+                              ELSE s.seated_capacity END
+           OR (b.actual_guests IS NOT NULL AND b.actual_guests >
+               CASE WHEN b.layout = 'standing'
+                    THEN s.standing_capacity
+                    ELSE s.seated_capacity END)
+        """,
+    ),
+    (
+        "hire booking overlap",
+        """
+        SELECT 'bookings ' || a.code || ' and ' || b.code
+            || ' overlap in ' || a.space_code || ' on ' || a.event_on
+        FROM hire_bookings a
+        JOIN hire_bookings b
+          ON b.space_code = a.space_code AND b.event_on = a.event_on
+         AND b.code > a.code
+        JOIN hire_spaces s ON s.code = a.space_code
+        WHERE a.status IN ('confirmed', 'completed', 'no-show')
+          AND b.status IN ('confirmed', 'completed', 'no-show')
+          AND a.start_minutes - s.setup_minutes
+              < b.end_minutes + s.teardown_minutes
+          AND b.start_minutes - s.setup_minutes
+              < a.end_minutes + s.teardown_minutes
+        """,
+    ),
+    (
+        "hire confirmed deposit",
+        """
+        SELECT 'booking ' || code || ' is ' || status
+            || ' with deposit ' || deposit_paid_cents || ' of '
+            || deposit_due_cents || ' cents'
+        FROM hire_bookings
+        WHERE status IN ('confirmed', 'completed', 'no-show')
+          AND deposit_paid_cents < deposit_due_cents
+        """,
+    ),
+    (
+        "hire after-hours duty manager",
+        """
+        SELECT 'booking ' || code || ' runs after hours with no'
+            || ' duty manager'
+        FROM hire_bookings
+        WHERE status IN ('confirmed', 'completed', 'no-show')
+          AND (start_minutes < 480 OR end_minutes > 1080)
+          AND duty_manager_code IS NULL
+        """,
+    ),
+    (
+        "hire addon guests and escort",
+        """
+        SELECT 'add-on ' || a.id || ' (' || a.kind || ' x' || a.quantity
+            || ') breaks the guest or escort rule on booking '
+            || a.booking_code
+        FROM hire_addons a
+        JOIN hire_bookings b ON b.code = a.booking_code
+        WHERE (a.kind IN ('catering', 'encounter', 'tour')
+               AND a.quantity > b.guests)
+           OR (a.kind IN ('encounter', 'tour')
+               AND (a.keeper_code IS NULL
+                    OR a.keeper_code = b.duty_manager_code))
+           OR a.total_cents != a.quantity * a.unit_cents
+        """,
+    ),
+    (
+        "hire refund within paid",
+        """
+        SELECT 'booking ' || code || ' refund ' || refund_cents
+            || ' exceeds paid '
+            || (deposit_paid_cents + balance_paid_cents)
+        FROM hire_bookings
+        WHERE refund_cents > deposit_paid_cents + balance_paid_cents
+           OR deposit_paid_cents + balance_paid_cents > total_cents
+        """,
+    ),
 )
 
 

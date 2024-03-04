@@ -62,6 +62,7 @@ from reefly import (
     training,
     transport,
     utilities,
+    venue,
     visitors,
     volunteers,
     waste,
@@ -4165,6 +4166,100 @@ def build_parser() -> argparse.ArgumentParser:
     due = feedback_sub.add_parser("due")
     due.add_argument("--as-of")
     report = feedback_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    hire_cmd = sub.add_parser(
+        "hire",
+        help="venue hire spaces, bookings and deposits",
+    )
+    hire_sub = hire_cmd.add_subparsers(dest="action", required=True)
+    space_create = hire_sub.add_parser("space-create")
+    space_create.add_argument("code")
+    space_create.add_argument("--name", required=True)
+    space_create.add_argument("--kind", required=True)
+    space_create.add_argument("--standing-capacity", type=int, required=True)
+    space_create.add_argument("--seated-capacity", type=int, required=True)
+    space_create.add_argument("--hourly-rate-cents", type=int, required=True)
+    space_create.add_argument("--exhibit")
+    space_create.add_argument("--min-minutes", type=int, default=120)
+    space_create.add_argument("--setup-minutes", type=int, default=60)
+    space_create.add_argument("--teardown-minutes", type=int, default=60)
+    space_create.add_argument("--after-hours", action="store_true")
+    space_create.add_argument("--notes", default="")
+    space_list = hire_sub.add_parser("space-list")
+    space_list.add_argument("--status")
+    space_show = hire_sub.add_parser("space-show")
+    space_show.add_argument("code")
+    space_retire = hire_sub.add_parser("space-retire")
+    space_retire.add_argument("code")
+    space_retire.add_argument("--reason", default="")
+    space_retire.add_argument("--on")
+    create = hire_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--space", required=True)
+    create.add_argument("--client", required=True)
+    create.add_argument("--client-kind", required=True)
+    create.add_argument("--event-on", required=True)
+    create.add_argument("--start-time", required=True)
+    create.add_argument("--end-time", required=True)
+    create.add_argument("--guests", type=int, required=True)
+    create.add_argument("--layout", default="standing")
+    create.add_argument("--charity-number", default="")
+    create.add_argument("--contact-email", default="")
+    create.add_argument("--notes", default="")
+    create.add_argument("--on")
+    listing = hire_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--space")
+    listing.add_argument("--client-kind")
+    listing.add_argument("--as-of")
+    listing.add_argument("--limit", type=int, default=100)
+    show = hire_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    hold = hire_sub.add_parser("hold")
+    hold.add_argument("code")
+    hold.add_argument("--hold-days", type=int, default=14)
+    hold.add_argument("--on")
+    addon = hire_sub.add_parser("addon")
+    addon.add_argument("code")
+    addon.add_argument("--kind", required=True)
+    addon.add_argument("--quantity", type=int, required=True)
+    addon.add_argument("--unit-cents", type=int, required=True)
+    addon.add_argument("--description", default="")
+    addon.add_argument("--keeper")
+    addon.add_argument("--on")
+    addons = hire_sub.add_parser("addons")
+    addons.add_argument("code")
+    duty = hire_sub.add_parser("duty-manager")
+    duty.add_argument("code")
+    duty.add_argument("--keeper", required=True)
+    duty.add_argument("--on")
+    pay = hire_sub.add_parser("pay")
+    pay.add_argument("code")
+    pay.add_argument("--kind", required=True)
+    pay.add_argument("--amount-cents", type=int, required=True)
+    pay.add_argument("--on")
+    confirm = hire_sub.add_parser("confirm")
+    confirm.add_argument("code")
+    confirm.add_argument("--on")
+    complete = hire_sub.add_parser("complete")
+    complete.add_argument("code")
+    complete.add_argument("--actual-guests", type=int, required=True)
+    complete.add_argument("--on")
+    cancel = hire_sub.add_parser("cancel")
+    cancel.add_argument("code")
+    cancel.add_argument("--reason", default="")
+    cancel.add_argument("--on")
+    no_show = hire_sub.add_parser("no-show")
+    no_show.add_argument("code")
+    no_show.add_argument("--on")
+    expire = hire_sub.add_parser("expire-holds")
+    expire.add_argument("--as-of")
+    due = hire_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = hire_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -12882,6 +12977,182 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 feedback.feedback_report(store, as_of=args.as_of, days=args.days)
             )
+    if command == "hire":
+        if args.action == "space-create":
+            return _one(
+                venue.create_space(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    standing_capacity=args.standing_capacity,
+                    seated_capacity=args.seated_capacity,
+                    hourly_rate_cents=args.hourly_rate_cents,
+                    exhibit_code=args.exhibit,
+                    min_minutes=args.min_minutes,
+                    setup_minutes=args.setup_minutes,
+                    teardown_minutes=args.teardown_minutes,
+                    after_hours_allowed=args.after_hours,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "space-list":
+            return _rows(
+                venue.list_spaces(store, status=args.status),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("standing_capacity", "STANDING"),
+                    ("seated_capacity", "SEATED"),
+                    ("hourly_rate_cents", "RATE_CENTS"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "space-show":
+            return _one(venue.get_space(store, args.code))
+        if args.action == "space-retire":
+            return _one(
+                venue.retire_space(
+                    store, actor, args.code, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "create":
+            return _one(
+                venue.create_booking(
+                    store,
+                    actor,
+                    code=args.code,
+                    space_code=args.space,
+                    client_name=args.client,
+                    client_kind=args.client_kind,
+                    event_on=args.event_on,
+                    start_time=args.start_time,
+                    end_time=args.end_time,
+                    guests=args.guests,
+                    layout=args.layout,
+                    charity_number=args.charity_number,
+                    contact_email=args.contact_email,
+                    notes=args.notes,
+                    on=args.on,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                venue.list_bookings(
+                    store,
+                    status=args.status,
+                    space_code=args.space,
+                    client_kind=args.client_kind,
+                    as_of=args.as_of,
+                    limit=args.limit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("space_code", "SPACE"),
+                    ("client_name", "CLIENT"),
+                    ("event_on", "EVENT"),
+                    ("start_time", "START"),
+                    ("guests", "GUESTS"),
+                    ("status", "STATUS"),
+                    ("total_cents", "TOTAL_CENTS"),
+                ],
+            )
+        if args.action == "show":
+            return _one(venue.get_booking(store, args.code, as_of=args.as_of))
+        if args.action == "hold":
+            return _one(
+                venue.hold_booking(
+                    store, actor, args.code, hold_days=args.hold_days, on=args.on
+                )
+            )
+        if args.action == "addon":
+            return _one(
+                venue.add_addon(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    quantity=args.quantity,
+                    unit_cents=args.unit_cents,
+                    description=args.description,
+                    keeper_code=args.keeper,
+                    on=args.on,
+                )
+            )
+        if args.action == "addons":
+            return _rows(
+                venue.list_addons(store, args.code),
+                [
+                    ("id", "ID"),
+                    ("kind", "KIND"),
+                    ("quantity", "QTY"),
+                    ("unit_cents", "UNIT_CENTS"),
+                    ("total_cents", "TOTAL_CENTS"),
+                    ("keeper_code", "KEEPER"),
+                ],
+            )
+        if args.action == "duty-manager":
+            return _one(
+                venue.set_duty_manager(
+                    store, actor, args.code, keeper_code=args.keeper, on=args.on
+                )
+            )
+        if args.action == "pay":
+            return _one(
+                venue.record_payment(
+                    store,
+                    actor,
+                    args.code,
+                    kind=args.kind,
+                    amount_cents=args.amount_cents,
+                    on=args.on,
+                )
+            )
+        if args.action == "confirm":
+            return _one(venue.confirm_booking(store, actor, args.code, on=args.on))
+        if args.action == "complete":
+            return _one(
+                venue.complete_booking(
+                    store,
+                    actor,
+                    args.code,
+                    actual_guests=args.actual_guests,
+                    on=args.on,
+                )
+            )
+        if args.action == "cancel":
+            return _one(
+                venue.cancel_booking(
+                    store, actor, args.code, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "no-show":
+            return _one(venue.mark_no_show(store, actor, args.code, on=args.on))
+        if args.action == "expire-holds":
+            return _rows(
+                venue.expire_holds(store, actor, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("space_code", "SPACE"),
+                    ("event_on", "EVENT"),
+                    ("refund_cents", "REFUND_CENTS"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "due":
+            return _rows(
+                venue.due_hire(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("space_code", "SPACE"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(venue.hire_report(store, as_of=args.as_of, days=args.days))
     raise ReeflyError(f"unknown command {command!r}", code="unknown_command")
 
 
