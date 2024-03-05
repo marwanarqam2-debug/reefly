@@ -1822,6 +1822,104 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
            OR deposit_paid_cents + balance_paid_cents > total_cents
         """,
     ),
+    (
+        "media fee derivation",
+        """
+        SELECT 'permit ' || code || ' (' || kind || ', crew '
+            || crew_size || ') fee ' || fee_cents
+            || ' does not follow the rate card'
+        FROM media_requests
+        WHERE fee_cents != (
+            SELECT base + extra + drone_fee
+                   + CASE WHEN start_minutes < 480 OR end_minutes > 1080
+                          THEN (base + extra + drone_fee) / 2 ELSE 0 END
+            FROM (SELECT
+                CASE kind WHEN 'news' THEN 0
+                          WHEN 'educational' THEN 5000
+                          WHEN 'photography' THEN 10000
+                          WHEN 'social' THEN 15000
+                          WHEN 'documentary' THEN 25000
+                          ELSE 50000 END AS base,
+                MAX(0, crew_size - 5) * 2000 AS extra,
+                drone * 10000 AS drone_fee)
+        )
+        """,
+    ),
+    (
+        "media approval gates",
+        """
+        SELECT 'permit ' || code || ' is ' || status
+            || ' without escort, welfare sign-off or insurance'
+        FROM media_requests
+        WHERE status IN ('approved', 'scheduled', 'completed')
+          AND (escort_code IS NULL
+               OR ((flash = 1 OR night_work = 1
+                    OR animal_interaction = 1 OR drone = 1)
+                   AND welfare_approved_by IS NULL)
+               OR (kind IN ('commercial', 'documentary', 'social',
+                            'photography')
+                   AND (insurance_reference = ''
+                        OR insurance_expiry_on IS NULL
+                        OR insurance_expiry_on < shoot_on)))
+        """,
+    ),
+    (
+        "media shoot overlap",
+        """
+        SELECT 'permits ' || a.code || ' and ' || b.code
+            || ' overlap in exhibit ' || a.exhibit_code
+            || ' on ' || a.shoot_on
+        FROM media_requests a
+        JOIN media_requests b
+          ON b.exhibit_code = a.exhibit_code
+         AND b.shoot_on = a.shoot_on AND b.code > a.code
+        WHERE a.exhibit_code IS NOT NULL
+          AND a.status IN ('approved', 'scheduled', 'completed')
+          AND b.status IN ('approved', 'scheduled', 'completed')
+          AND a.start_minutes < b.end_minutes
+          AND b.start_minutes < a.end_minutes
+        """,
+    ),
+    (
+        "media fee settlement",
+        """
+        SELECT 'permit ' || code || ' is ' || status || ' with paid '
+            || paid_cents || ' against fee ' || fee_cents
+            || ' (waived ' || fee_waived || ')'
+        FROM media_requests
+        WHERE paid_cents > fee_cents
+           OR (fee_waived = 1 AND paid_cents != 0)
+           OR (status IN ('scheduled', 'completed')
+               AND fee_waived = 0 AND paid_cents < fee_cents)
+           OR refund_cents > paid_cents
+        """,
+    ),
+    (
+        "media footage duty",
+        """
+        SELECT 'permit ' || code || ' (' || kind || ') completed'
+            || ' with footage due ' || COALESCE(footage_due_on, 'unset')
+        FROM media_requests
+        WHERE status = 'completed'
+          AND ((kind IN ('documentary', 'commercial', 'social')
+                AND (footage_due_on IS NULL
+                     OR footage_due_on != date(shoot_on, '+30 days')))
+               OR (kind NOT IN ('documentary', 'commercial', 'social')
+                   AND footage_due_on IS NOT NULL))
+        """,
+    ),
+    (
+        "media tank exhibit match",
+        """
+        SELECT 'permit ' || m.code || ' names tank ' || m.tank_code
+            || ' in exhibit ' || t.exhibit_code || ' but exhibit '
+            || m.exhibit_code
+        FROM media_requests m
+        JOIN tanks t ON t.code = m.tank_code
+        WHERE m.exhibit_code IS NOT NULL
+          AND t.exhibit_code != m.exhibit_code
+        """,
+    ),
 )
 
 

@@ -45,6 +45,7 @@ from reefly import (
     keepers,
     lab,
     lighting,
+    media,
     ops,
     pests,
     propagation,
@@ -4166,6 +4167,98 @@ def build_parser() -> argparse.ArgumentParser:
     due = feedback_sub.add_parser("due")
     due.add_argument("--as-of")
     report = feedback_sub.add_parser("report")
+    report.add_argument("--as-of")
+    report.add_argument("--days", type=int, default=90)
+
+    media_cmd = sub.add_parser(
+        "media",
+        help="media and filming permits",
+    )
+    media_sub = media_cmd.add_subparsers(dest="action", required=True)
+    create = media_sub.add_parser("create")
+    create.add_argument("code")
+    create.add_argument("--outlet", required=True)
+    create.add_argument("--kind", required=True)
+    create.add_argument("--purpose", required=True)
+    create.add_argument("--shoot-on", required=True)
+    create.add_argument("--start-time", required=True)
+    create.add_argument("--end-time", required=True)
+    create.add_argument("--crew-size", type=int, required=True)
+    create.add_argument("--contact-name", default="")
+    create.add_argument("--contact-email", default="")
+    create.add_argument("--exhibit")
+    create.add_argument("--tank")
+    create.add_argument("--flash", action="store_true")
+    create.add_argument("--night-work", action="store_true")
+    create.add_argument("--animal-interaction", action="store_true")
+    create.add_argument("--drone", action="store_true")
+    create.add_argument("--insurance-reference", default="")
+    create.add_argument("--insurance-expiry-on")
+    create.add_argument("--notes", default="")
+    create.add_argument("--on")
+    listing = media_sub.add_parser("list")
+    listing.add_argument("--status")
+    listing.add_argument("--kind")
+    listing.add_argument("--exhibit")
+    listing.add_argument("--as-of")
+    listing.add_argument("--limit", type=int, default=100)
+    show = media_sub.add_parser("show")
+    show.add_argument("code")
+    show.add_argument("--as-of")
+    review = media_sub.add_parser("review")
+    review.add_argument("code")
+    review.add_argument("--reviewer", required=True)
+    review.add_argument("--on")
+    escort = media_sub.add_parser("escort")
+    escort.add_argument("code")
+    escort.add_argument("--keeper", required=True)
+    escort.add_argument("--on")
+    welfare = media_sub.add_parser("welfare")
+    welfare.add_argument("code")
+    welfare.add_argument("--keeper", required=True)
+    welfare.add_argument("--on")
+    waive = media_sub.add_parser("waive-fee")
+    waive.add_argument("code")
+    waive.add_argument("--approved-by", required=True)
+    waive.add_argument("--reason", required=True)
+    waive.add_argument("--on")
+    insurance = media_sub.add_parser("insurance")
+    insurance.add_argument("code")
+    insurance.add_argument("--reference", required=True)
+    insurance.add_argument("--expiry-on", required=True)
+    insurance.add_argument("--on")
+    pay = media_sub.add_parser("pay")
+    pay.add_argument("code")
+    pay.add_argument("--amount-cents", type=int, required=True)
+    pay.add_argument("--on")
+    approve = media_sub.add_parser("approve")
+    approve.add_argument("code")
+    approve.add_argument("--conditions", default="")
+    approve.add_argument("--on")
+    decline = media_sub.add_parser("decline")
+    decline.add_argument("code")
+    decline.add_argument("--reason", required=True)
+    decline.add_argument("--on")
+    schedule = media_sub.add_parser("schedule")
+    schedule.add_argument("code")
+    schedule.add_argument("--on")
+    complete = media_sub.add_parser("complete")
+    complete.add_argument("code")
+    complete.add_argument("--on")
+    cancel = media_sub.add_parser("cancel")
+    cancel.add_argument("code")
+    cancel.add_argument("--reason", default="")
+    cancel.add_argument("--on")
+    footage = media_sub.add_parser("footage")
+    footage.add_argument("code")
+    footage.add_argument("--on")
+    publish = media_sub.add_parser("publish")
+    publish.add_argument("code")
+    publish.add_argument("--url", default="")
+    publish.add_argument("--on")
+    due = media_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = media_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=90)
 
@@ -12977,6 +13070,145 @@ def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
             return _one(
                 feedback.feedback_report(store, as_of=args.as_of, days=args.days)
             )
+    if command == "media":
+        if args.action == "create":
+            return _one(
+                media.create_request(
+                    store,
+                    actor,
+                    code=args.code,
+                    outlet=args.outlet,
+                    kind=args.kind,
+                    purpose=args.purpose,
+                    shoot_on=args.shoot_on,
+                    start_time=args.start_time,
+                    end_time=args.end_time,
+                    crew_size=args.crew_size,
+                    contact_name=args.contact_name,
+                    contact_email=args.contact_email,
+                    exhibit_code=args.exhibit,
+                    tank_code=args.tank,
+                    flash=args.flash,
+                    night_work=args.night_work,
+                    animal_interaction=args.animal_interaction,
+                    drone=args.drone,
+                    insurance_reference=args.insurance_reference,
+                    insurance_expiry_on=args.insurance_expiry_on,
+                    notes=args.notes,
+                    on=args.on,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                media.list_requests(
+                    store,
+                    status=args.status,
+                    kind=args.kind,
+                    exhibit_code=args.exhibit,
+                    as_of=args.as_of,
+                    limit=args.limit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("outlet", "OUTLET"),
+                    ("kind", "KIND"),
+                    ("shoot_on", "SHOOT"),
+                    ("crew_size", "CREW"),
+                    ("status", "STATUS"),
+                    ("fee_cents", "FEE_CENTS"),
+                ],
+            )
+        if args.action == "show":
+            return _one(media.get_request(store, args.code, as_of=args.as_of))
+        if args.action == "review":
+            return _one(
+                media.start_review(
+                    store, actor, args.code, reviewer_code=args.reviewer, on=args.on
+                )
+            )
+        if args.action == "escort":
+            return _one(
+                media.assign_escort(
+                    store, actor, args.code, keeper_code=args.keeper, on=args.on
+                )
+            )
+        if args.action == "welfare":
+            return _one(
+                media.welfare_signoff(
+                    store, actor, args.code, keeper_code=args.keeper, on=args.on
+                )
+            )
+        if args.action == "waive-fee":
+            return _one(
+                media.waive_fee(
+                    store,
+                    actor,
+                    args.code,
+                    approved_by=args.approved_by,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "insurance":
+            return _one(
+                media.record_insurance(
+                    store,
+                    actor,
+                    args.code,
+                    reference=args.reference,
+                    expiry_on=args.expiry_on,
+                    on=args.on,
+                )
+            )
+        if args.action == "pay":
+            return _one(
+                media.record_payment(
+                    store, actor, args.code, amount_cents=args.amount_cents, on=args.on
+                )
+            )
+        if args.action == "approve":
+            return _one(
+                media.approve_request(
+                    store, actor, args.code, conditions=args.conditions, on=args.on
+                )
+            )
+        if args.action == "decline":
+            return _one(
+                media.decline_request(
+                    store, actor, args.code, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "schedule":
+            return _one(media.schedule_request(store, actor, args.code, on=args.on))
+        if args.action == "complete":
+            return _one(media.complete_request(store, actor, args.code, on=args.on))
+        if args.action == "cancel":
+            return _one(
+                media.cancel_request(
+                    store, actor, args.code, reason=args.reason, on=args.on
+                )
+            )
+        if args.action == "footage":
+            return _one(media.record_footage(store, actor, args.code, on=args.on))
+        if args.action == "publish":
+            return _one(
+                media.record_publication(
+                    store, actor, args.code, url=args.url, on=args.on
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                media.due_media(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("outlet", "OUTLET"),
+                    ("overdue", "OVERDUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "report":
+            return _one(media.media_report(store, as_of=args.as_of, days=args.days))
     if command == "hire":
         if args.action == "space-create":
             return _one(
