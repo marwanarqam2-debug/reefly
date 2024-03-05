@@ -5102,4 +5102,99 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        48,
+        """
+        CREATE TABLE media_requests (
+            code TEXT PRIMARY KEY,
+            outlet TEXT NOT NULL,
+            contact_name TEXT NOT NULL DEFAULT '',
+            contact_email TEXT NOT NULL DEFAULT '',
+            kind TEXT NOT NULL
+                CHECK (kind IN ('news', 'documentary', 'commercial',
+                                'social', 'educational', 'photography')),
+            purpose TEXT NOT NULL,
+            requested_on TEXT NOT NULL,
+            shoot_on TEXT NOT NULL CHECK (shoot_on >= requested_on),
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            end_minutes INTEGER NOT NULL
+                CHECK (end_minutes BETWEEN 1 AND 1440
+                       AND end_minutes > start_minutes),
+            crew_size INTEGER NOT NULL CHECK (crew_size BETWEEN 1 AND 100),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            flash INTEGER NOT NULL DEFAULT 0 CHECK (flash IN (0, 1)),
+            night_work INTEGER NOT NULL DEFAULT 0
+                CHECK (night_work IN (0, 1)),
+            animal_interaction INTEGER NOT NULL DEFAULT 0
+                CHECK (animal_interaction IN (0, 1)),
+            drone INTEGER NOT NULL DEFAULT 0 CHECK (drone IN (0, 1)),
+            fee_cents INTEGER NOT NULL CHECK (fee_cents >= 0),
+            fee_waived INTEGER NOT NULL DEFAULT 0
+                CHECK (fee_waived IN (0, 1)),
+            waiver_reason TEXT NOT NULL DEFAULT '',
+            waiver_approved_by TEXT REFERENCES keepers (code),
+            paid_cents INTEGER NOT NULL DEFAULT 0 CHECK (paid_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0 AND refund_cents <= paid_cents),
+            insurance_reference TEXT NOT NULL DEFAULT '',
+            insurance_expiry_on TEXT,
+            status TEXT NOT NULL DEFAULT 'requested'
+                CHECK (status IN ('requested', 'under-review', 'approved',
+                                  'declined', 'scheduled', 'completed',
+                                  'cancelled')),
+            reviewer_code TEXT REFERENCES keepers (code),
+            escort_code TEXT REFERENCES keepers (code),
+            welfare_approved_by TEXT REFERENCES keepers (code),
+            welfare_approved_on TEXT,
+            conditions TEXT NOT NULL DEFAULT '',
+            decline_reason TEXT NOT NULL DEFAULT '',
+            completed_on TEXT,
+            cancelled_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            footage_due_on TEXT,
+            footage_received_on TEXT,
+            published_on TEXT,
+            published_url TEXT NOT NULL DEFAULT '',
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((insurance_reference = ''
+                    AND insurance_expiry_on IS NULL)
+                   OR (insurance_reference != ''
+                       AND insurance_expiry_on IS NOT NULL)),
+            CHECK (fee_waived = 0
+                   OR (kind IN ('news', 'educational', 'documentary')
+                       AND waiver_reason != ''
+                       AND waiver_approved_by IS NOT NULL)),
+            CHECK (paid_cents <= fee_cents),
+            CHECK (fee_waived = 0 OR paid_cents = 0),
+            CHECK (status NOT IN ('approved', 'scheduled', 'completed')
+                   OR escort_code IS NOT NULL),
+            CHECK (status NOT IN ('approved', 'scheduled', 'completed')
+                   OR (flash = 0 AND night_work = 0
+                       AND animal_interaction = 0 AND drone = 0)
+                   OR welfare_approved_by IS NOT NULL),
+            CHECK (welfare_approved_by IS NULL
+                   OR (welfare_approved_by != escort_code
+                       AND (reviewer_code IS NULL
+                            OR welfare_approved_by != reviewer_code))),
+            CHECK (status != 'declined' OR decline_reason != ''),
+            CHECK (status != 'completed' OR completed_on IS NOT NULL),
+            CHECK (status != 'cancelled' OR cancelled_on IS NOT NULL),
+            CHECK (footage_received_on IS NULL
+                   OR footage_received_on >= shoot_on),
+            CHECK (published_on IS NULL OR published_on >= shoot_on)
+        );
+        CREATE INDEX media_requests_status_idx
+            ON media_requests (status, shoot_on);
+        CREATE INDEX media_requests_exhibit_idx
+            ON media_requests (exhibit_code, shoot_on, start_minutes);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
