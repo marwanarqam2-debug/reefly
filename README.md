@@ -390,6 +390,16 @@ reefly hire pay HIRE-1 --kind balance --amount-cents 214500
 reefly hire complete HIRE-1 --actual-guests 112
 reefly hire due
 reefly hire report
+reefly media create MED-1 --outlet "Ocean Films" --kind documentary --purpose "reef restoration segment" --shoot-on 2026-09-15 --start-time 10:00 --end-time 13:00 --crew-size 4 --exhibit REEF --insurance-reference PL-100 --insurance-expiry-on 2027-01-01
+reefly media review MED-1 --reviewer BEN
+reefly media escort MED-1 --keeper ANA
+reefly media approve MED-1
+reefly media pay MED-1 --amount-cents 25000
+reefly media schedule MED-1
+reefly media complete MED-1 --on 2026-09-15
+reefly media footage MED-1 --on 2026-09-20
+reefly media due
+reefly media report
 reefly digest today
 reefly digest week --days 7
 reefly health

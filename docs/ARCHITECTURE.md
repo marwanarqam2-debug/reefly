@@ -453,3 +453,18 @@ encounter/tour add-ons need an independent keeper escort.
 Completion needs the balance settled and actual guests within
 capacity; cancellation charges step up inside 60/30/14 days and a
 no-show is charged in full.
+
+## Media and filming permits
+
+`media.py` permits crews to film in the galleries. The location fee
+is derived from a rate card -- base by kind, crew over five, drone
+surcharge, half as much again after hours -- and only news,
+educational and documentary fees may be waived, by a manager with a
+reason. Approval needs an active keeper escort, welfare sign-off
+(vet-tech/senior/manager, independent of escort and reviewer) for
+flash, night work, animal interaction or drones, insurance covering
+the shoot for commercial-grade kinds, an open exhibit and active
+tank, and no overlapping approved crew in the same gallery. Fees
+settle before scheduling; cancellation refunds step down inside
+14/7 days. Documentary, commercial and social crews owe footage
+within 30 days, and publication is recorded on the permit.

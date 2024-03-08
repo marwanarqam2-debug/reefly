@@ -3,6 +3,37 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.53.0
+
+- Media and filming permits (schema migration 48): requests record
+  outlet, kind (news, documentary, commercial, social, educational,
+  photography), purpose, shoot date/time, crew size, optional
+  exhibit/tank link and flash/night-work/animal-interaction/drone
+  flags, and walk requested -> under-review -> approved/declined ->
+  scheduled -> completed with cancellation. The location fee is
+  derived from a rate card (base by kind, 2000 cents per crew over
+  five, 10000 drone surcharge, half as much again after hours);
+  news, educational and documentary fees may be waived by a manager
+  with a reason, commercial fees may not.
+- Approval needs an active keeper escort; welfare sign-off from a
+  vet-tech, senior keeper or manager independent of escort and
+  reviewer when flash, night work, animal interaction or a drone
+  is involved; public-liability insurance covering the shoot date
+  for commercial, documentary, social and photography crews; an
+  open linked exhibit and active linked tank; and no overlapping
+  approved crew in the same gallery. Fees settle before scheduling,
+  decline refunds in full, and cancellation refunds step down
+  inside 14 and 7 days. Documentary, commercial and social crews
+  owe footage within 30 days of the shoot and publication is
+  recorded on the permit. `media due` lists overdue reviews,
+  shoots approaching unapproved, missing welfare sign-off,
+  lapsing insurance, outstanding fees, overdue footage and stale
+  publication; the report rolls up approval rate, charged/waived/
+  paid/refunded fees, crew size and footage compliance by kind and
+  status. Import/validate gained media invariants (fee derivation,
+  approval gates, shoot overlap, fee settlement, footage duty,
+  tank/exhibit match).
+
 ## 0.52.0
 
 - Venue hire (schema migration 47): spaces (gallery, theatre,
