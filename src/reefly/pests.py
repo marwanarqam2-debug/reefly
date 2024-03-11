@@ -90,16 +90,6 @@ PESTICIDE_HAZARDS = ("toxic", "environmental", "general")
 SIGHTING_RESPONSE_DAYS = {"critical": 0, "high": 2, "medium": 7, "low": 14}
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 # -- pest profiles --------------------------------------------------------------
 
 
@@ -561,7 +551,7 @@ def record_inspection(
             f"pest monitor {monitor['code']} is removed and cannot be" " inspected",
             code="monitor_removed",
         )
-    keeper = _require_active_keeper(store, keeper_code, "inspect pest monitors")
+    keeper = keepers.require_active_keeper(store, keeper_code, "inspect pest monitors")
     result = validate_choice(result, INSPECTION_RESULTS, "result")
     day = date_or_today(inspected_on, "inspected_on")
     require_not_before(
@@ -717,7 +707,7 @@ def report_sighting(
             " active zone",
             code="zone_closed",
         )
-    keeper = _require_active_keeper(store, reported_by, "report pest sightings")
+    keeper = keepers.require_active_keeper(store, reported_by, "report pest sightings")
     severity = validate_choice(severity, SEVERITIES, "severity")
     description = validate_text(description, "description", max_len=500)
     day = date_or_today(reported_on, "reported_on")
@@ -809,7 +799,7 @@ def close_sighting(
             f"pest sighting {sighting_id} is already closed",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "close pest sightings")
+    keeper = keepers.require_active_keeper(store, keeper_code, "close pest sightings")
     resolution = validate_text(resolution, "resolution", max_len=500)
     day = date_or_today(closed_on, "closed_on")
     require_not_before(day, str(sighting["reported_on"]), "closed_on", "reported_on")
@@ -860,7 +850,7 @@ def record_treatment(
             f"pest zone {zone['code']} is closed and cannot be treated",
             code="zone_closed",
         )
-    keeper = _require_active_keeper(store, keeper_code, "treat pest zones")
+    keeper = keepers.require_active_keeper(store, keeper_code, "treat pest zones")
     method = validate_choice(method, TREATMENT_METHODS, "method")
     day = date_or_today(treated_on, "treated_on")
     notes = optional_text(notes, "notes")

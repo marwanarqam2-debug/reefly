@@ -82,16 +82,6 @@ DEFAULT_INTERVAL_DAYS = 90
 QUARANTINE_INTERVAL_DAYS = 30
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _session_row(store: Store, code: str) -> Row:
     code = validate_code(code, "census code")
     row = store.one("SELECT * FROM census_sessions WHERE code = ?", (code,))
@@ -192,7 +182,7 @@ def create_session(
                 f"tank {tank['code']} is decommissioned; there is nothing" " to count",
                 code="tank_decommissioned",
             )
-        counter = _require_active_keeper(store, counter_code, "count animals")
+        counter = keepers.require_active_keeper(store, counter_code, "count animals")
         if conn.execute(
             "SELECT 1 FROM census_sessions WHERE code = ?", (code,)
         ).fetchone():
@@ -399,7 +389,7 @@ def record_count(
         require_not_before(
             day, str(session["scheduled_on"]), "counted_on", "scheduled_on"
         )
-        counter = _require_active_keeper(
+        counter = keepers.require_active_keeper(
             store, counted_by or str(session["counter_code"]), "count animals"
         )
         line = _line_for(store, str(session["code"]), specimen_code, line_id)
@@ -449,7 +439,7 @@ def record_found(
         require_not_before(
             day, str(session["scheduled_on"]), "counted_on", "scheduled_on"
         )
-        counter = _require_active_keeper(
+        counter = keepers.require_active_keeper(
             store, counted_by or str(session["counter_code"]), "count animals"
         )
         from reefly import species as species_mod
@@ -605,7 +595,9 @@ def resolve_line(
         require_not_before(
             day, str(session["submitted_on"]), "resolved_on", "submitted_on"
         )
-        resolver = _require_active_keeper(store, resolved_by, "resolve variances")
+        resolver = keepers.require_active_keeper(
+            store, resolved_by, "resolve variances"
+        )
         if resolver["code"] == session["counter_code"]:
             raise ConflictError(
                 "the counter cannot resolve their own variances;"
@@ -896,7 +888,9 @@ def reconcile_session(
         require_not_before(
             day, str(session["submitted_on"]), "reconciled_on", "submitted_on"
         )
-        verifier = _require_active_keeper(store, verifier_code, "verify a census")
+        verifier = keepers.require_active_keeper(
+            store, verifier_code, "verify a census"
+        )
         if verifier["code"] == session["counter_code"]:
             raise ConflictError(
                 "the counter cannot sign off their own census;"

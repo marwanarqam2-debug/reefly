@@ -113,16 +113,6 @@ def cancellation_refund_cents(paid_cents: int, days_before: int) -> int:
     return 0
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _request_row(store: Store, code: str) -> Row:
     code = validate_code(code, "permit code")
     row = store.one("SELECT * FROM media_requests WHERE code = ?", (code,))
@@ -373,7 +363,9 @@ def start_review(
             " requested permit enters review",
             code="invalid_transition",
         )
-    reviewer = _require_active_keeper(store, reviewer_code, "review media permits")
+    reviewer = keepers.require_active_keeper(
+        store, reviewer_code, "review media permits"
+    )
     day = date_or_today(on, "on")
     return _transition(
         store,
@@ -401,7 +393,7 @@ def assign_escort(
             " is set on a live permit",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "escort a media crew")
+    keeper = keepers.require_active_keeper(store, keeper_code, "escort a media crew")
     if keeper["code"] == request["welfare_approved_by"]:
         raise ConflictError(
             "the escort must differ from the welfare approver",
@@ -440,7 +432,9 @@ def welfare_signoff(
             " sign-off lands before approval",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "sign off animal welfare")
+    keeper = keepers.require_active_keeper(
+        store, keeper_code, "sign off animal welfare"
+    )
     if keeper["role"] not in WELFARE_ROLES:
         raise ConflictError(
             f"keeper {keeper['code']} is a {keeper['role']}; welfare"
@@ -497,7 +491,7 @@ def waive_fee(
             " through cancellation instead",
             code="already_paid",
         )
-    approver = _require_active_keeper(store, approved_by, "waive location fees")
+    approver = keepers.require_active_keeper(store, approved_by, "waive location fees")
     if approver["role"] != "manager":
         raise ConflictError(
             f"keeper {approver['code']} is a {approver['role']}; only a"
@@ -611,7 +605,9 @@ def _check_approval_gates(store: Store, request: Row, day: str) -> None:
             f"permit {request['code']} needs a keeper escort before approval",
             code="escort_required",
         )
-    _require_active_keeper(store, str(request["escort_code"]), "escort a media crew")
+    keepers.require_active_keeper(
+        store, str(request["escort_code"]), "escort a media crew"
+    )
     if _needs_welfare(request) and not request["welfare_approved_by"]:
         raise ConflictError(
             f"permit {request['code']} involves flash, night work,"

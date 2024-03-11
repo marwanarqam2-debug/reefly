@@ -80,16 +80,6 @@ COUNT_VARIANCE_REASON_PERCENT = 10.0
 EXPIRY_WARNING_DAYS = 30
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def incompatible(first: str, second: str) -> bool:
     return (first, second) in INCOMPATIBLE or (second, first) in INCOMPATIBLE
 
@@ -258,7 +248,7 @@ def record_sds_review(
     sds_reference: str = "",
 ) -> Row:
     chemical = _chemical_row(store, code)
-    keeper = _require_active_keeper(store, keeper_code, "review SDS documents")
+    keeper = keepers.require_active_keeper(store, keeper_code, "review SDS documents")
     day = date_or_today(reviewed_on, "reviewed_on")
     if chemical["sds_reviewed_on"]:
         require_not_before(
@@ -724,7 +714,7 @@ def dispense(
 ) -> Row:
     day = date_or_today(moved_on, "moved_on")
     container = _usable_container(store, container_id, day)
-    keeper = _require_active_keeper(store, keeper_code, "dispense chemicals")
+    keeper = keepers.require_active_keeper(store, keeper_code, "dispense chemicals")
     quantity = validate_float(quantity, "quantity", minimum=0.001, maximum=100000)
     if container["expires_on"] and str(container["expires_on"]) < day:
         raise ConflictError(
@@ -808,7 +798,7 @@ def return_to_container(
             code="container_not_usable",
         )
     require_not_before(day, str(container["received_on"]), "moved_on", "received_on")
-    keeper = _require_active_keeper(store, keeper_code, "return chemicals")
+    keeper = keepers.require_active_keeper(store, keeper_code, "return chemicals")
     quantity = validate_float(quantity, "quantity", minimum=0.001, maximum=100000)
     new_quantity = round(float(container["quantity"]) + quantity, 3)
     if new_quantity > float(container["initial_quantity"]):
@@ -864,7 +854,7 @@ def transfer_container(
             code="container_not_usable",
         )
     require_not_before(day, str(container["received_on"]), "moved_on", "received_on")
-    keeper = _require_active_keeper(store, keeper_code, "move chemicals")
+    keeper = keepers.require_active_keeper(store, keeper_code, "move chemicals")
     area = _area_row(store, to_area_code)
     if area["code"] == container["area_code"]:
         raise ConflictError(
@@ -920,7 +910,7 @@ def dispose_container(
             code="container_not_usable",
         )
     require_not_before(day, str(container["received_on"]), "moved_on", "received_on")
-    keeper = _require_active_keeper(store, keeper_code, "dispose of chemicals")
+    keeper = keepers.require_active_keeper(store, keeper_code, "dispose of chemicals")
     method = validate_choice(method, DISPOSAL_METHODS, "method")
     if method == "diluted-drain" and container["hazard_class"] != "general":
         raise ConflictError(
@@ -989,7 +979,7 @@ def record_spill(
             code="container_not_usable",
         )
     require_not_before(day, str(container["received_on"]), "moved_on", "received_on")
-    keeper = _require_active_keeper(store, keeper_code, "report spills")
+    keeper = keepers.require_active_keeper(store, keeper_code, "report spills")
     quantity = validate_float(quantity, "quantity", minimum=0.001, maximum=100000)
     if quantity > float(container["quantity"]):
         raise ConflictError(
@@ -1063,7 +1053,7 @@ def clear_quarantine(
             f"container {container_id} is {container['status']}, not" " quarantined",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "clear quarantine")
+    keeper = keepers.require_active_keeper(store, keeper_code, "clear quarantine")
     reason = validate_text(reason, "reason", max_len=500)
     with store.mutate(actor) as conn:
         conn.execute(
@@ -1100,7 +1090,7 @@ def count_container(
             code="container_not_usable",
         )
     require_not_before(day, str(container["received_on"]), "moved_on", "received_on")
-    keeper = _require_active_keeper(store, keeper_code, "count chemicals")
+    keeper = keepers.require_active_keeper(store, keeper_code, "count chemicals")
     counted_quantity = validate_float(
         counted_quantity, "counted_quantity", minimum=0, maximum=100000
     )

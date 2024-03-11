@@ -70,16 +70,6 @@ DUE_HORIZON_DAYS = 14
 UNFILLED_PERCENT = 50.0
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _programme_row(store: Store, code: str) -> Row:
     code = validate_code(code, "programme code")
     row = store.one("SELECT * FROM education_programmes WHERE code = ?", (code,))
@@ -257,7 +247,9 @@ def _check_educator(
     duration_minutes: int,
     exclude_session: int = 0,
 ) -> Row:
-    keeper = _require_active_keeper(store, keeper_code, "lead education sessions")
+    keeper = keepers.require_active_keeper(
+        store, keeper_code, "lead education sessions"
+    )
     if keeper["role"] not in EDUCATOR_ROLES:
         raise ConflictError(
             f"keeper {keeper['code']} is a {keeper['role']}; sessions are"
@@ -291,7 +283,7 @@ def _check_educator(
 def _check_safeguarding(
     store: Store, keeper_code: str, educator_code: str | None
 ) -> Row:
-    keeper = _require_active_keeper(store, keeper_code, "be safeguarding lead")
+    keeper = keepers.require_active_keeper(store, keeper_code, "be safeguarding lead")
     if keeper["role"] not in SAFEGUARDING_ROLES:
         raise ConflictError(
             f"keeper {keeper['code']} is a {keeper['role']} and cannot be"

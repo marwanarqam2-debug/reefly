@@ -69,16 +69,6 @@ LICENCE_WARNING_DAYS = 30
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def validate_month(value: str, field: str = "month") -> str:
     value = value.strip()
     if not MONTH_RE.match(value):
@@ -598,7 +588,9 @@ def record_collection(
             " collects nothing",
             code="contractor_suspended",
         )
-    keeper = _require_active_keeper(store, keeper_code, "sign off waste collections")
+    keeper = keepers.require_active_keeper(
+        store, keeper_code, "sign off waste collections"
+    )
     day = date_or_today(collected_on, "collected_on")
     require_not_before(
         day, str(waste_bin["installed_on"]), "collected_on", "installed_on"
@@ -759,7 +751,7 @@ def set_goal(
         minimum=0,
         maximum=100,
     )
-    keeper = _require_active_keeper(store, keeper_code, "set waste goals")
+    keeper = keepers.require_active_keeper(store, keeper_code, "set waste goals")
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         conn.execute(

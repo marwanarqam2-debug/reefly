@@ -83,16 +83,6 @@ MIN_READY_POLYP_EXTENSION = 3
 OBSERVATION_INTERVAL_DAYS = 14
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def rack_capacity(tank: Row) -> int:
     """Live frags a grow-out tank may hold, from its volume."""
     return max(1, int(float(tank["volume_litres"]) // LITRES_PER_FRAG))
@@ -287,7 +277,7 @@ def set_colony_health(
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         colony = _colony_row(store, code)
-        keeper = _require_active_keeper(store, assessed_by, "assess colonies")
+        keeper = keepers.require_active_keeper(store, assessed_by, "assess colonies")
         conn.execute(
             "UPDATE coral_colonies SET health = ?, updated_at = ?" " WHERE code = ?",
             (health, now_iso(), colony["code"]),
@@ -405,7 +395,7 @@ def cut_batch(
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         colony = _colony_row(store, colony_code)
-        keeper = _require_active_keeper(store, keeper_code, "frag corals")
+        keeper = keepers.require_active_keeper(store, keeper_code, "frag corals")
         if colony["status"] != "active":
             raise ConflictError(
                 f"colony {colony['code']} is retired and may not be cut",
@@ -730,7 +720,7 @@ def record_observation(
         health = "diseased"
     with store.mutate(actor) as conn:
         frag = _frag_row(store, frag_id)
-        keeper = _require_active_keeper(store, keeper_code, "observe frags")
+        keeper = keepers.require_active_keeper(store, keeper_code, "observe frags")
         if frag["status"] not in LIVE_FRAG_STATUSES:
             raise ConflictError(
                 f"frag {frag['batch_code']}/{frag['label']} is"
@@ -937,7 +927,7 @@ def dispose_frag(
         )
     with store.mutate(actor) as conn:
         frag = _frag_row(store, frag_id)
-        keeper = _require_active_keeper(store, keeper_code, "dispose of frags")
+        keeper = keepers.require_active_keeper(store, keeper_code, "dispose of frags")
         if frag["status"] not in LIVE_FRAG_STATUSES:
             raise ConflictError(
                 f"frag {frag['batch_code']}/{frag['label']} is already"

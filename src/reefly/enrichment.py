@@ -62,16 +62,6 @@ REPAIR_STALE_DAYS = 14
 SCHEDULE_HORIZON_DAYS = 7
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _item_state(store: Store, item_code: str) -> Row:
     row = store.one(
         "SELECT * FROM enrichment_item_states WHERE item_code = ?",
@@ -133,7 +123,7 @@ def approve_item(
         raise NotFoundError(
             f"species {species_code} does not exist", code="species_not_found"
         )
-    keeper = _require_active_keeper(store, keeper_code, "approve enrichment")
+    keeper = keepers.require_active_keeper(store, keeper_code, "approve enrichment")
     day = date_or_today(on, "on")
     conditions = optional_text(conditions, "conditions", max_len=300)
     existing = store.one(
@@ -530,7 +520,7 @@ def schedule_slot(
             " slots schedule only on an active plan",
             code="plan_not_active",
         )
-    keeper = _require_active_keeper(store, keeper_code, "schedule enrichment")
+    keeper = keepers.require_active_keeper(store, keeper_code, "schedule enrichment")
     day = parse_date(scheduled_on, "scheduled_on")
     if day < str(plan["starts_on"]):
         raise ValidationError(
@@ -684,7 +674,7 @@ def complete_slot(
             " a scheduled slot can be completed",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "run enrichment")
+    keeper = keepers.require_active_keeper(store, keeper_code, "run enrichment")
     engagement = validate_int(engagement, "engagement", minimum=0, maximum=5)
     outcome = validate_choice(outcome, welfare.SESSION_OUTCOMES, "outcome")
     if engagement == 0 and outcome == "engaged":
@@ -819,7 +809,9 @@ def item_care(
     """
     item = welfare.get_item(store, item_code)
     kind = validate_choice(kind, CARE_KINDS, "kind")
-    keeper = _require_active_keeper(store, keeper_code, "care for enrichment items")
+    keeper = keepers.require_active_keeper(
+        store, keeper_code, "care for enrichment items"
+    )
     day = date_or_today(on, "on")
     reason = optional_text(reason, "reason", max_len=300)
     state = _item_state(store, str(item["code"]))

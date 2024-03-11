@@ -107,16 +107,6 @@ def cancellation_charge_cents(
     return deposit_due + (total_cents - deposit_due) // 2
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 # -- spaces
 
 
@@ -625,14 +615,14 @@ def add_addon(
                 f"a {kind} add-on needs a keeper escort",
                 code="escort_required",
             )
-        keeper = _require_active_keeper(store, keeper_code, f"escort a {kind}")
+        keeper = keepers.require_active_keeper(store, keeper_code, f"escort a {kind}")
         if keeper["code"] == booking["duty_manager_code"]:
             raise ConflictError(
                 "the escort must differ from the duty manager",
                 code="escort_not_independent",
             )
     elif keeper_code:
-        keeper = _require_active_keeper(store, keeper_code, "staff an add-on")
+        keeper = keepers.require_active_keeper(store, keeper_code, "staff an add-on")
     day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         cursor = conn.execute(
@@ -699,7 +689,7 @@ def set_duty_manager(
             " manager is set on a live booking",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "be duty manager")
+    keeper = keepers.require_active_keeper(store, keeper_code, "be duty manager")
     if keeper["role"] not in DUTY_MANAGER_ROLES:
         raise ConflictError(
             f"keeper {keeper['code']} is a {keeper['role']}; duty managers"
@@ -831,7 +821,7 @@ def confirm_booking(
                 " duty manager before confirmation",
                 code="duty_manager_required",
             )
-        _require_active_keeper(
+        keepers.require_active_keeper(
             store, str(booking["duty_manager_code"]), "be duty manager"
         )
     _check_overlap(

@@ -98,6 +98,22 @@ def get_keeper(store: Store, code: str) -> Row:
     return row
 
 
+def require_active_keeper(store: Store, code: str, what: str) -> Row:
+    """Fetch a keeper and refuse unless they are active.
+
+    The one shared implementation for the check every domain module
+    needs before giving a keeper work; modules must not redefine it
+    locally.
+    """
+    keeper = get_keeper(store, code)
+    if keeper["status"] != "active":
+        raise ConflictError(
+            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
+            code="keeper_not_active",
+        )
+    return keeper
+
+
 def _require_active(keeper: Row, what: str) -> None:
     if keeper["status"] != "active":
         raise ConflictError(

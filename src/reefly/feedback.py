@@ -86,16 +86,6 @@ def _escalate(priority: str) -> str:
     return PRIORITIES[min(index + 1, len(PRIORITIES) - 1)]
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _case_row(store: Store, code: str) -> Row:
     code = validate_code(code, "case code")
     row = store.one("SELECT * FROM feedback_cases WHERE code = ?", (code,))
@@ -333,7 +323,7 @@ def assign_case(
             f"case {case['code']} is {case['status']}; assignment is for" " open cases",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "own feedback cases")
+    keeper = keepers.require_active_keeper(store, keeper_code, "own feedback cases")
     day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         conn.execute(
@@ -394,7 +384,9 @@ def transition_case(
         )
     keeper = None
     if keeper_code:
-        keeper = _require_active_keeper(store, keeper_code, "work feedback cases")
+        keeper = keepers.require_active_keeper(
+            store, keeper_code, "work feedback cases"
+        )
     assignee = case["assignee_code"]
     updates: dict[str, object] = {"status": status, "status_changed_on": day}
     if status == "triaged":
@@ -496,7 +488,7 @@ def respond_to_case(
             f"case {case['code']} is closed; reopen it before responding",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "respond to visitors")
+    keeper = keepers.require_active_keeper(store, keeper_code, "respond to visitors")
     kind = validate_choice(kind, RESPONSE_KINDS, "kind")
     body = validate_text(body, "body", max_len=1000)
     day = date_or_today(on, "on")
@@ -574,7 +566,9 @@ def set_compensation(
                 " needs an approver",
                 code="approval_required",
             )
-        approver = _require_active_keeper(store, approved_by, "approve compensation")
+        approver = keepers.require_active_keeper(
+            store, approved_by, "approve compensation"
+        )
         if approver["code"] == case["assignee_code"]:
             raise ConflictError(
                 "the approver must differ from the assignee",
@@ -587,7 +581,9 @@ def set_compensation(
                 code="approver_role_required",
             )
     elif approved_by:
-        approver = _require_active_keeper(store, approved_by, "approve compensation")
+        approver = keepers.require_active_keeper(
+            store, approved_by, "approve compensation"
+        )
         if approver["code"] == case["assignee_code"]:
             raise ConflictError(
                 "the approver must differ from the assignee",

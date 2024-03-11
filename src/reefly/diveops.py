@@ -79,16 +79,6 @@ CYLINDER_STATUSES = ("available", "quarantined", "retired")
 INSPECTION_WARNING_DAYS = 30
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _check_tank_diveable(store: Store, tank: Row, purpose: str) -> None:
     if tank["status"] == "decommissioned":
         raise ConflictError(
@@ -286,7 +276,7 @@ def record_inspection(
 ) -> Row:
     cylinder = _cylinder_row(store, code)
     kind = validate_choice(kind, ("visual", "hydro"), "kind")
-    keeper = _require_active_keeper(store, keeper_code, "inspect cylinders")
+    keeper = keepers.require_active_keeper(store, keeper_code, "inspect cylinders")
     day = date_or_today(on, "on")
     column = "last_visual_on" if kind == "visual" else "last_hydro_on"
     if day < str(cylinder[column]):
@@ -510,7 +500,7 @@ def add_team_member(
     plan = _plan_row(store, plan_code)
     _require_draft(plan, "the team")
     role = validate_choice(role, ROLES, "role")
-    keeper = _require_active_keeper(store, keeper_code, "join a dive team")
+    keeper = keepers.require_active_keeper(store, keeper_code, "join a dive team")
     _check_member_eligible(keeper, role, str(plan["planned_on"]))
     team = _team(store, str(plan["code"]))
     if any(m["keeper_code"] == keeper["code"] for m in team):
@@ -811,7 +801,7 @@ def approve_plan(
 ) -> Row:
     plan = _enrich_plan(store, _plan_row(store, plan_code))
     _require_draft(plan, "approval")
-    approver = _require_active_keeper(store, approver_code, "approve dive plans")
+    approver = keepers.require_active_keeper(store, approver_code, "approve dive plans")
     day = date_or_today(on, "on")
     if day > str(plan["planned_on"]):
         raise ValidationError(

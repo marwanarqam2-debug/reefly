@@ -108,16 +108,6 @@ INACCURATE_REVIEW_DAYS = 30
 NEEDS_UPDATE_REVIEW_DAYS = 90
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _sign_row(store: Store, code: str) -> Row:
     code = validate_code(code, "sign code")
     row = store.one("SELECT * FROM signs WHERE code = ?", (code,))
@@ -204,7 +194,7 @@ def create_sign(
     code = validate_code(code, "sign code")
     title = validate_text(title, "title")
     kind = validate_choice(kind, SIGN_KINDS, "kind")
-    author = _require_active_keeper(store, author_code, "author signs")
+    author = keepers.require_active_keeper(store, author_code, "author signs")
     exhibit = exhibits_mod.get_exhibit(store, exhibit_code) if exhibit_code else None
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
     species_row = species_mod.get_species(store, species_code) if species_code else None
@@ -516,7 +506,7 @@ def set_sign_status(
                 "approval needs a named approver (--keeper)",
                 code="keeper_required",
             )
-        approver = _require_active_keeper(store, keeper_code, "approve signs")
+        approver = keepers.require_active_keeper(store, keeper_code, "approve signs")
         if approver["code"] == sign["author_code"]:
             raise ConflictError(
                 "the author cannot approve their own sign",
@@ -594,7 +584,7 @@ def review_sign(
             f" {sign['status']}",
             code="invalid_transition",
         )
-    reviewer = _require_active_keeper(store, reviewer_code, "review signs")
+    reviewer = keepers.require_active_keeper(store, reviewer_code, "review signs")
     outcome = validate_choice(outcome, REVIEW_OUTCOMES, "outcome")
     day = date_or_today(reviewed_on, "reviewed_on")
     require_not_before(day, str(sign["installed_on"]), "reviewed_on", "installed_on")
@@ -724,7 +714,7 @@ def report_issue(
         )
     kind = validate_choice(kind, ISSUE_KINDS, "kind")
     severity = validate_choice(severity, ISSUE_SEVERITIES, "severity")
-    reporter = _require_active_keeper(store, reporter_code, "report sign issues")
+    reporter = keepers.require_active_keeper(store, reporter_code, "report sign issues")
     day = date_or_today(reported_on, "reported_on")
     require_not_before(day, str(sign["installed_on"]), "reported_on", "installed_on")
     description = optional_text(description, "description", max_len=1000)
@@ -884,7 +874,7 @@ def resolve_issue(
             f"issue {issue_id} is already resolved",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "resolve sign issues")
+    keeper = keepers.require_active_keeper(store, keeper_code, "resolve sign issues")
     resolution = validate_text(resolution, "resolution", max_len=1000)
     day = date_or_today(resolved_on, "resolved_on")
     require_not_before(day, str(issue["reported_on"]), "resolved_on", "reported_on")
@@ -948,7 +938,7 @@ def check_qr(
             f"sign {sign['code']} has no QR code to check",
             code="no_qr_code",
         )
-    keeper = _require_active_keeper(store, keeper_code, "check QR codes")
+    keeper = keepers.require_active_keeper(store, keeper_code, "check QR codes")
     day = date_or_today(checked_on, "checked_on")
     if sign["qr_last_checked_on"]:
         require_not_before(

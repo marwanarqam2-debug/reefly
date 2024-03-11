@@ -80,16 +80,6 @@ LIFE_STAGES = ("any", "egg", "larva", "juvenile", "subadult", "adult", "senior")
 CUSTODY_STALE_DAYS = 2
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _custody(
     conn: sqlite3.Connection,
     sample_code: str,
@@ -461,7 +451,7 @@ def create_order(
     ordered = date_or_today(ordered_on, "ordered_on")
     notes = optional_text(notes, "notes")
     specimen = specimens.get_specimen(store, specimen_code)
-    keeper = _require_active_keeper(store, requested_by, "request lab work")
+    keeper = keepers.require_active_keeper(store, requested_by, "request lab work")
     if specimen["status"] == "deceased" and kind != "necropsy":
         raise ConflictError(
             f"specimen {specimen['code']} is deceased; only necropsy"
@@ -719,7 +709,7 @@ def add_sample(
         raise ConflictError(
             f"lab analyte {analyte['code']} is retired", code="analyte_retired"
         )
-    keeper = _require_active_keeper(store, collected_by, "collect samples")
+    keeper = keepers.require_active_keeper(store, collected_by, "collect samples")
     collected = date_or_today(collected_on, "collected_on")
     require_not_before(
         collected, str(order["ordered_on"]), "collected_on", "ordered_on"
@@ -832,7 +822,7 @@ def _transition_sample(
             f" {from_status} sample can move to {event}",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "handle lab samples")
+    keeper = keepers.require_active_keeper(store, keeper_code, "handle lab samples")
     day = date_or_today(on, "on")
     require_not_before(day, str(sample[floor_column]), "on", floor_column)
     location = optional_text(location, "location", max_len=200)
@@ -918,7 +908,7 @@ def reject_sample(
             " cannot be rejected",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "reject lab samples")
+    keeper = keepers.require_active_keeper(store, keeper_code, "reject lab samples")
     reason = validate_text(reason, "reason", max_len=300)
     day = date_or_today(on, "on")
     require_not_before(day, str(sample["collected_on"]), "on", "collected_on")
@@ -974,7 +964,7 @@ def recollect_sample(
             code="already_recollected",
         )
     new_code = validate_code(new_code, "sample code")
-    keeper = _require_active_keeper(store, collected_by, "collect samples")
+    keeper = keepers.require_active_keeper(store, collected_by, "collect samples")
     collected = date_or_today(collected_on, "collected_on")
     require_not_before(
         collected, str(sample["rejected_on"]), "collected_on", "rejected_on"
@@ -1047,7 +1037,7 @@ def report_result(
             " result can only be reported from analysis",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, reported_by, "report lab results")
+    keeper = keepers.require_active_keeper(store, reported_by, "report lab results")
     value = validate_float(value, "value")
     day = date_or_today(reported_on, "reported_on")
     require_not_before(
@@ -1200,7 +1190,9 @@ def acknowledge_result(
             f" {result['acknowledged_by']}",
             code="already_acknowledged",
         )
-    keeper = _require_active_keeper(store, keeper_code, "acknowledge lab results")
+    keeper = keepers.require_active_keeper(
+        store, keeper_code, "acknowledge lab results"
+    )
     if keeper["code"] == result["reported_by"]:
         raise ConflictError(
             "a critical result must be acknowledged by a keeper other"

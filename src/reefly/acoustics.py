@@ -101,16 +101,6 @@ CRITICAL_RMS_OVER_DB = 10.0
 CRITICAL_PEAK_OVER_DB = 15.0
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 # -- species profiles -----------------------------------------------------------
 
 
@@ -499,7 +489,7 @@ def record_calibration(
             f"sensor {sensor['code']} is decommissioned",
             code="sensor_not_active",
         )
-    keeper = _require_active_keeper(store, keeper_code, "calibrate sensors")
+    keeper = keepers.require_active_keeper(store, keeper_code, "calibrate sensors")
     day = date_or_today(calibrated_on, "calibrated_on")
     require_not_before(
         day, str(sensor["installed_on"]), "calibrated_on", "installed_on"
@@ -618,7 +608,7 @@ def record_reading(
             " take readings",
             code="sensor_not_active",
         )
-    keeper = _require_active_keeper(store, keeper_code, "record readings")
+    keeper = keepers.require_active_keeper(store, keeper_code, "record readings")
     rms_db = validate_float(rms_db, "rms_db", minimum=40.0, maximum=200.0)
     peak_db = validate_float(peak_db, "peak_db", minimum=40.0, maximum=220.0)
     if peak_db < rms_db:
@@ -867,7 +857,9 @@ def acknowledge_exceedance(
             f"exceedance {exceedance_id} is {exceedance['status']}," " not open",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "acknowledge exceedances")
+    keeper = keepers.require_active_keeper(
+        store, keeper_code, "acknowledge exceedances"
+    )
     day = date_or_today(acknowledged_on, "acknowledged_on")
     require_not_before(
         day, str(exceedance["opened_on"]), "acknowledged_on", "opened_on"
@@ -910,7 +902,7 @@ def add_mitigation(
         )
     kind = validate_choice(kind, MITIGATION_KINDS, "kind")
     description = validate_text(description, "description", max_len=500)
-    owner = _require_active_keeper(store, owner_code, "own mitigations")
+    owner = keepers.require_active_keeper(store, owner_code, "own mitigations")
     due = parse_date(due_on, "due_on")
     require_not_before(due, str(exceedance["opened_on"]), "due_on", "opened_on")
     if cost_cents is not None:
@@ -1012,7 +1004,7 @@ def complete_mitigation(
             f"mitigation {mitigation_id} is {mitigation['status']}," " not open",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "complete mitigations")
+    keeper = keepers.require_active_keeper(store, keeper_code, "complete mitigations")
     day = date_or_today(completed_on, "completed_on")
     exceedance = _exceedance_row(store, int(mitigation["exceedance_id"]))
     require_not_before(day, str(exceedance["opened_on"]), "completed_on", "opened_on")
@@ -1089,7 +1081,7 @@ def resolve_exceedance(
             f"exceedance {exceedance_id} is already resolved",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "resolve exceedances")
+    keeper = keepers.require_active_keeper(store, keeper_code, "resolve exceedances")
     mitigation = validate_text(mitigation, "mitigation", max_len=500)
     day = date_or_today(resolved_on, "resolved_on")
     require_not_before(

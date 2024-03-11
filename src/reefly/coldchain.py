@@ -79,16 +79,6 @@ DEFAULT_CHECK_INTERVAL_DAYS = 1
 DEFAULT_CALIBRATION_INTERVAL_DAYS = 180
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 # -- units ------------------------------------------------------------------------
 
 
@@ -331,7 +321,7 @@ def record_calibration(
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         unit = _unit_row(store, code)
-        keeper = _require_active_keeper(store, keeper_code, "calibrate units")
+        keeper = keepers.require_active_keeper(store, keeper_code, "calibrate units")
         if unit["status"] == "decommissioned":
             raise ConflictError(
                 f"storage unit {unit['code']} is decommissioned",
@@ -563,7 +553,9 @@ def decide_quarantined_item(
     day = date_or_today(decided_on, "decided_on")
     with store.mutate(actor) as conn:
         item = _item_row(store, item_id)
-        keeper = _require_active_keeper(store, keeper_code, "decide quarantined stock")
+        keeper = keepers.require_active_keeper(
+            store, keeper_code, "decide quarantined stock"
+        )
         if item["status"] != "quarantined":
             raise ConflictError(
                 f"stored item {item_id} is {item['status']}, not" " quarantined",
@@ -697,7 +689,7 @@ def record_reading(
     notes = optional_text(notes, "notes")
     with store.mutate(actor) as conn:
         unit = _unit_row(store, unit_code)
-        keeper = _require_active_keeper(store, keeper_code, "take readings")
+        keeper = keepers.require_active_keeper(store, keeper_code, "take readings")
         if unit["status"] == "decommissioned":
             raise ConflictError(
                 f"storage unit {unit['code']} is decommissioned",
@@ -926,7 +918,9 @@ def acknowledge_excursion(
     day = date_or_today(acknowledged_on, "acknowledged_on")
     with store.mutate(actor) as conn:
         excursion = _excursion_row(store, excursion_id)
-        keeper = _require_active_keeper(store, keeper_code, "acknowledge excursions")
+        keeper = keepers.require_active_keeper(
+            store, keeper_code, "acknowledge excursions"
+        )
         if excursion["status"] != "open":
             raise ConflictError(
                 f"excursion {excursion_id} is {excursion['status']};"
@@ -974,7 +968,7 @@ def resolve_excursion(
     day = date_or_today(resolved_on, "resolved_on")
     with store.mutate(actor) as conn:
         excursion = _excursion_row(store, excursion_id)
-        keeper = _require_active_keeper(store, keeper_code, "resolve excursions")
+        keeper = keepers.require_active_keeper(store, keeper_code, "resolve excursions")
         if excursion["status"] == "resolved":
             raise ConflictError(
                 f"excursion {excursion_id} is already resolved",

@@ -77,16 +77,6 @@ ALGAE_DUE_PERCENT = 60.0
 FLAGGED_REINSPECT_DAYS = 7
 
 
-def _require_active_keeper(store: Store, code: str, what: str) -> Row:
-    keeper = keepers.get_keeper(store, code)
-    if keeper["status"] != "active":
-        raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
-            code="keeper_not_active",
-        )
-    return keeper
-
-
 def _feature_row(store: Store, code: str) -> Row:
     code = validate_code(code, "feature code")
     row = store.one(
@@ -350,7 +340,7 @@ def install_feature(
             " only a planned feature can be installed",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "install habitat")
+    keeper = keepers.require_active_keeper(store, keeper_code, "install habitat")
     day = date_or_today(on, "on")
     if day < str(feature["planned_on"]):
         raise ValidationError(
@@ -410,7 +400,7 @@ def set_feature_quarantine(
     on: str | None = None,
 ) -> Row:
     feature = _feature_row(store, code)
-    keeper = _require_active_keeper(store, keeper_code, "quarantine habitat")
+    keeper = keepers.require_active_keeper(store, keeper_code, "quarantine habitat")
     day = date_or_today(on, "on")
     reason = optional_text(reason, "reason", max_len=300)
     if quarantined:
@@ -495,7 +485,7 @@ def remove_feature(
             f"habitat feature {feature['code']} is already removed",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "remove habitat")
+    keeper = keepers.require_active_keeper(store, keeper_code, "remove habitat")
     reason = validate_text(reason, "reason", max_len=300)
     day = date_or_today(on, "on")
     open_work = store.all(
@@ -583,7 +573,7 @@ def inspect_feature(
             " only installed features are inspected",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "inspect habitat")
+    keeper = keepers.require_active_keeper(store, keeper_code, "inspect habitat")
     cover = validate_float(cover_percent, "cover_percent", minimum=0, maximum=100)
     algae = validate_float(algae_percent, "algae_percent", minimum=0, maximum=100)
     stability = validate_float(stability_score, "stability_score", minimum=0, maximum=5)
@@ -717,7 +707,7 @@ def schedule_work(
             " work schedules only on installed features",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "do habitat work")
+    keeper = keepers.require_active_keeper(store, keeper_code, "do habitat work")
     day = date_or_today(scheduled_on, "scheduled_on")
     if day < str(feature["installed_on"]):
         raise ValidationError(
@@ -835,7 +825,7 @@ def complete_work(
             " scheduled work can be completed",
             code="invalid_transition",
         )
-    keeper = _require_active_keeper(store, keeper_code, "do habitat work")
+    keeper = keepers.require_active_keeper(store, keeper_code, "do habitat work")
     day = date_or_today(on, "on")
     if day < str(work["scheduled_on"]):
         raise ValidationError(
