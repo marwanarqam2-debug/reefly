@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from helpers import ACTOR, make_store, seed_exhibit
 
-from reefly import values
-from reefly.errors import StoreError, ValidationError
+from reefly import keepers, values
+from reefly.errors import ConflictError, StoreError, ValidationError
 from reefly.render import key_values, table, to_json
 from reefly.schema import LATEST_VERSION
 from reefly.store import Store
@@ -134,6 +134,36 @@ def test_date_helpers_are_not_redefined_per_module() -> None:
         ):
             offenders.append(module.name)
     assert offenders == []
+
+
+def test_active_keeper_helper_is_not_redefined_per_module() -> None:
+    """Regression guard: the helper lives once, in reefly.keepers.
+
+    It was previously copy-pasted verbatim into 16 domain modules,
+    which the 0.54.0 cleanup removed; callers use
+    ``keepers.require_active_keeper``.
+    """
+    src = Path(__file__).resolve().parent.parent / "src" / "reefly"
+    offenders = [
+        module.name
+        for module in sorted(src.glob("*.py"))
+        if module.name != "keepers.py"
+        and re.search(
+            r"^def _?require_active_keeper\(",
+            module.read_text(encoding="utf-8"),
+            re.M,
+        )
+    ]
+    assert offenders == []
+    store = make_store()
+    keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="keeper")
+    keepers.create_keeper(store, ACTOR, code="EVE", name="Eve", role="keeper")
+    keepers.set_keeper_status(store, ACTOR, "EVE", "on-leave", reason="holiday")
+    assert keepers.require_active_keeper(store, "ANA", "work")["code"] == "ANA"
+    with pytest.raises(ConflictError) as exc:
+        keepers.require_active_keeper(store, "EVE", "work")
+    assert exc.value.code == "keeper_not_active"
+    assert "cannot work" in exc.value.message
 
 
 def test_no_assert_control_flow_in_src() -> None:
