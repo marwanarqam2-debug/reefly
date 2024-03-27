@@ -3,6 +3,18 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.54.0
+
+- Shared active-keeper check: the `_require_active_keeper` helper
+  that 16 domain modules each carried verbatim now lives once as
+  `keepers.require_active_keeper`, with all 76 call sites updated
+  and the error code and message unchanged. A regression guard in
+  `tests/test_core.py` (mirroring the 0.34.0 date-helper guard)
+  fails if a module redefines it locally. This answers a verified
+  finding from the $315-milestone API grade; the same report's
+  claim that build caches are committed was checked and is wrong
+  (no cache files are tracked; `.gitignore` covers them).
+
 ## 0.53.0
 
 - Media and filming permits (schema migration 48): requests record
