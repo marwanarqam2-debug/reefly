@@ -1,0 +1,131 @@
+"""Command-line interface.
+
+Global options (``--db``, ``--actor``, ``--json``) come before the
+subcommand. Exit codes: 0 answered, 1 negative answer, 2 unusable
+input. Mutating commands require an actor (``--actor`` or the
+``REEFLY_ACTOR`` environment variable) so the audit log always names
+who made a change.
+
+The command surface is split by area into the modules of this
+package; each registers its own subcommands and handles them, and
+this module only assembles the parser and routes dispatch.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+
+from reefly import __version__
+from reefly.cli import (
+    animals,
+    biosecurity_transport,
+    breeding_people,
+    care,
+    census_coral,
+    coldchain_acoustics,
+    collection,
+    compliance,
+    core,
+    diveplan_enrichment,
+    entry_emergency,
+    feedback_media_hire,
+    giving,
+    habitat_education,
+    lighting_welfare,
+    ops,
+    pests_waste_lab,
+    renovation_volunteers,
+    research,
+    retail,
+    safety,
+    seawater_training,
+    signage_chemicals,
+    systems,
+    visitors,
+    watercare,
+)
+from reefly.cli._common import Result
+from reefly.errors import ReeflyError
+from reefly.render import to_json
+from reefly.store import Store
+
+_AREAS = (
+    core,
+    animals,
+    care,
+    visitors,
+    breeding_people,
+    giving,
+    compliance,
+    retail,
+    collection,
+    safety,
+    watercare,
+    lighting_welfare,
+    systems,
+    research,
+    biosecurity_transport,
+    entry_emergency,
+    renovation_volunteers,
+    seawater_training,
+    census_coral,
+    coldchain_acoustics,
+    signage_chemicals,
+    pests_waste_lab,
+    diveplan_enrichment,
+    habitat_education,
+    feedback_media_hire,
+    ops,
+)
+
+__all__ = ["build_parser", "dispatch", "main"]
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="reefly",
+        description="Public aquarium operations: exhibits, tanks, species,"
+        " specimens, quarantine, water chemistry and life support.",
+    )
+    parser.add_argument("--version", action="version", version=__version__)
+    parser.add_argument(
+        "--db",
+        default=os.environ.get("REEFLY_DB", "reefly.db"),
+        help="database path (default: $REEFLY_DB or reefly.db)",
+    )
+    parser.add_argument(
+        "--actor",
+        default=os.environ.get("REEFLY_ACTOR"),
+        help="who is making changes (default: $REEFLY_ACTOR)",
+    )
+    parser.add_argument("--json", action="store_true", help="emit JSON")
+    sub = parser.add_subparsers(dest="command", required=True)
+    for area in _AREAS:
+        area.register(sub)
+    return parser
+
+
+def dispatch(store: Store, args: argparse.Namespace) -> tuple[object, str]:
+    for area in _AREAS:
+        result: Result | None = area.handle(store, args)
+        if result is not None:
+            return result
+    raise ReeflyError(f"unknown command {args.command!r}", code="unknown_command")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        with Store(args.db) as store:
+            payload, text = dispatch(store, args)
+    except ReeflyError as exc:
+        if args.json:
+            print(to_json(exc.as_dict()), file=sys.stderr)
+        else:
+            print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
+        return exc.exit_code
+    print(to_json(payload) if args.json else text)
+    return 0
