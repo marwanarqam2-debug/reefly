@@ -185,3 +185,49 @@ def test_dependabot_and_env_example_present() -> None:
     env_example = (root / ".env.example").read_text(encoding="utf-8")
     assert "REEFLY_DB=" in env_example
     assert "REEFLY_ACTOR=" in env_example
+
+
+def test_cli_package_stays_split_by_area() -> None:
+    """Regression guard: no return to a single god-file CLI.
+
+    Until 0.55.0 ``cli.py`` was 13,405 lines with a ~9,000-line
+    dispatch if-chain (the top finding of the $315-milestone API
+    grade). The command surface now lives in ``reefly.cli`` area
+    modules, each registering and handling its own commands; this
+    guard fails if a module grows back past 1,000 lines or loses
+    its register/handle pair.
+    """
+    cli_dir = Path(__file__).resolve().parent.parent / "src" / "reefly" / "cli"
+    assert not (cli_dir.parent / "cli.py").exists()
+    modules = sorted(cli_dir.glob("*.py"))
+    assert len(modules) >= 20
+    for module in modules:
+        text = module.read_text(encoding="utf-8")
+        assert len(text.splitlines()) < 1000, module.name
+        if module.name not in ("__init__.py", "_common.py"):
+            assert "def register(" in text, module.name
+            assert "def handle(" in text, module.name
+
+
+def test_cli_command_surface_is_stable() -> None:
+    """The 89 top-level commands, in --help order, survive the split."""
+    import argparse
+
+    from reefly.cli import build_parser, dispatch
+    from reefly.errors import ReeflyError
+
+    parser = build_parser()
+    subparsers = next(
+        action
+        for action in parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    commands = list(subparsers.choices)
+    assert len(commands) == 89
+    assert commands[:3] == ["init", "health", "exhibit"]
+    assert commands[-3:] == ["import", "validate", "audit"]
+    store = make_store()
+    args = argparse.Namespace(actor=ACTOR, command="no-such-command")
+    with pytest.raises(ReeflyError) as exc:
+        dispatch(store, args)
+    assert exc.value.code == "unknown_command"
