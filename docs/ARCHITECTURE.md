@@ -22,6 +22,12 @@ the whole state; there is no server and no network surface.
   a `Store` plus an actor and return plain dicts.
 - `reefly.render` -- aligned tables, key/value blocks, JSON.
 - `reefly.cli` -- argparse wiring only; no domain rules live here.
+  The package is split by command area (`cli/animals.py`,
+  `cli/visitors.py`, ...): each area module registers its own
+  subcommands and handles them, `cli/__init__.py` only assembles
+  the parser and routes dispatch, and `cli/_common.py` holds the
+  shared rendering helpers. A test keeps every area module under
+  1,000 lines so the CLI cannot regrow into a single god file.
 
 ## Rules every domain module follows
 

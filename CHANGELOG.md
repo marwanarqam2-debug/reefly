@@ -3,6 +3,20 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.55.0
+
+- CLI package split: the single 13,405-line `cli.py` (with a
+  ~9,000-line dispatch if-chain, the top finding of the
+  $315-milestone API grade) is now the `reefly.cli` package --
+  26 area modules (`cli/animals.py`, `cli/visitors.py`, ...) that
+  each register and handle their own commands, a thin
+  `cli/__init__.py` that assembles the parser and routes dispatch,
+  and `cli/_common.py` for the shared rendering helpers. The
+  largest area module is under 1,000 lines. Command surface,
+  --help order, exit codes and JSON output are unchanged; a
+  regression guard in `tests/test_core.py` fails if an area module
+  regrows past 1,000 lines or the 89-command surface changes.
+
 ## 0.54.0
 
 - Shared active-keeper check: the `_require_active_keeper` helper
