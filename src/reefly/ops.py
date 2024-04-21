@@ -1920,6 +1920,84 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
           AND t.exhibit_code != m.exhibit_code
         """,
     ),
+    (
+        "insurance policy overlap",
+        """
+        SELECT 'active ' || a.kind || ' policies ' || a.code
+            || ' and ' || b.code || ' overlap'
+        FROM insurance_policies a
+        JOIN insurance_policies b
+          ON b.kind = a.kind AND b.code > a.code
+        WHERE a.status = 'active' AND b.status = 'active'
+          AND a.starts_on <= b.ends_on AND b.starts_on <= a.ends_on
+        """,
+    ),
+    (
+        "insurance premium schedule",
+        """
+        SELECT 'policy ' || p.code || ' installments sum to '
+            || COALESCE(SUM(i.amount_cents), 0)
+            || ' against premium ' || p.premium_cents
+        FROM insurance_policies p
+        LEFT JOIN premium_installments i ON i.policy_code = p.code
+        GROUP BY p.code
+        HAVING COALESCE(SUM(i.amount_cents), 0) != p.premium_cents
+            OR COUNT(i.id) != p.installment_count
+        """,
+    ),
+    (
+        "insurance claim period and coverage",
+        """
+        SELECT 'claim ' || c.code || ' (' || c.loss_kind
+            || ') does not fit policy ' || p.code || ' (' || p.kind
+            || ', ' || p.starts_on || '..' || p.ends_on || ')'
+        FROM insurance_claims c
+        JOIN insurance_policies p ON p.code = c.policy_code
+        WHERE c.occurred_on < p.starts_on OR c.occurred_on > p.ends_on
+           OR (p.kind = 'public-liability'
+               AND c.loss_kind NOT IN ('visitor-injury', 'third-party',
+                                       'property-damage'))
+           OR (p.kind = 'employer-liability'
+               AND c.loss_kind != 'staff-injury')
+           OR (p.kind = 'property'
+               AND c.loss_kind NOT IN ('property-damage',
+                                       'equipment-damage'))
+           OR (p.kind = 'livestock' AND c.loss_kind != 'animal-loss')
+           OR (p.kind = 'equipment'
+               AND c.loss_kind != 'equipment-damage')
+           OR (p.kind = 'business-interruption'
+               AND c.loss_kind != 'business-interruption')
+           OR (p.kind = 'cyber' AND c.loss_kind != 'data-breach')
+        """,
+    ),
+    (
+        "insurance claim approval arithmetic",
+        """
+        SELECT 'claim ' || c.code || ' approved '
+            || c.approved_cents || ' breaks the limit/deductible'
+            || ' arithmetic on policy ' || p.code
+        FROM insurance_claims c
+        JOIN insurance_policies p ON p.code = c.policy_code
+        WHERE c.status IN ('approved', 'settled')
+          AND (c.approved_cents <= 0
+               OR c.approved_cents > c.claimed_cents
+               OR c.approved_cents
+                  > p.coverage_limit_cents - p.deductible_cents
+               OR c.paid_cents > c.approved_cents
+               OR (c.status = 'settled'
+                   AND c.paid_cents != c.approved_cents))
+        """,
+    ),
+    (
+        "insurance claim incident link",
+        """
+        SELECT 'claim ' || c.code || ' disagrees with incident '
+            || c.incident_id
+        FROM insurance_claims c
+        JOIN incidents i ON i.id = c.incident_id
+        WHERE i.occurred_on != c.occurred_on
+        """,
+    ),
 )
 
 

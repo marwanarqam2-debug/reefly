@@ -33,6 +33,7 @@ from reefly.cli import (
     feedback_media_hire,
     giving,
     habitat_education,
+    insurance,
     lighting_welfare,
     ops,
     pests_waste_lab,
@@ -77,6 +78,7 @@ _AREAS = (
     diveplan_enrichment,
     habitat_education,
     feedback_media_hire,
+    insurance,
     ops,
 )
 
