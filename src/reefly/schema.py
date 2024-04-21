@@ -5197,4 +5197,114 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        49,
+        """
+        CREATE TABLE insurance_policies (
+            code TEXT PRIMARY KEY,
+            insurer TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('public-liability', 'employer-liability',
+                                 'property', 'livestock', 'equipment',
+                                 'business-interruption', 'cyber')),
+            policy_number TEXT NOT NULL,
+            coverage_limit_cents INTEGER NOT NULL
+                CHECK (coverage_limit_cents > 0),
+            deductible_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deductible_cents >= 0
+                       AND deductible_cents < coverage_limit_cents),
+            premium_cents INTEGER NOT NULL CHECK (premium_cents > 0),
+            installment_count INTEGER NOT NULL DEFAULT 1
+                CHECK (installment_count IN (1, 2, 4, 12)),
+            starts_on TEXT NOT NULL,
+            ends_on TEXT NOT NULL CHECK (ends_on > starts_on),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'cancelled')),
+            broker TEXT NOT NULL DEFAULT '',
+            renews_code TEXT REFERENCES insurance_policies (code),
+            cancelled_on TEXT,
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'cancelled'
+                   OR (cancelled_on IS NOT NULL AND cancel_reason != '')),
+            CHECK (renews_code IS NULL OR renews_code != code)
+        );
+        CREATE INDEX insurance_policies_kind_idx
+            ON insurance_policies (kind, status, starts_on, ends_on);
+        CREATE TABLE premium_installments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            policy_code TEXT NOT NULL
+                REFERENCES insurance_policies (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            due_on TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (paid_cents >= 0 AND paid_cents <= amount_cents),
+            paid_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (policy_code, seq),
+            CHECK (paid_cents < amount_cents OR paid_on IS NOT NULL)
+        );
+        CREATE INDEX premium_installments_due_idx
+            ON premium_installments (due_on, paid_cents);
+        CREATE TABLE insurance_claims (
+            code TEXT PRIMARY KEY,
+            policy_code TEXT NOT NULL
+                REFERENCES insurance_policies (code),
+            incident_id INTEGER REFERENCES incidents (id),
+            loss_kind TEXT NOT NULL
+                CHECK (loss_kind IN ('visitor-injury', 'staff-injury',
+                                      'property-damage', 'animal-loss',
+                                      'equipment-damage',
+                                      'business-interruption',
+                                      'third-party', 'data-breach')),
+            occurred_on TEXT NOT NULL,
+            reported_on TEXT NOT NULL
+                CHECK (reported_on >= occurred_on),
+            description TEXT NOT NULL,
+            claimed_cents INTEGER NOT NULL CHECK (claimed_cents > 0),
+            approved_cents INTEGER
+                CHECK (approved_cents IS NULL OR approved_cents >= 0),
+            paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (paid_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'reported'
+                CHECK (status IN ('reported', 'under-review', 'approved',
+                                  'denied', 'settled', 'withdrawn')),
+            handler_code TEXT REFERENCES keepers (code),
+            approved_by TEXT REFERENCES keepers (code),
+            adjuster TEXT NOT NULL DEFAULT '',
+            late_report_reason TEXT NOT NULL DEFAULT '',
+            denial_reason TEXT NOT NULL DEFAULT '',
+            withdraw_reason TEXT NOT NULL DEFAULT '',
+            settled_on TEXT,
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status NOT IN ('approved', 'settled')
+                   OR (approved_cents IS NOT NULL
+                       AND approved_by IS NOT NULL)),
+            CHECK (status != 'denied' OR denial_reason != ''),
+            CHECK (status != 'withdrawn' OR withdraw_reason != ''),
+            CHECK (status != 'settled'
+                   OR (settled_on IS NOT NULL
+                       AND paid_cents = approved_cents)),
+            CHECK (approved_cents IS NULL
+                   OR paid_cents <= approved_cents),
+            CHECK (handler_code IS NULL OR approved_by IS NULL
+                   OR approved_by != handler_code)
+        );
+        CREATE INDEX insurance_claims_policy_idx
+            ON insurance_claims (policy_code, status);
+        CREATE INDEX insurance_claims_incident_idx
+            ON insurance_claims (incident_id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
