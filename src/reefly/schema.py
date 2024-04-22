@@ -5307,4 +5307,125 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        50,
+        """
+        CREATE TABLE grants (
+            code TEXT PRIMARY KEY,
+            funder TEXT NOT NULL,
+            title TEXT NOT NULL,
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('research', 'conservation',
+                                   'education', 'capital',
+                                   'operations')),
+            requested_cents INTEGER NOT NULL
+                CHECK (requested_cents > 0),
+            awarded_cents INTEGER
+                CHECK (awarded_cents IS NULL OR awarded_cents > 0),
+            lead_code TEXT REFERENCES keepers (code),
+            reference TEXT NOT NULL DEFAULT '',
+            applied_on TEXT NOT NULL,
+            starts_on TEXT,
+            ends_on TEXT,
+            match_percent INTEGER NOT NULL DEFAULT 0
+                CHECK (match_percent BETWEEN 0 AND 200),
+            report_interval_months INTEGER NOT NULL DEFAULT 6
+                CHECK (report_interval_months BETWEEN 1 AND 24),
+            returned_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (returned_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'applied'
+                CHECK (status IN ('applied', 'awarded', 'active',
+                                  'closed', 'declined', 'withdrawn')),
+            decline_reason TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (awarded_cents IS NULL
+                   OR awarded_cents <= requested_cents),
+            CHECK (ends_on IS NULL OR starts_on IS NULL
+                   OR ends_on > starts_on),
+            CHECK (status NOT IN ('awarded', 'active', 'closed')
+                   OR (awarded_cents IS NOT NULL
+                       AND starts_on IS NOT NULL
+                       AND ends_on IS NOT NULL)),
+            CHECK (status != 'closed' OR closed_on IS NOT NULL),
+            CHECK (status NOT IN ('declined', 'withdrawn')
+                   OR decline_reason != '')
+        );
+        CREATE INDEX grants_status_idx
+            ON grants (status, purpose, applied_on);
+        CREATE TABLE grant_milestones (
+            grant_code TEXT NOT NULL REFERENCES grants (code),
+            code TEXT NOT NULL,
+            title TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'complete', 'waived')),
+            completed_on TEXT,
+            evidence TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (grant_code, code),
+            CHECK (status = 'pending'
+                   OR (completed_on IS NOT NULL AND evidence != ''))
+        );
+        CREATE INDEX grant_milestones_due_idx
+            ON grant_milestones (status, due_on);
+        CREATE TABLE grant_tranches (
+            grant_code TEXT NOT NULL REFERENCES grants (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            due_on TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            received_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (received_cents >= 0
+                       AND received_cents <= amount_cents),
+            received_on TEXT,
+            milestone_code TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (grant_code, seq),
+            FOREIGN KEY (grant_code, milestone_code)
+                REFERENCES grant_milestones (grant_code, code),
+            CHECK (received_cents < amount_cents
+                   OR received_on IS NOT NULL)
+        );
+        CREATE TABLE grant_expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            grant_code TEXT NOT NULL REFERENCES grants (code),
+            category TEXT NOT NULL
+                CHECK (category IN ('staff', 'equipment', 'animals',
+                                    'fieldwork', 'lab',
+                                    'construction',
+                                    'education-materials', 'travel',
+                                    'overhead', 'other')),
+            amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+            match_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (match_cents >= 0
+                       AND match_cents <= amount_cents),
+            spent_on TEXT NOT NULL,
+            description TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX grant_expenses_grant_idx
+            ON grant_expenses (grant_code, spent_on);
+        CREATE TABLE grant_reports (
+            grant_code TEXT NOT NULL REFERENCES grants (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'submitted', 'waived')),
+            submitted_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (grant_code, seq),
+            CHECK (status != 'submitted' OR submitted_on IS NOT NULL)
+        );
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
