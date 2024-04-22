@@ -400,6 +400,14 @@ reefly media complete MED-1 --on 2026-09-15
 reefly media footage MED-1 --on 2026-09-20
 reefly media due
 reefly media report
+reefly policy create PL-2026 --insurer "Harbour Mutual" --kind public-liability --policy-number HM-1001 --coverage-limit 1000000.00 --deductible 5000.00 --premium 24000.00 --installments 4 --starts-on 2026-01-01 --ends-on 2026-12-31
+reefly policy pay-premium PL-2026 --seq 1 --amount 6000.00
+reefly claim create CLM-1 --policy PL-2026 --loss-kind visitor-injury --occurred-on 2026-03-10 --description "Visitor slipped by the ray pool" --claimed 20000.00
+reefly claim review CLM-1
+reefly claim approve CLM-1 --approved-by MAX
+reefly claim pay CLM-1 --amount 15000.00
+reefly policy due
+reefly policy report
 reefly digest today
 reefly digest week --days 7
 reefly health

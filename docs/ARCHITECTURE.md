@@ -474,3 +474,18 @@ tank, and no overlapping approved crew in the same gallery. Fees
 settle before scheduling; cancellation refunds step down inside
 14/7 days. Documentary, commercial and social crews owe footage
 within 30 days, and publication is recorded on the permit.
+
+## Insurance
+
+Policies (public/employer liability, property, livestock, equipment,
+business interruption, cyber) carry a limit, a per-claim deductible
+and a premium split into derived installments. One active policy per
+kind at a time -- overlaps are refused and a renewal starts the day
+after its predecessor ends -- and the required kinds surface in
+`policy due` whenever cover lapses. Claims must occur inside the
+policy period, be reported within 90 days (late reports need a
+senior-approved reason), fit the policy's covered loss kinds, and
+match any linked safety incident's date and kind. Approval is
+arithmetic: claimed capped by the unused limit minus the
+deductible, by a senior keeper or manager other than the handler;
+settlement payments accumulate to the approved amount.

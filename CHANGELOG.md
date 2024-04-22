@@ -3,6 +3,34 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.56.0
+
+- Insurance (schema migration 49): policies for public/employer
+  liability, property, livestock, equipment, business interruption
+  and cyber carry a coverage limit, per-claim deductible and a
+  premium split into derived installments (1/2/4/12, last absorbs
+  rounding). One active policy per kind at a time -- overlaps are
+  refused, a renewal starts the day after its predecessor ends and
+  names it -- and required kinds (public liability, employer
+  liability, property) surface as coverage gaps in `policy due`
+  alongside expiring policies, overdue premiums (with insurer-lapse
+  risk past 60 days) and stale claims.
+- Claims walk reported -> under-review -> approved/denied ->
+  settled, with withdrawal before approval. A claim must occur
+  inside its policy period, be reported within 90 days (late
+  reports need a reason approved by a senior keeper or manager),
+  fit the policy kind's covered loss kinds, and match a linked
+  safety incident's date and kind; one incident grounds one live
+  claim. Approval is arithmetic -- claimed capped by the unused
+  limit minus the deductible -- by a senior keeper or manager
+  other than the handler, and a claim the arithmetic zeroes must
+  be denied instead. Settlement payments accumulate to the
+  approved amount. `policy report` rolls up cover, premium,
+  claims and loss ratio by kind. Import/validate gained insurance
+  invariants (overlap, premium schedule, claim period/coverage,
+  approval arithmetic, incident link). New `policy` and `claim`
+  commands (91 top-level).
+
 ## 0.55.0
 
 - CLI package split: the single 13,405-line `cli.py` (with a
