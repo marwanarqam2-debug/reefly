@@ -489,3 +489,14 @@ match any linked safety incident's date and kind. Approval is
 arithmetic: claimed capped by the unused limit minus the
 deductible, by a senior keeper or manager other than the handler;
 settlement payments accumulate to the approved amount.
+
+## Grants
+
+`grants.py` governs funder money for research, conservation,
+education, capital and operations work. Awards may not exceed the
+request and draw in derived tranches, optionally gated on
+milestones; overdue milestones block further receipts. Expenses
+must be purpose-eligible, inside the award period, and within
+money received plus match contributed. Funder reports follow a
+derived schedule; closing requires settled milestones, submitted
+reports, met match, and unspent money returned or senior-waived.

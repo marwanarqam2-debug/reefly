@@ -3,6 +3,30 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.57.0
+
+- Grants (schema migration 50): research, conservation, education,
+  capital and operations grants walk applied -> awarded -> active ->
+  closed, with declined/withdrawn exits before award. The award may
+  not exceed the request and is drawn in derived tranches (even
+  split, last absorbs rounding) that can be gated on milestones;
+  an overdue milestone blocks further receipts, and tranches draw
+  in order. Milestones complete with evidence or are waived by a
+  senior keeper or manager. Expenses are purpose-eligible only,
+  inside the award period, and may not exceed money actually
+  received plus match contributed -- unreceived tranches cannot be
+  spent. Match funding is a percentage of the award tracked per
+  expense; funder reports fall due on a derived schedule and submit
+  in order. Closing requires milestones settled, reports submitted,
+  match met, and unspent received money returned or senior-waived.
+  `grant due` surfaces stale applications, unreceived tranches,
+  overdue milestones/reports, ending grants with unspent award and
+  match shortfalls; `grant report` rolls up by purpose with the
+  funding success rate. Import/validate gained grant invariants
+  (tranche schedule, expense period/eligibility, spending within
+  receipts plus match, closed-grant obligations). New `grant`
+  command (92 top-level).
+
 ## 0.56.0
 
 - Insurance (schema migration 49): policies for public/employer

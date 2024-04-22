@@ -408,6 +408,15 @@ reefly claim approve CLM-1 --approved-by MAX
 reefly claim pay CLM-1 --amount 15000.00
 reefly policy due
 reefly policy report
+reefly grant create GR-1 --funder "Ocean Trust" --title "Reef genetics" --purpose research --requested 120000.00 --lead ANA
+reefly grant award GR-1 --awarded 100000.00 --starts-on 2026-02-01 --ends-on 2027-01-31 --tranches 2 --match-percent 10
+reefly grant activate GR-1 --on 2026-02-01
+reefly grant milestone GR-1 --milestone MS-1 --title "Baseline survey" --due-on 2026-07-01
+reefly grant gate GR-1 --seq 2 --milestone MS-1
+reefly grant receive GR-1 --seq 1 --amount 50000.00
+reefly grant expense GR-1 --category lab --amount 40000.00 --description sequencing --match-amount 5000.00
+reefly grant due
+reefly grant report
 reefly digest today
 reefly digest week --days 7
 reefly health
