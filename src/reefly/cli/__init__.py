@@ -32,6 +32,7 @@ from reefly.cli import (
     entry_emergency,
     feedback_media_hire,
     giving,
+    grants,
     habitat_education,
     insurance,
     lighting_welfare,
@@ -79,6 +80,7 @@ _AREAS = (
     habitat_education,
     feedback_media_hire,
     insurance,
+    grants,
     ops,
 )
 

@@ -1998,6 +1998,90 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         WHERE i.occurred_on != c.occurred_on
         """,
     ),
+    (
+        "grant tranche schedule",
+        """
+        SELECT 'grant ' || g.code || ' tranches sum to '
+            || COALESCE(SUM(t.amount_cents), 0)
+            || ' against award ' || g.awarded_cents
+        FROM grants g
+        LEFT JOIN grant_tranches t ON t.grant_code = g.code
+        WHERE g.awarded_cents IS NOT NULL
+        GROUP BY g.code
+        HAVING COALESCE(SUM(t.amount_cents), 0) != g.awarded_cents
+        """,
+    ),
+    (
+        "grant expense period and eligibility",
+        """
+        SELECT 'grant expense ' || e.id || ' (' || e.category
+            || ' on ' || e.spent_on || ') does not fit grant '
+            || g.code || ' (' || g.purpose || ', ' || g.starts_on
+            || '..' || g.ends_on || ')'
+        FROM grant_expenses e
+        JOIN grants g ON g.code = e.grant_code
+        WHERE e.spent_on < g.starts_on OR e.spent_on > g.ends_on
+           OR (g.purpose = 'research'
+               AND e.category IN ('construction',
+                                  'education-materials'))
+           OR (g.purpose = 'conservation'
+               AND e.category IN ('construction', 'lab',
+                                  'education-materials'))
+           OR (g.purpose = 'education'
+               AND e.category IN ('animals', 'fieldwork', 'lab',
+                                  'construction'))
+           OR (g.purpose = 'capital'
+               AND e.category IN ('staff', 'animals', 'fieldwork',
+                                  'lab', 'education-materials',
+                                  'travel'))
+        """,
+    ),
+    (
+        "grant spending within receipts and match",
+        """
+        SELECT 'grant ' || g.code || ' spent '
+            || COALESCE((SELECT SUM(amount_cents)
+                         FROM grant_expenses
+                         WHERE grant_code = g.code), 0)
+            || ' beyond money received plus match'
+        FROM grants g
+        WHERE COALESCE((SELECT SUM(amount_cents) FROM grant_expenses
+                        WHERE grant_code = g.code), 0)
+              > COALESCE((SELECT SUM(received_cents)
+                          FROM grant_tranches
+                          WHERE grant_code = g.code), 0)
+                + COALESCE((SELECT SUM(match_cents)
+                            FROM grant_expenses
+                            WHERE grant_code = g.code), 0)
+        """,
+    ),
+    (
+        "grant closed obligations",
+        """
+        SELECT 'closed grant ' || g.code || ' still has pending '
+            || 'milestones or reports, unmet match or unreturned '
+            || 'unspent money'
+        FROM grants g
+        WHERE g.status = 'closed'
+          AND (EXISTS (SELECT 1 FROM grant_milestones m
+                       WHERE m.grant_code = g.code
+                         AND m.status = 'pending')
+               OR EXISTS (SELECT 1 FROM grant_reports r
+                          WHERE r.grant_code = g.code
+                            AND r.status = 'pending')
+               OR COALESCE((SELECT SUM(match_cents)
+                            FROM grant_expenses
+                            WHERE grant_code = g.code), 0)
+                  < (g.awarded_cents * g.match_percent + 99) / 100
+               OR g.returned_cents
+                  > COALESCE((SELECT SUM(received_cents)
+                              FROM grant_tranches
+                              WHERE grant_code = g.code), 0)
+                    - COALESCE((SELECT SUM(amount_cents)
+                                FROM grant_expenses
+                                WHERE grant_code = g.code), 0))
+        """,
+    ),
 )
 
 
