@@ -5428,4 +5428,112 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        51,
+        """
+        CREATE TABLE rescue_cases (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('sea-turtle', 'seal', 'dolphin',
+                                'whale', 'seabird', 'shark', 'ray',
+                                'other')),
+            species_code TEXT REFERENCES species (code),
+            found_on TEXT NOT NULL,
+            location TEXT NOT NULL,
+            condition TEXT NOT NULL
+                CHECK (condition IN ('critical', 'poor', 'fair',
+                                     'good')),
+            cause TEXT NOT NULL DEFAULT 'unknown'
+                CHECK (cause IN ('entanglement', 'boat-strike',
+                                 'ingestion', 'disease', 'injury',
+                                 'orphaned', 'stranding', 'unknown')),
+            description TEXT NOT NULL DEFAULT '',
+            weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg > 0),
+            length_cm REAL CHECK (length_cm IS NULL OR length_cm > 0),
+            reported_by TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'reported'
+                CHECK (status IN ('reported', 'admitted', 'in-rehab',
+                                  'release-ready', 'released',
+                                  'transferred', 'non-releasable',
+                                  'died', 'euthanised')),
+            tank_code TEXT REFERENCES tanks (code),
+            lead_code TEXT REFERENCES keepers (code),
+            admitted_on TEXT,
+            permit_reference TEXT NOT NULL DEFAULT '',
+            release_approved_by TEXT REFERENCES keepers (code),
+            release_site TEXT NOT NULL DEFAULT '',
+            tag_reference TEXT NOT NULL DEFAULT '',
+            satellite_tag TEXT NOT NULL DEFAULT '',
+            destination TEXT NOT NULL DEFAULT '',
+            outcome_reason TEXT NOT NULL DEFAULT '',
+            necropsy_done INTEGER
+                CHECK (necropsy_done IS NULL
+                       OR necropsy_done IN (0, 1)),
+            closed_on TEXT,
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (admitted_on IS NULL OR admitted_on >= found_on),
+            CHECK (status = 'reported'
+                   OR (tank_code IS NOT NULL
+                       AND lead_code IS NOT NULL
+                       AND admitted_on IS NOT NULL)
+                   OR status IN ('died', 'euthanised')),
+            CHECK (status NOT IN ('released', 'transferred',
+                                  'non-releasable', 'died',
+                                  'euthanised')
+                   OR closed_on IS NOT NULL),
+            CHECK (status != 'released' OR release_site != ''),
+            CHECK (status != 'transferred' OR destination != ''),
+            CHECK (release_approved_by IS NULL
+                   OR lead_code IS NULL
+                   OR release_approved_by != lead_code)
+        );
+        CREATE INDEX rescue_cases_status_idx
+            ON rescue_cases (status, kind, found_on);
+        CREATE INDEX rescue_cases_tank_idx
+            ON rescue_cases (tank_code, status);
+        CREATE TABLE rescue_assessments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_code TEXT NOT NULL REFERENCES rescue_cases (code),
+            assessed_on TEXT NOT NULL,
+            assessor_code TEXT NOT NULL REFERENCES keepers (code),
+            body_condition INTEGER NOT NULL
+                CHECK (body_condition BETWEEN 0 AND 5),
+            mobility INTEGER NOT NULL
+                CHECK (mobility BETWEEN 0 AND 5),
+            feeding INTEGER NOT NULL
+                CHECK (feeding BETWEEN 0 AND 5),
+            behaviour INTEGER NOT NULL
+                CHECK (behaviour BETWEEN 0 AND 5),
+            total INTEGER NOT NULL CHECK (total BETWEEN 0 AND 20),
+            weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg > 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (total = body_condition + mobility + feeding
+                   + behaviour)
+        );
+        CREATE INDEX rescue_assessments_case_idx
+            ON rescue_assessments (case_code, assessed_on);
+        CREATE TABLE rescue_sightings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_code TEXT NOT NULL REFERENCES rescue_cases (code),
+            sighted_on TEXT NOT NULL,
+            location TEXT NOT NULL,
+            condition TEXT NOT NULL DEFAULT 'good'
+                CHECK (condition IN ('critical', 'poor', 'fair',
+                                     'good')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX rescue_sightings_case_idx
+            ON rescue_sightings (case_code, sighted_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
