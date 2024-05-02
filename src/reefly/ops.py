@@ -2082,6 +2082,48 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                                 WHERE grant_code = g.code), 0))
         """,
     ),
+    (
+        "rescue tank isolation",
+        """
+        SELECT 'tank ' || a.tank_code || ' holds live rescue cases '
+            || a.code || ' and ' || b.code
+        FROM rescue_cases a
+        JOIN rescue_cases b
+          ON b.tank_code = a.tank_code AND b.code > a.code
+        WHERE a.status IN ('admitted', 'in-rehab', 'release-ready')
+          AND b.status IN ('admitted', 'in-rehab', 'release-ready')
+        """,
+    ),
+    (
+        "rescue release readiness",
+        """
+        SELECT 'rescue case ' || c.code || ' is ' || c.status
+            || ' without a qualifying assessment or permit'
+        FROM rescue_cases c
+        WHERE c.status IN ('release-ready', 'released')
+          AND (c.release_approved_by IS NULL
+               OR c.release_approved_by = c.lead_code
+               OR (c.kind IN ('sea-turtle', 'seal', 'dolphin',
+                              'whale')
+                   AND c.status = 'released'
+                   AND c.permit_reference = '')
+               OR NOT EXISTS (
+                   SELECT 1 FROM rescue_assessments a
+                   WHERE a.case_code = c.code AND a.total >= 16
+                     AND a.body_condition >= 3 AND a.mobility >= 3
+                     AND a.feeding >= 3 AND a.behaviour >= 3))
+        """,
+    ),
+    (
+        "rescue sighting after release",
+        """
+        SELECT 'sighting ' || s.id || ' predates release of case '
+            || s.case_code
+        FROM rescue_sightings s
+        JOIN rescue_cases c ON c.code = s.case_code
+        WHERE c.status != 'released' OR s.sighted_on < c.closed_on
+        """,
+    ),
 )
 
 

@@ -39,6 +39,7 @@ from reefly.cli import (
     ops,
     pests_waste_lab,
     renovation_volunteers,
+    rescue,
     research,
     retail,
     safety,
@@ -81,6 +82,7 @@ _AREAS = (
     feedback_media_hire,
     insurance,
     grants,
+    rescue,
     ops,
 )
 
