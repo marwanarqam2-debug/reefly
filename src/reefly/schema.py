@@ -5536,4 +5536,114 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        52,
+        """
+        CREATE TABLE partnerships (
+            code TEXT PRIMARY KEY,
+            partner_name TEXT NOT NULL,
+            partner_kind TEXT NOT NULL
+                CHECK (partner_kind IN ('university',
+                                        'conservation-ngo',
+                                        'school-network',
+                                        'sister-aquarium', 'company',
+                                        'government', 'community',
+                                        'other')),
+            agreement_kind TEXT NOT NULL
+                CHECK (agreement_kind IN ('research', 'conservation',
+                                          'education',
+                                          'animal-exchange',
+                                          'sponsorship', 'services',
+                                          'general')),
+            title TEXT NOT NULL,
+            our_contact_code TEXT REFERENCES keepers (code),
+            their_contact TEXT NOT NULL DEFAULT '',
+            exclusive INTEGER NOT NULL DEFAULT 0
+                CHECK (exclusive IN (0, 1)),
+            notice_days INTEGER NOT NULL DEFAULT 90
+                CHECK (notice_days BETWEEN 0 AND 730),
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'active', 'suspended',
+                                  'expired', 'terminated')),
+            starts_on TEXT,
+            ends_on TEXT,
+            signed_by TEXT REFERENCES keepers (code),
+            renews_code TEXT REFERENCES partnerships (code),
+            status_reason TEXT NOT NULL DEFAULT '',
+            status_changed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (ends_on IS NULL OR starts_on IS NULL
+                   OR ends_on > starts_on),
+            CHECK (status = 'draft'
+                   OR (starts_on IS NOT NULL AND ends_on IS NOT NULL
+                       AND signed_by IS NOT NULL)),
+            CHECK (renews_code IS NULL OR renews_code != code)
+        );
+        CREATE INDEX partnerships_status_idx
+            ON partnerships (status, agreement_kind, ends_on);
+        CREATE TABLE partnership_obligations (
+            partnership_code TEXT NOT NULL
+                REFERENCES partnerships (code),
+            code TEXT NOT NULL,
+            title TEXT NOT NULL,
+            owner TEXT NOT NULL
+                CHECK (owner IN ('us', 'them', 'joint')),
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'complete', 'waived')),
+            completed_on TEXT,
+            evidence TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (partnership_code, code),
+            CHECK (status = 'pending'
+                   OR (completed_on IS NOT NULL AND evidence != ''))
+        );
+        CREATE INDEX partnership_obligations_due_idx
+            ON partnership_obligations (status, due_on);
+        CREATE TABLE partnership_contributions (
+            partnership_code TEXT NOT NULL
+                REFERENCES partnerships (code),
+            code TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('cash', 'in-kind')),
+            pledged_cents INTEGER NOT NULL
+                CHECK (pledged_cents > 0),
+            received_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (received_cents >= 0
+                       AND received_cents <= pledged_cents),
+            due_on TEXT NOT NULL,
+            received_on TEXT,
+            description TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (partnership_code, code),
+            CHECK (received_cents < pledged_cents
+                   OR received_on IS NOT NULL)
+        );
+        CREATE TABLE partnership_reviews (
+            partnership_code TEXT NOT NULL
+                REFERENCES partnerships (code),
+            seq INTEGER NOT NULL CHECK (seq >= 1),
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'pending'
+                CHECK (status IN ('pending', 'complete')),
+            reviewed_on TEXT,
+            score INTEGER CHECK (score IS NULL
+                                 OR score BETWEEN 1 AND 5),
+            summary TEXT NOT NULL DEFAULT '',
+            action_plan TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (partnership_code, seq),
+            CHECK (status != 'complete'
+                   OR (reviewed_on IS NOT NULL AND score IS NOT NULL
+                       AND summary != ''))
+        );
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
