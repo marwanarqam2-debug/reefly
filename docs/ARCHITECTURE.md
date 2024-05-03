@@ -500,3 +500,15 @@ must be purpose-eligible, inside the award period, and within
 money received plus match contributed. Funder reports follow a
 derived schedule; closing requires settled milestones, submitted
 reports, met match, and unspent money returned or senior-waived.
+
+## Rescue and rehabilitation
+
+`rescue.py` runs the marine-animal rescue programme: strandings
+are admitted to an isolated marine/brackish holding tank under a
+lead keeper, assessed on a condition-driven cadence across body
+condition, mobility, feeding and behaviour, and declared
+release-ready only with a qualifying recent assessment, the
+kind's minimum rehab time, and a second senior's sign-off.
+Protected kinds need a permit to release; sightings after release
+track survival. Transfers, non-releasable decisions, deaths and
+euthanasia are recorded with their approvals and reasons.

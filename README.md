@@ -417,6 +417,13 @@ reefly grant receive GR-1 --seq 1 --amount 50000.00
 reefly grant expense GR-1 --category lab --amount 40000.00 --description sequencing --match-amount 5000.00
 reefly grant due
 reefly grant report
+reefly rescue report-case RC-1 --kind sea-turtle --found-on 2026-03-01 --location "North beach" --condition poor --cause entanglement
+reefly rescue admit RC-1 --tank HOLD-1 --lead ANA --permit-reference PERMIT-9
+reefly rescue assess RC-1 --assessor ANA --body-condition 5 --mobility 5 --feeding 5 --behaviour 5
+reefly rescue release-ready RC-1 --approved-by MAX
+reefly rescue release RC-1 --site "North beach" --tag TAG-77
+reefly rescue due
+reefly rescue report
 reefly digest today
 reefly digest week --days 7
 reefly health

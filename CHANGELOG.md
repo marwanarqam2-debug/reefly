@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.58.0
+
+- Rescue and rehabilitation (schema migration 51): stranded
+  sea turtles, seals, dolphins, whales, seabirds, sharks and rays
+  walk reported -> admitted -> in-rehab -> release-ready ->
+  released, with transferred, non-releasable, died and euthanised
+  as the other endings. Admission needs an active marine/brackish
+  holding tank (one live case per tank -- rehab animals are
+  isolated) and a lead keeper. Assessments score body condition,
+  mobility, feeding and behaviour 0-5 on a condition-driven
+  cadence (critical 3 days, poor weekly, otherwise fortnightly)
+  and drive the case condition; a poor assessment revokes
+  release-readiness. Release-ready is earned: latest assessment
+  at least 16/20 with no category below 3 and no older than 14
+  days, minimum rehab time by kind (30 days for turtles down to
+  7 for sharks/rays), and sign-off by a senior keeper or manager
+  other than the lead. Protected kinds need a permit reference to
+  release; tag and satellite-tag references are recorded and
+  post-release sightings tracked. Non-releasable is a senior
+  decision, euthanasia needs vet-tech/senior approval, death
+  records necropsy. `rescue due` surfaces awaiting admission,
+  overdue assessments, long stays and release-ready animals
+  waiting; `rescue report` rolls up outcomes, release rate and
+  median days in care by kind. Import/validate gained rescue
+  invariants (tank isolation, release readiness, sightings after
+  release). New `rescue` command (93 top-level).
+
 ## 0.57.0
 
 - Grants (schema migration 50): research, conservation, education,
