@@ -2124,6 +2124,47 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         WHERE c.status != 'released' OR s.sighted_on < c.closed_on
         """,
     ),
+    (
+        "partnership exclusivity",
+        """
+        SELECT 'exclusive ' || a.agreement_kind || ' partnerships '
+            || a.code || ' and ' || b.code || ' overlap'
+        FROM partnerships a
+        JOIN partnerships b
+          ON b.agreement_kind = a.agreement_kind AND b.code > a.code
+        WHERE a.exclusive = 1 AND b.exclusive = 1
+          AND a.status IN ('active', 'suspended')
+          AND b.status IN ('active', 'suspended')
+          AND a.starts_on <= b.ends_on AND b.starts_on <= a.ends_on
+        """,
+    ),
+    (
+        "partnership obligation and contribution term",
+        """
+        SELECT 'partnership ' || p.code || ' has an obligation or '
+            || 'contribution outside its term'
+        FROM partnerships p
+        WHERE EXISTS (SELECT 1 FROM partnership_obligations o
+                      WHERE o.partnership_code = p.code
+                        AND (o.due_on < p.starts_on
+                             OR o.due_on > p.ends_on))
+           OR EXISTS (SELECT 1 FROM partnership_contributions c
+                      WHERE c.partnership_code = p.code
+                        AND (c.due_on < p.starts_on
+                             OR c.due_on > p.ends_on))
+        """,
+    ),
+    (
+        "partnership renewal chain",
+        """
+        SELECT 'partnership ' || p.code || ' renews ' || p.renews_code
+            || ' but does not start the day after it ends'
+        FROM partnerships p
+        JOIN partnerships old ON old.code = p.renews_code
+        WHERE p.starts_on != date(old.ends_on, '+1 day')
+           OR p.partner_name != old.partner_name
+        """,
+    ),
 )
 
 
