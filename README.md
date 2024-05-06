@@ -424,6 +424,12 @@ reefly rescue release-ready RC-1 --approved-by MAX
 reefly rescue release RC-1 --site "North beach" --tag TAG-77
 reefly rescue due
 reefly rescue report
+reefly partner create PS-1 --partner-name "Harbour University" --partner-kind university --agreement-kind research --title "Joint reef research" --our-contact ANA --their-contact "Dr. Lee"
+reefly partner activate PS-1 --starts-on 2026-02-01 --ends-on 2028-01-31 --signed-by MAX
+reefly partner obligation PS-1 --obligation OB-1 --title "Deliver samples" --owner us --due-on 2026-06-01
+reefly partner contribution PS-1 --contribution CT-1 --kind cash --pledged 50000.00 --due-on 2026-06-01
+reefly partner due
+reefly partner report
 reefly digest today
 reefly digest week --days 7
 reefly health

@@ -512,3 +512,14 @@ kind's minimum rehab time, and a second senior's sign-off.
 Protected kinds need a permit to release; sightings after release
 track survival. Transfers, non-releasable decisions, deaths and
 euthanasia are recorded with their approvals and reasons.
+
+## Partnerships
+
+`partnerships.py` governs institutional agreements: activation
+needs a senior signatory and contacts on both sides, exclusivity
+is never promised twice for the same agreement kind, obligations
+and contributions live inside the term, and annual reviews score
+the relationship. Renewal is a successor agreement starting the
+day after the old term ends, blocked by overdue obligations or a
+poor review without an action plan; termination respects the
+notice period unless a senior waives it.

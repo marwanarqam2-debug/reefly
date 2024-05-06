@@ -3,6 +3,31 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.59.0
+
+- Partnerships (schema migration 52): agreements with universities,
+  conservation NGOs, school networks, sister aquariums, companies,
+  government and community partners walk draft -> active ->
+  expired, with suspended and terminated exits. Activation needs a
+  senior signatory and a named contact on each side; an exclusive
+  agreement blocks another active exclusive agreement of the same
+  kind overlapping it. Obligations name an owner (us/them/joint)
+  and a due date inside the term, complete with evidence or are
+  senior-waived, and overdue obligations block renewal.
+  Contributions record cash or in-kind pledges against receipts,
+  which may not overrun the pledge. Reviews fall due annually on
+  a derived schedule, score 1-5 in order, and a score below 3
+  without an action plan blocks renewal. Renewal creates the
+  successor starting the day after the current term ends;
+  termination respects the agreement's notice period unless a
+  senior waives it; suspension blocks new obligations and
+  receipts. `partner due` surfaces overdue obligations,
+  contributions and reviews plus expiring agreements; `partner
+  report` rolls up pledges, receipts and review scores by
+  agreement kind. Import/validate gained partnership invariants
+  (exclusivity, obligations/contributions inside the term, renewal
+  chain). New `partner` command (94 top-level).
+
 ## 0.58.0
 
 - Rescue and rehabilitation (schema migration 51): stranded
