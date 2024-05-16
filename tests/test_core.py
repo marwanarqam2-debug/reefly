@@ -210,7 +210,7 @@ def test_cli_package_stays_split_by_area() -> None:
 
 
 def test_cli_command_surface_is_stable() -> None:
-    """The 94 top-level commands, in --help order, survive the split."""
+    """The 95 top-level commands, in --help order, survive the split."""
     import argparse
 
     from reefly.cli import build_parser, dispatch
@@ -223,7 +223,7 @@ def test_cli_command_surface_is_stable() -> None:
         if isinstance(action, argparse._SubParsersAction)
     )
     commands = list(subparsers.choices)
-    assert len(commands) == 94
+    assert len(commands) == 95
     assert commands[:3] == ["init", "health", "exhibit"]
     assert commands[-3:] == ["import", "validate", "audit"]
     store = make_store()

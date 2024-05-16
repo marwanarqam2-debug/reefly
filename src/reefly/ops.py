@@ -2165,6 +2165,86 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
            OR p.partner_name != old.partner_name
         """,
     ),
+    (
+        "experience session capacity and supervision",
+        """
+        SELECT 'session ' || s.code || ' holds more guests than'
+            || ' capacity or its keepers can supervise'
+        FROM experience_sessions s
+        JOIN experiences e ON e.code = s.experience_code
+        WHERE COALESCE((SELECT SUM(party_size)
+                        FROM experience_bookings b
+                        WHERE b.session_code = s.code
+                          AND b.status IN ('reserved',
+                                           'confirmed')), 0)
+                > e.capacity
+           OR COALESCE((SELECT SUM(party_size)
+                        FROM experience_bookings b
+                        WHERE b.session_code = s.code
+                          AND b.status = 'confirmed'), 0)
+                > (SELECT COUNT(*)
+                   FROM experience_session_keepers k
+                   WHERE k.session_code = s.code)
+                  * e.guests_per_keeper
+        """,
+    ),
+    (
+        "experience booking eligibility and waiver",
+        """
+        SELECT 'booking ' || b.code || ' breaks eligibility or'
+            || ' was confirmed without a waiver'
+        FROM experience_bookings b
+        JOIN experience_sessions s ON s.code = b.session_code
+        JOIN experiences e ON e.code = s.experience_code
+        WHERE b.status != 'cancelled'
+          AND (b.youngest_age < e.min_age
+               OR (e.requirement != 'none'
+                   AND b.requirement_met = 0)
+               OR (b.status IN ('confirmed', 'attended',
+                                'no-show')
+                   AND e.waiver_required = 1
+                   AND b.waiver_signed_on IS NULL)
+               OR (b.status IN ('confirmed', 'attended',
+                                'no-show')
+                   AND b.paid_cents < b.total_cents))
+        """,
+    ),
+    (
+        "experience cancelled session refunds",
+        """
+        SELECT 'cancelled session ' || s.code || ' still has a'
+            || ' live or under-refunded booking'
+        FROM experience_sessions s
+        JOIN experience_bookings b ON b.session_code = s.code
+        WHERE s.status = 'cancelled'
+          AND (b.status IN ('reserved', 'confirmed', 'waitlisted')
+               OR (b.cancel_kind = 'session'
+                   AND b.refund_cents < b.paid_cents))
+        """,
+    ),
+    (
+        "experience session overlap",
+        """
+        SELECT 'sessions ' || a.code || ' and ' || b.code
+            || ' overlap in the same place'
+        FROM experience_sessions a
+        JOIN experience_sessions b
+          ON b.session_date = a.session_date AND b.code > a.code
+        JOIN experiences ea ON ea.code = a.experience_code
+        JOIN experiences eb ON eb.code = b.experience_code
+        WHERE a.status = 'scheduled' AND b.status = 'scheduled'
+          AND ((a.tank_code IS NOT NULL
+                AND a.tank_code = b.tank_code)
+               OR (a.exhibit_code IS NOT NULL
+                   AND a.exhibit_code = b.exhibit_code))
+          AND time(a.start_time)
+              < time(b.start_time,
+                     '+' || eb.duration_minutes || ' minutes')
+          AND time(b.start_time)
+              < time(a.start_time,
+                     '+' || ea.duration_minutes || ' minutes')
+        """,
+    ),
 )
 
 

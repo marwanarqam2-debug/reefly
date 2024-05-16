@@ -30,6 +30,7 @@ from reefly.cli import (
     core,
     diveplan_enrichment,
     entry_emergency,
+    experiences,
     feedback_media_hire,
     giving,
     grants,
@@ -85,6 +86,7 @@ _AREAS = (
     grants,
     rescue,
     partnerships,
+    experiences,
     ops,
 )
 
