@@ -5646,4 +5646,128 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        53,
+        """
+        CREATE TABLE experiences (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('shark-dive', 'snorkel',
+                                'animal-encounter',
+                                'behind-the-scenes',
+                                'keeper-for-a-day',
+                                'feeding-experience', 'other')),
+            capacity INTEGER NOT NULL
+                CHECK (capacity BETWEEN 1 AND 200),
+            min_age INTEGER NOT NULL DEFAULT 0
+                CHECK (min_age BETWEEN 0 AND 99),
+            requirement TEXT NOT NULL DEFAULT 'none'
+                CHECK (requirement IN ('none', 'swim',
+                                       'diving-cert')),
+            guests_per_keeper INTEGER NOT NULL DEFAULT 8
+                CHECK (guests_per_keeper BETWEEN 1 AND 50),
+            price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+            duration_minutes INTEGER NOT NULL DEFAULT 60
+                CHECK (duration_minutes BETWEEN 5 AND 1440),
+            waiver_required INTEGER NOT NULL DEFAULT 1
+                CHECK (waiver_required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (kind != 'shark-dive'
+                   OR requirement = 'diving-cert'),
+            CHECK (kind NOT IN ('shark-dive', 'snorkel')
+                   OR requirement != 'none')
+        );
+        CREATE INDEX experiences_status_idx
+            ON experiences (status, kind);
+        CREATE TABLE experience_sessions (
+            code TEXT PRIMARY KEY,
+            experience_code TEXT NOT NULL
+                REFERENCES experiences (code),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            session_date TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'cancelled',
+                                  'completed')),
+            cancel_kind TEXT
+                CHECK (cancel_kind IS NULL
+                       OR cancel_kind IN ('animal-welfare',
+                                          'weather', 'other')),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            cancelled_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'cancelled'
+                   OR (cancel_kind IS NOT NULL
+                       AND cancel_reason != ''
+                       AND cancelled_on IS NOT NULL))
+        );
+        CREATE INDEX experience_sessions_day_idx
+            ON experience_sessions (session_date, status);
+        CREATE INDEX experience_sessions_experience_idx
+            ON experience_sessions (experience_code, session_date);
+        CREATE TABLE experience_session_keepers (
+            session_code TEXT NOT NULL
+                REFERENCES experience_sessions (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            lead INTEGER NOT NULL DEFAULT 0 CHECK (lead IN (0, 1)),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (session_code, keeper_code)
+        );
+        CREATE UNIQUE INDEX experience_session_lead_idx
+            ON experience_session_keepers (session_code)
+            WHERE lead = 1;
+        CREATE TABLE experience_bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            session_code TEXT NOT NULL
+                REFERENCES experience_sessions (code),
+            guest_name TEXT NOT NULL,
+            party_size INTEGER NOT NULL
+                CHECK (party_size BETWEEN 1 AND 200),
+            youngest_age INTEGER NOT NULL
+                CHECK (youngest_age BETWEEN 0 AND 120),
+            requirement_met INTEGER NOT NULL DEFAULT 0
+                CHECK (requirement_met IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'reserved'
+                CHECK (status IN ('reserved', 'confirmed',
+                                  'waitlisted', 'cancelled',
+                                  'attended', 'no-show')),
+            total_cents INTEGER NOT NULL CHECK (total_cents > 0),
+            paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (paid_cents >= 0
+                       AND paid_cents <= total_cents),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0
+                       AND refund_cents <= paid_cents),
+            waiver_signed_on TEXT,
+            booked_on TEXT NOT NULL,
+            cancelled_on TEXT,
+            cancel_kind TEXT
+                CHECK (cancel_kind IS NULL
+                       OR cancel_kind IN ('guest', 'session',
+                                          'expired')),
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'cancelled'
+                   OR (cancelled_on IS NOT NULL
+                       AND cancel_kind IS NOT NULL)),
+            CHECK (cancel_kind != 'session'
+                   OR refund_cents = paid_cents)
+        );
+        CREATE INDEX experience_bookings_session_idx
+            ON experience_bookings (session_code, status, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
