@@ -3,6 +3,33 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.60.0
+
+- Guest experiences (schema migration 53): paid encounters --
+  shark dives, snorkels, animal encounters, behind-the-scenes
+  tours, keeper-for-a-day, feeding experiences -- are catalogued
+  with per-session capacity, minimum age, swim/diving-cert
+  requirement, keeper supervision ratio, price and duration; a
+  shark dive must demand a diving certification. Sessions sit in
+  an exhibit (in-water kinds in a tank) and may not overlap
+  another session or a public event in the same place. Bookings
+  check party eligibility, hold seats as reserved or join a FIFO
+  waitlist, and confirm only with a signed waiver, payment in
+  full and enough assigned keepers for the supervision ratio;
+  supervising a diving-cert experience needs a keeper whose own
+  dive certification is live on the day. Guest cancellation
+  refunds by tier (100% at 7+ days, 50% at 3-6, 25% at 1-2, none
+  on the day) and promotes the waitlist into freed seats;
+  cancelling a session for animal welfare or weather refunds
+  every live booking in full. Completion marks attended/no-show
+  and releases never-confirmed reservations. `experience due`
+  surfaces understaffed sessions and reservations awaiting waiver
+  or payment; `experience report` rolls up revenue, refunds and
+  no-show rate by kind. Import/validate gained experience
+  invariants (capacity and supervision, eligibility and waiver,
+  cancelled-session refunds, session overlap). New `experience`
+  command (95 top-level).
+
 ## 0.59.0
 
 - Partnerships (schema migration 52): agreements with universities,

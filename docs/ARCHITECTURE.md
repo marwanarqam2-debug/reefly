@@ -523,3 +523,14 @@ the relationship. Renewal is a successor agreement starting the
 day after the old term ends, blocked by overdue obligations or a
 poor review without an action plan; termination respects the
 notice period unless a senior waives it.
+
+## Guest experiences
+
+`experiences.py` governs paid encounters: the catalogue fixes
+capacity, minimum age, swim/diving-cert requirement and the keeper
+supervision ratio; sessions in an exhibit or tank may not overlap
+each other or public events. Bookings hold seats or waitlist,
+confirm only with a waiver, full payment and ratio-satisfying
+keeper cover (dive-certified for diving experiences), refund by
+cancellation tier with waitlist promotion, and refund in full when
+the session itself is cancelled for welfare or weather.

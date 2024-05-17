@@ -430,6 +430,14 @@ reefly partner obligation PS-1 --obligation OB-1 --title "Deliver samples" --own
 reefly partner contribution PS-1 --contribution CT-1 --kind cash --pledged 50000.00 --due-on 2026-06-01
 reefly partner due
 reefly partner report
+reefly experience create PENGUIN --name "Penguin Encounter" --kind animal-encounter --capacity 4 --price 50.00 --min-age 6 --guests-per-keeper 2
+reefly experience session PENGUIN --session SES-1 --date 2026-02-01 --start-time 10:00 --exhibit REEF
+reefly experience book SES-1 --booking BK-1 --guest-name Sam --party-size 2 --youngest-age 10
+reefly experience waiver BK-1
+reefly experience assign-keeper SES-1 --keeper ANA --lead
+reefly experience confirm BK-1
+reefly experience due
+reefly experience report
 reefly digest today
 reefly digest week --days 7
 reefly health
