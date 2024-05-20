@@ -5770,4 +5770,130 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        54,
+        """
+        CREATE TABLE access_equipment (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('wheelchair', 'stroller',
+                                'sensory-kit', 'hearing-loop',
+                                'mobility-scooter', 'other')),
+            name TEXT NOT NULL,
+            deposit_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_cents >= 0),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            status TEXT NOT NULL DEFAULT 'available'
+                CHECK (status IN ('available', 'on-loan',
+                                  'maintenance',
+                                  'out-of-service', 'lost',
+                                  'retired')),
+            status_reason TEXT NOT NULL DEFAULT '',
+            maintenance_interval_days INTEGER NOT NULL DEFAULT 90
+                CHECK (maintenance_interval_days BETWEEN 1
+                       AND 3650),
+            last_maintenance_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX access_equipment_status_idx
+            ON access_equipment (status, kind);
+        CREATE TABLE access_loans (
+            code TEXT PRIMARY KEY,
+            equipment_code TEXT NOT NULL
+                REFERENCES access_equipment (code),
+            guest_name TEXT NOT NULL,
+            loaned_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            returned_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'returned', 'lost')),
+            return_condition TEXT
+                CHECK (return_condition IS NULL
+                       OR return_condition IN ('good', 'damaged',
+                                               'lost')),
+            deposit_cap_cents INTEGER NOT NULL
+                CHECK (deposit_cap_cents >= 0),
+            deposit_collected_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_collected_cents >= 0),
+            deposit_waived_by TEXT REFERENCES keepers (code),
+            damage_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (damage_cents >= 0),
+            charge_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (charge_cents >= 0
+                       AND charge_cents <= deposit_cap_cents),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on = loaned_on),
+            CHECK (returned_on IS NULL OR returned_on >= loaned_on),
+            CHECK (status = 'active'
+                   OR (returned_on IS NOT NULL
+                       AND return_condition IS NOT NULL)),
+            CHECK (status != 'lost' OR return_condition = 'lost'),
+            CHECK (deposit_waived_by IS NULL
+                   OR deposit_collected_cents = 0)
+        );
+        CREATE INDEX access_loans_equipment_idx
+            ON access_loans (equipment_code, status);
+        CREATE INDEX access_loans_due_idx
+            ON access_loans (status, due_on);
+        CREATE TABLE quiet_sessions (
+            code TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            session_date TEXT NOT NULL,
+            start_time TEXT NOT NULL,
+            duration_minutes INTEGER NOT NULL DEFAULT 60
+                CHECK (duration_minutes BETWEEN 5 AND 1440),
+            capacity INTEGER NOT NULL DEFAULT 50
+                CHECK (capacity >= 1),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'cancelled',
+                                  'completed')),
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'cancelled' OR status_reason != '')
+        );
+        CREATE INDEX quiet_sessions_day_idx
+            ON quiet_sessions (session_date, status);
+        CREATE TABLE assistance_requests (
+            code TEXT PRIMARY KEY,
+            guest_name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('mobility', 'visual', 'hearing',
+                                'cognitive', 'other')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            requested_on TEXT NOT NULL,
+            needed_on TEXT NOT NULL,
+            start_time TEXT,
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'assigned',
+                                  'in-progress', 'completed',
+                                  'cancelled')),
+            keeper_code TEXT REFERENCES keepers (code),
+            outcome TEXT NOT NULL DEFAULT '',
+            status_reason TEXT NOT NULL DEFAULT '',
+            completed_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status = 'open' OR keeper_code IS NOT NULL
+                   OR status = 'cancelled'),
+            CHECK (status != 'completed'
+                   OR (outcome != '' AND completed_on IS NOT NULL
+                       AND keeper_code IS NOT NULL)),
+            CHECK (status != 'cancelled' OR status_reason != '')
+        );
+        CREATE INDEX assistance_status_idx
+            ON assistance_requests (status, needed_on);
+        CREATE INDEX assistance_keeper_idx
+            ON assistance_requests (keeper_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
