@@ -2245,6 +2245,68 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
                      '+' || ea.duration_minutes || ' minutes')
         """,
     ),
+    (
+        "access loan and equipment state",
+        """
+        SELECT 'equipment ' || e.code || ' is ' || e.status
+            || ' but its active loans disagree'
+        FROM access_equipment e
+        WHERE (e.status = 'on-loan'
+               AND (SELECT COUNT(*) FROM access_loans l
+                    WHERE l.equipment_code = e.code
+                      AND l.status = 'active') != 1)
+           OR (e.status != 'on-loan'
+               AND EXISTS (SELECT 1 FROM access_loans l
+                           WHERE l.equipment_code = e.code
+                             AND l.status = 'active'))
+           OR EXISTS (SELECT 1 FROM access_loans l
+                      WHERE l.equipment_code = e.code
+                        AND l.charge_cents > l.deposit_cap_cents)
+        """,
+    ),
+    (
+        "quiet session clash",
+        """
+        SELECT 'quiet session ' || q.code || ' overlaps ' || x
+        FROM quiet_sessions q
+        JOIN (
+            SELECT code AS x, event_date AS d, start_time AS t,
+                   duration_minutes AS m, exhibit_code AS ex
+            FROM events WHERE status = 'scheduled'
+            UNION ALL
+            SELECT s.code, s.session_date, s.start_time,
+                   e.duration_minutes, s.exhibit_code
+            FROM experience_sessions s
+            JOIN experiences e ON e.code = s.experience_code
+            WHERE s.status = 'scheduled'
+            UNION ALL
+            SELECT code, session_date, start_time,
+                   duration_minutes, exhibit_code
+            FROM quiet_sessions WHERE status = 'scheduled'
+        ) ON d = q.session_date AND x != q.code
+        WHERE q.status = 'scheduled'
+          AND (q.exhibit_code IS NULL OR ex IS NULL
+               OR q.exhibit_code = ex)
+          AND time(q.start_time) < time(t, '+' || m || ' minutes')
+          AND time(t) < time(q.start_time,
+                             '+' || q.duration_minutes
+                             || ' minutes')
+        """,
+    ),
+    (
+        "assistance assignment state",
+        """
+        SELECT 'assistance request ' || code || ' is ' || status
+            || ' without the keeper or outcome it needs'
+        FROM assistance_requests
+        WHERE (status IN ('assigned', 'in-progress')
+               AND keeper_code IS NULL)
+           OR (status = 'completed'
+               AND (keeper_code IS NULL OR outcome = ''
+                    OR completed_on IS NULL))
+           OR (status = 'open' AND keeper_code IS NOT NULL)
+        """,
+    ),
 )
 
 

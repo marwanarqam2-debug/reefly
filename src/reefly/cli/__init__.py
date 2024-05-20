@@ -19,6 +19,7 @@ import sys
 
 from reefly import __version__
 from reefly.cli import (
+    accessibility,
     animals,
     biosecurity_transport,
     breeding_people,
@@ -87,6 +88,7 @@ _AREAS = (
     rescue,
     partnerships,
     experiences,
+    accessibility,
     ops,
 )
 
