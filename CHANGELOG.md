@@ -3,6 +3,32 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.61.0
+
+- Guest accessibility (schema migration 54): loanable equipment
+  (wheelchairs, strollers, sensory kits, hearing loops, mobility
+  scooters) is tracked unit by unit with a refundable deposit, a
+  home exhibit and a maintenance interval; only an available,
+  maintenance-current unit can be lent. Loans are same-day --
+  late return accrues a daily charge, damage adds an assessed
+  charge, loss charges the full deposit, and total charges are
+  capped at the deposit with the balance refunded; a senior may
+  waive the deposit up front while charges stay recorded.
+  Damaged returns go to maintenance, lost units leave service.
+  Quiet sessions (sensory-friendly hours), per exhibit or
+  venue-wide, must not clash with a public event, a
+  guest-experience session or another quiet session in the same
+  place. Assistance requests (mobility, visual, hearing,
+  cognitive) walk open -> assigned -> in-progress -> completed,
+  go only to active keepers, and complete only with a recorded
+  outcome. `access due` surfaces overdue loans,
+  maintenance-overdue units, pending assistance and upcoming
+  quiet sessions; `access report` rolls up utilisation, charges
+  and request outcomes. Import/validate gained accessibility
+  invariants (loan/equipment state, quiet-session clashes,
+  assistance assignment state). New `access` command (96
+  top-level).
+
 ## 0.60.0
 
 - Guest experiences (schema migration 53): paid encounters --

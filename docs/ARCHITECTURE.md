@@ -534,3 +534,13 @@ confirm only with a waiver, full payment and ratio-satisfying
 keeper cover (dive-certified for diving experiences), refund by
 cancellation tier with waitlist promotion, and refund in full when
 the session itself is cancelled for welfare or weather.
+
+## Guest accessibility
+
+`accessibility.py` keeps the accessibility promise operational:
+loanable units carry a deposit and a maintenance interval and can
+only be lent while available and serviced; same-day loans charge
+for lateness, damage or loss up to the deposit cap. Quiet
+sessions refuse to overlap events, experience sessions or each
+other in the same place, and assistance requests move through an
+assigned-keeper state machine to a recorded outcome.

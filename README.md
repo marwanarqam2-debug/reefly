@@ -438,6 +438,14 @@ reefly experience assign-keeper SES-1 --keeper ANA --lead
 reefly experience confirm BK-1
 reefly experience due
 reefly experience report
+reefly access equipment WC-1 --kind wheelchair --name "Wheelchair 1" --deposit 50.00 --exhibit REEF
+reefly access loan WC-1 --loan LN-1 --guest-name Sam
+reefly access return LN-1
+reefly access quiet Q-1 --title "Sensory-friendly hour" --date 2026-02-02 --start-time 09:00 --exhibit REEF
+reefly access assistance AS-1 --guest-name Jo --kind mobility --needed-on 2026-02-02 --description "Escort to gallery"
+reefly access assign AS-1 --keeper EVE
+reefly access due
+reefly access report
 reefly digest today
 reefly digest week --days 7
 reefly health
