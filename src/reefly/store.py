@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -47,10 +48,38 @@ def require_row(row: _T | None, what: str = "record") -> _T:
 
 
 def _restrict(path: Path) -> None:
+    """Make a freshly created database file ``0600``, or refuse it.
+
+    The file holds operational records that are not world-readable,
+    so a chmod failure must never pass silently: if the mode cannot
+    be set -- or does not verify as ``0600`` afterwards -- opening
+    the store fails with a typed error instead of leaving a
+    world-readable database behind. POSIX modes are not meaningful
+    on Windows, where chmod only toggles the read-only bit, so the
+    verification is skipped there.
+    """
     try:
         os.chmod(path, 0o600)
-    except OSError:
-        pass
+    except OSError as exc:
+        raise StoreError(
+            f"cannot restrict permissions on database {path} to 0600: {exc}",
+            code="db_permissions",
+        ) from exc
+    if os.name == "nt":
+        return
+    try:
+        mode = stat.S_IMODE(os.stat(path).st_mode)
+    except OSError as exc:
+        raise StoreError(
+            f"cannot verify permissions on database {path}: {exc}",
+            code="db_permissions",
+        ) from exc
+    if mode != 0o600:
+        raise StoreError(
+            f"database {path} is {mode:04o} after chmod, expected 0600;"
+            " refusing to use a database other users can read",
+            code="db_permissions",
+        )
 
 
 class Store:
@@ -72,7 +101,11 @@ class Store:
         self.conn.execute("PRAGMA journal_mode = WAL")
         self.conn.execute("PRAGMA busy_timeout = 5000")
         if not existed:
-            _restrict(self.path)
+            try:
+                _restrict(self.path)
+            except BaseException:
+                self.conn.close()
+                raise
         self._migrate()
 
     # -- schema ---------------------------------------------------------
