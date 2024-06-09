@@ -140,4 +140,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error [{exc.code}]: {exc.message}", file=sys.stderr)
         return exc.exit_code
     print(to_json(payload) if args.json else text)
+    # `doctor` prints its full report either way; a failed check is
+    # a negative answer (exit 1), not unusable input.
+    if args.command == "doctor" and isinstance(payload, dict):
+        if payload.get("healthy") is False:
+            return 1
     return 0
