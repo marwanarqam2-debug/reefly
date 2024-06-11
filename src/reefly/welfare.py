@@ -16,12 +16,25 @@ Welfare is measured here, not asserted:
   date from the grade -- poor welfare is re-checked sooner. Any
   domain at 2 or below spawns a tracked action with an owner and a
   due date, and overdue actions and assessments are listable.
+* Indicator profiles (migration 55) schedule the programme per
+  species or species group: five weighted indicators (body
+  condition, behaviour, appetite, social interaction, environment
+  use) scored 1-5 for a specimen or a species cohort in a tank,
+  banded good/watch/concern/critical. Assessments are immutable
+  (corrections supersede), and a concern/critical band opens the
+  subject's single live action plan -- later poor assessments
+  extend or escalate it rather than duplicating it. ``welfare
+  due`` surfaces overdue plans and subjects past their profile
+  interval; the report rolls bands up by tank and exhibit with
+  assessment coverage.
 """
 
 from __future__ import annotations
 
 import math
 
+from reefly import keepers
+from reefly import species as species_mod
 from reefly import specimens as specimens_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
@@ -29,6 +42,7 @@ from reefly.store import Row, Store, require_row
 from reefly.values import (
     add_days,
     date_or_today,
+    days_between,
     now_iso,
     optional_text,
     parse_date,
@@ -840,4 +854,1055 @@ def welfare_report(store: Store, *, as_of: str | None = None, days: int = 30) ->
             " WHERE observed_on BETWEEN ? AND ?",
             (start, as_of),
         ),
+        "indicator": indicator_report(store, as_of=as_of),
+    }
+
+
+# -- indicator profiles, assessments and action plans ---------------------------
+#
+# The five-domain assessment above is a specimen snapshot. Indicator
+# profiles are the scheduled programme around it: a profile fixes how
+# five observable indicators (body condition, behaviour, appetite,
+# social interaction, environment use) are weighted for one species
+# or a named species group, and how often subjects are re-assessed.
+# Subjects are individual specimens or a species cohort in one tank
+# (the group an aquarist actually scores for schooling fish).
+# Assessments are immutable: a correction is a new assessment that
+# supersedes the original, which stays on record. A concern or
+# critical band automatically opens an action plan; there is only
+# ever one live plan per subject, so a further poor assessment
+# extends that plan's required actions -- and a critical one
+# escalates it and pulls its due date in -- instead of duplicating it.
+
+INDICATORS = (
+    "body-condition",
+    "behaviour",
+    "appetite",
+    "social-interaction",
+    "environment-use",
+)
+_INDICATOR_COLUMNS = {
+    "body-condition": "body_condition",
+    "behaviour": "behaviour",
+    "appetite": "appetite",
+    "social-interaction": "social_interaction",
+    "environment-use": "environment_use",
+}
+BANDS = ("good", "watch", "concern", "critical")
+PLAN_STATUSES = ("open", "in-progress", "resolved", "escalated")
+PLAN_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "open": ("in-progress", "escalated"),
+    "in-progress": ("resolved", "escalated"),
+    "escalated": ("in-progress",),
+    "resolved": (),
+}
+DEFAULT_ASSESSMENT_INTERVAL_DAYS = 30
+PLAN_DUE_DAYS = {"concern": 14, "critical": 7}
+
+
+def parse_indicator_weights(
+    weights: str | dict[str, float] | None,
+) -> dict[str, float]:
+    """Normalise profile weights; every indicator, positive weight.
+
+    Accepts a mapping or the CLI form
+    ``body-condition=2,behaviour=1,...``. Omitted indicators default
+    to weight 1, so a profile can emphasise one indicator without
+    restating the rest.
+    """
+    parsed: dict[str, float] = {indicator: 1.0 for indicator in INDICATORS}
+    if weights is None or weights == "":
+        return parsed
+    items: list[tuple[str, object]]
+    if isinstance(weights, str):
+        items = []
+        for part in weights.split(","):
+            raw_name, sep, raw = part.partition("=")
+            if not sep:
+                raise ValidationError(
+                    "weights must look like body-condition=2,behaviour=1;"
+                    f" got {part.strip()!r}",
+                    code="invalid_weights",
+                )
+            try:
+                items.append((raw_name.strip().lower(), float(raw)))
+            except ValueError:
+                raise ValidationError(
+                    f"weight for {raw_name.strip()!r} is not a number",
+                    code="invalid_weights",
+                ) from None
+    else:
+        items = [(str(k).strip().lower(), v) for k, v in weights.items()]
+    seen: set[str] = set()
+    for indicator_name, raw_value in items:
+        if indicator_name not in INDICATORS:
+            raise ValidationError(
+                f"unknown indicator {indicator_name!r}; expected one of"
+                f" {', '.join(INDICATORS)}",
+                code="invalid_weights",
+            )
+        if indicator_name in seen:
+            raise ValidationError(
+                f"indicator {indicator_name} is weighted twice",
+                code="invalid_weights",
+            )
+        seen.add(indicator_name)
+        if isinstance(raw_value, bool) or not isinstance(raw_value, int | float):
+            raise ValidationError(
+                f"weight for {indicator_name} must be a number",
+                code="invalid_weights",
+            )
+        parsed[indicator_name] = validate_float(
+            float(raw_value),
+            f"weight[{indicator_name}]",
+            minimum=0.01,
+            maximum=10.0,
+        )
+    return parsed
+
+
+def indicator_weighted_score(
+    scores: dict[str, int], weights: dict[str, float]
+) -> float:
+    """Weighted mean indicator score, 1.0-5.0, weights normalised."""
+    total_weight = sum(weights[indicator] for indicator in INDICATORS)
+    return round(
+        sum(scores[indicator] * weights[indicator] for indicator in INDICATORS)
+        / total_weight,
+        2,
+    )
+
+
+def indicator_band(weighted_score: float, scores: dict[str, int]) -> str:
+    """Band for a weighted score; any indicator at 1 caps at concern.
+
+    A single collapsed indicator (an animal not eating, say) is a
+    welfare problem however good the rest looks, so it must open an
+    action plan rather than average away.
+    """
+    if weighted_score >= 4.2:
+        band = "good"
+    elif weighted_score >= 3.4:
+        band = "watch"
+    elif weighted_score >= 2.6:
+        band = "concern"
+    else:
+        band = "critical"
+    if min(scores.values()) <= 1 and band in ("good", "watch"):
+        band = "concern"
+    return band
+
+
+def _profile_row(store: Store, code: str) -> Row:
+    code = validate_code(code, "profile code")
+    row = store.one("SELECT * FROM welfare_profiles WHERE code = ?", (code,))
+    if row is None:
+        raise NotFoundError(
+            f"welfare profile {code} does not exist", code="profile_not_found"
+        )
+    return row
+
+
+def _enrich_profile(store: Store, profile: Row) -> Row:
+    profile = dict(profile)
+    weights = {
+        str(row["indicator"]): float(row["weight"])
+        for row in store.all(
+            "SELECT indicator, weight FROM welfare_profile_indicators"
+            " WHERE profile_code = ?",
+            (profile["code"],),
+        )
+    }
+    profile["weights"] = {
+        indicator: weights.get(indicator, 1.0) for indicator in INDICATORS
+    }
+    profile["assessments"] = int(
+        store.scalar(
+            "SELECT COUNT(*) FROM welfare_indicator_assessments"
+            " WHERE profile_code = ?",
+            (profile["code"],),
+        )
+        or 0
+    )
+    return profile
+
+
+def create_profile(
+    store: Store,
+    actor: str,
+    *,
+    code: str,
+    name: str,
+    species_code: str | None = None,
+    group_label: str = "",
+    weights: str | dict[str, float] | None = None,
+    assessment_interval_days: int = DEFAULT_ASSESSMENT_INTERVAL_DAYS,
+    notes: str = "",
+) -> Row:
+    """Create a welfare indicator profile for a species or group.
+
+    Exactly one of ``species_code`` / ``group_label`` names what the
+    profile covers, and only one active profile may cover the same
+    species or group -- two cadences for one animal is how
+    assessments quietly stop happening.
+    """
+    code = validate_code(code, "profile code")
+    name = validate_text(name, "name", max_len=160)
+    group_label = optional_text(group_label, "group_label", max_len=120)
+    if bool(species_code) == bool(group_label):
+        raise ValidationError(
+            "a profile covers exactly one of a species or a species group",
+            code="profile_scope",
+        )
+    species = species_mod.get_species(store, species_code) if species_code else None
+    parsed_weights = parse_indicator_weights(weights)
+    interval = validate_int(
+        assessment_interval_days,
+        "assessment_interval_days",
+        minimum=1,
+        maximum=365,
+    )
+    notes = optional_text(notes, "notes")
+    if store.one("SELECT code FROM welfare_profiles WHERE code = ?", (code,)):
+        raise ConflictError(
+            f"welfare profile {code} already exists", code="already_exists"
+        )
+    clash = store.one(
+        "SELECT code FROM welfare_profiles WHERE status = 'active'"
+        " AND ((? IS NOT NULL AND species_code = ?)"
+        "      OR (? != '' AND lower(group_label) = lower(?)))",
+        (
+            species["code"] if species else None,
+            species["code"] if species else None,
+            group_label,
+            group_label,
+        ),
+    )
+    if clash is not None:
+        raise ConflictError(
+            f"active profile {clash['code']} already covers this"
+            " species/group; retire it first",
+            code="active_profile_exists",
+        )
+    now = now_iso()
+    with store.mutate(actor) as conn:
+        conn.execute(
+            "INSERT INTO welfare_profiles (code, name, species_code,"
+            " group_label, assessment_interval_days, notes, created_at,"
+            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                code,
+                name,
+                species["code"] if species else None,
+                group_label,
+                interval,
+                notes,
+                now,
+                now,
+            ),
+        )
+        for indicator in INDICATORS:
+            conn.execute(
+                "INSERT INTO welfare_profile_indicators (profile_code,"
+                " indicator, weight, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (code, indicator, parsed_weights[indicator], now, now),
+            )
+        store.audit(
+            conn,
+            actor,
+            "create",
+            "welfare_profile",
+            code,
+            species["code"] if species else group_label,
+        )
+    return get_profile(store, code)
+
+
+def get_profile(store: Store, code: str) -> Row:
+    return _enrich_profile(store, _profile_row(store, code))
+
+
+def list_profiles(
+    store: Store,
+    *,
+    status: str | None = None,
+    species_code: str | None = None,
+) -> list[Row]:
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(validate_choice(status, ("active", "retired"), "status"))
+    if species_code is not None:
+        clauses.append("species_code = ?")
+        params.append(validate_code(species_code, "species code"))
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = store.all(
+        f"SELECT * FROM welfare_profiles {where} ORDER BY code",  # noqa: S608
+        tuple(params),
+    )
+    return [_enrich_profile(store, row) for row in rows]
+
+
+def retire_profile(store: Store, actor: str, code: str, *, reason: str = "") -> Row:
+    profile = _profile_row(store, code)
+    if profile["status"] == "retired":
+        raise ConflictError(
+            f"welfare profile {profile['code']} is already retired",
+            code="invalid_transition",
+        )
+    reason = optional_text(reason, "reason")
+    with store.mutate(actor) as conn:
+        conn.execute(
+            "UPDATE welfare_profiles SET status = 'retired',"
+            " status_reason = ?, updated_at = ? WHERE code = ?",
+            (reason, now_iso(), profile["code"]),
+        )
+        store.audit(conn, actor, "retire", "welfare_profile", profile["code"], reason)
+    return get_profile(store, profile["code"])
+
+
+def _resolve_subject(
+    store: Store,
+    *,
+    subject_kind: str,
+    specimen_code: str | None,
+    species_code: str | None,
+    tank_code: str | None,
+) -> Row:
+    """Validate an assessment subject and describe it uniformly."""
+    subject_kind = validate_choice(subject_kind, ("specimen", "group"), "subject_kind")
+    if subject_kind == "specimen":
+        if not specimen_code or species_code or tank_code:
+            raise ValidationError(
+                "a specimen subject takes --specimen only",
+                code="subject_shape",
+            )
+        specimen = _live_specimen(store, specimen_code)
+        return {
+            "subject_kind": "specimen",
+            "specimen_code": specimen["code"],
+            "species_code": None,
+            "tank_code": None,
+            "effective_species_code": specimen["species_code"],
+            "effective_tank_code": specimen["tank_code"],
+            "quantity": int(specimen["quantity"]),
+            "subject_label": specimen["code"],
+        }
+    if specimen_code or not species_code or not tank_code:
+        raise ValidationError(
+            "a group subject takes --species and --tank",
+            code="subject_shape",
+        )
+    species = species_mod.get_species(store, species_code)
+    tank = tanks_mod.get_tank(store, tank_code)
+    quantity = int(
+        store.scalar(
+            "SELECT COALESCE(SUM(quantity), 0) FROM specimens"
+            " WHERE species_code = ? AND tank_code = ?"
+            " AND status IN ('resident', 'quarantine')",
+            (species["code"], tank["code"]),
+        )
+        or 0
+    )
+    if quantity <= 0:
+        raise ConflictError(
+            f"no live {species['code']} in tank {tank['code']} to assess",
+            code="group_empty",
+        )
+    return {
+        "subject_kind": "group",
+        "specimen_code": None,
+        "species_code": species["code"],
+        "tank_code": tank["code"],
+        "effective_species_code": species["code"],
+        "effective_tank_code": tank["code"],
+        "quantity": quantity,
+        "subject_label": f"{species['code']}@{tank['code']}",
+    }
+
+
+def _subject_key(row: Row) -> tuple[object, ...]:
+    return (
+        row["subject_kind"],
+        row["specimen_code"],
+        row["species_code"],
+        row["tank_code"],
+    )
+
+
+def _assessment_row(store: Store, code: str) -> Row:
+    code = validate_code(code, "assessment code")
+    row = store.one(
+        "SELECT * FROM welfare_indicator_assessments WHERE code = ?", (code,)
+    )
+    if row is None:
+        raise NotFoundError(
+            f"indicator assessment {code} does not exist",
+            code="assessment_not_found",
+        )
+    return row
+
+
+def _enrich_assessment(store: Store, row: Row) -> Row:
+    row = dict(row)
+    row["scores"] = {
+        indicator: int(row[_INDICATOR_COLUMNS[indicator]]) for indicator in INDICATORS
+    }
+    superseder = store.one(
+        "SELECT code FROM welfare_indicator_assessments" " WHERE supersedes_code = ?",
+        (row["code"],),
+    )
+    row["superseded_by_code"] = superseder["code"] if superseder else None
+    if row["subject_kind"] == "specimen":
+        row["subject_label"] = row["specimen_code"]
+    else:
+        row["subject_label"] = f"{row['species_code']}@{row['tank_code']}"
+    plan = store.one(
+        "SELECT code, status FROM welfare_action_plans"
+        " WHERE last_assessment_code = ? OR assessment_code = ?"
+        " ORDER BY created_at DESC, code DESC LIMIT 1",
+        (row["code"], row["code"]),
+    )
+    row["action_plan_code"] = plan["code"] if plan else None
+    row["action_plan_status"] = plan["status"] if plan else None
+    return row
+
+
+def get_indicator_assessment(store: Store, code: str) -> Row:
+    return _enrich_assessment(store, _assessment_row(store, code))
+
+
+def list_indicator_assessments(
+    store: Store,
+    *,
+    profile_code: str | None = None,
+    specimen_code: str | None = None,
+    band: str | None = None,
+    include_superseded: bool = True,
+    limit: int = 100,
+) -> list[Row]:
+    limit = validate_int(limit, "limit", minimum=1, maximum=1000)
+    clauses: list[str] = []
+    params: list[object] = []
+    if profile_code is not None:
+        clauses.append("profile_code = ?")
+        params.append(validate_code(profile_code, "profile code"))
+    if specimen_code is not None:
+        clauses.append("specimen_code = ?")
+        params.append(validate_code(specimen_code, "specimen code"))
+    if band is not None:
+        clauses.append("band = ?")
+        params.append(validate_choice(band, BANDS, "band"))
+    if not include_superseded:
+        clauses.append(
+            "NOT EXISTS (SELECT 1 FROM welfare_indicator_assessments s"
+            " WHERE s.supersedes_code = welfare_indicator_assessments.code)"
+        )
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.append(limit)
+    rows = store.all(
+        f"SELECT * FROM welfare_indicator_assessments {where}"  # noqa: S608
+        " ORDER BY assessed_on DESC, code DESC LIMIT ?",
+        tuple(params),
+    )
+    return [_enrich_assessment(store, row) for row in rows]
+
+
+def _default_required_actions(scores: dict[str, int], band: str) -> str:
+    low = [indicator for indicator in INDICATORS if scores[indicator] <= 2]
+    if not low:
+        low = [min(INDICATORS, key=lambda indicator: scores[indicator])]
+    lines = [
+        f"Improve {indicator.replace('-', ' ')} (scored {scores[indicator]}/5)"
+        for indicator in low
+    ]
+    lines.append(f"Re-assess and record the outcome ({band} band)")
+    return "; ".join(lines)
+
+
+def _new_plan_code(store: Store, assessment_code: str) -> str:
+    base = f"WP-{assessment_code}"[:32].rstrip("-")
+    candidate = base
+    counter = 2
+    while store.one(
+        "SELECT code FROM welfare_action_plans WHERE code = ?", (candidate,)
+    ):
+        suffix = f"-{counter}"
+        candidate = base[: 32 - len(suffix)] + suffix
+        counter += 1
+    return candidate
+
+
+def record_indicator_assessment(
+    store: Store,
+    actor: str,
+    *,
+    code: str,
+    profile_code: str,
+    assessor_code: str,
+    body_condition: int,
+    behaviour: int,
+    appetite: int,
+    social_interaction: int,
+    environment_use: int,
+    subject_kind: str = "specimen",
+    specimen_code: str | None = None,
+    species_code: str | None = None,
+    tank_code: str | None = None,
+    on: str | None = None,
+    supersedes_code: str | None = None,
+    plan_owner_code: str | None = None,
+    plan_due_days: int | None = None,
+    required_actions: str = "",
+    notes: str = "",
+) -> Row:
+    """Record an immutable indicator assessment for a subject.
+
+    The assessor (and any plan owner) must be an active keeper, the
+    subject must be alive, and a species profile only assesses its
+    own species. A concern/critical band opens the subject's action
+    plan, or extends/escalates the live one. ``supersedes_code``
+    corrects an earlier assessment of the same subject under the
+    same profile without rewriting it.
+    """
+    code = validate_code(code, "assessment code")
+    profile = get_profile(store, profile_code)
+    if profile["status"] != "active":
+        raise ConflictError(
+            f"welfare profile {profile['code']} is retired",
+            code="profile_retired",
+        )
+    assessor = keepers.require_active_keeper(store, assessor_code, "assess welfare")
+    owner = (
+        keepers.require_active_keeper(store, plan_owner_code, "own a welfare plan")
+        if plan_owner_code
+        else assessor
+    )
+    subject = _resolve_subject(
+        store,
+        subject_kind=subject_kind,
+        specimen_code=specimen_code,
+        species_code=species_code,
+        tank_code=tank_code,
+    )
+    if (
+        profile["species_code"]
+        and profile["species_code"] != subject["effective_species_code"]
+    ):
+        raise ConflictError(
+            f"profile {profile['code']} covers {profile['species_code']},"
+            f" not {subject['effective_species_code']}",
+            code="profile_species_mismatch",
+        )
+    scores = {
+        "body-condition": validate_int(
+            body_condition, "body_condition", minimum=1, maximum=5
+        ),
+        "behaviour": validate_int(behaviour, "behaviour", minimum=1, maximum=5),
+        "appetite": validate_int(appetite, "appetite", minimum=1, maximum=5),
+        "social-interaction": validate_int(
+            social_interaction, "social_interaction", minimum=1, maximum=5
+        ),
+        "environment-use": validate_int(
+            environment_use, "environment_use", minimum=1, maximum=5
+        ),
+    }
+    assessed_on = date_or_today(on, "on")
+    if assessed_on > date_or_today(None, "on"):
+        raise ValidationError(
+            "an assessment cannot be dated in the future", code="date_order"
+        )
+    if store.one(
+        "SELECT code FROM welfare_indicator_assessments WHERE code = ?", (code,)
+    ):
+        raise ConflictError(
+            f"indicator assessment {code} already exists", code="already_exists"
+        )
+    supersedes: Row | None = None
+    if supersedes_code:
+        supersedes = _assessment_row(store, supersedes_code)
+        if supersedes["code"] == code:
+            raise ValidationError(
+                "an assessment cannot supersede itself", code="supersede_self"
+            )
+        if _subject_key(supersedes) != _subject_key(subject) or (
+            supersedes["profile_code"] != profile["code"]
+        ):
+            raise ConflictError(
+                "a superseding assessment must keep the original"
+                " subject and profile",
+                code="supersede_mismatch",
+            )
+        if assessed_on < str(supersedes["assessed_on"]):
+            raise ValidationError(
+                "a superseding assessment cannot predate the original",
+                code="date_order",
+            )
+        already = store.one(
+            "SELECT code FROM welfare_indicator_assessments"
+            " WHERE supersedes_code = ?",
+            (supersedes["code"],),
+        )
+        if already is not None:
+            raise ConflictError(
+                f"assessment {supersedes['code']} is already superseded"
+                f" by {already['code']}",
+                code="already_superseded",
+            )
+    weights = profile["weights"]
+    weighted = indicator_weighted_score(scores, weights)
+    band = indicator_band(weighted, scores)
+    due_days = (
+        validate_int(plan_due_days, "plan_due_days", minimum=1, maximum=90)
+        if plan_due_days is not None
+        else PLAN_DUE_DAYS.get(band, 14)
+    )
+    actions_text = optional_text(required_actions, "required_actions", max_len=1000)
+    if band in ("concern", "critical") and not actions_text:
+        actions_text = _default_required_actions(scores, band)
+    notes = optional_text(notes, "notes")
+    now = now_iso()
+    plan_code: str | None = None
+    plan_action: str | None = None
+    with store.mutate(actor) as conn:
+        conn.execute(
+            "INSERT INTO welfare_indicator_assessments (code, profile_code,"
+            " subject_kind, specimen_code, species_code, tank_code,"
+            " assessed_on, assessor_code, body_condition, behaviour,"
+            " appetite, social_interaction, environment_use,"
+            " weighted_score, band, supersedes_code, notes, created_at,"
+            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,"
+            " ?, ?, ?, ?, ?, ?)",
+            (
+                code,
+                profile["code"],
+                subject["subject_kind"],
+                subject["specimen_code"],
+                subject["species_code"],
+                subject["tank_code"],
+                assessed_on,
+                assessor["code"],
+                scores["body-condition"],
+                scores["behaviour"],
+                scores["appetite"],
+                scores["social-interaction"],
+                scores["environment-use"],
+                weighted,
+                band,
+                supersedes["code"] if supersedes else None,
+                notes,
+                now,
+                now,
+            ),
+        )
+        if band in ("concern", "critical"):
+            live_plan = conn.execute(
+                "SELECT * FROM welfare_action_plans"
+                " WHERE subject_kind = ?"
+                " AND COALESCE(specimen_code, '') = COALESCE(?, '')"
+                " AND COALESCE(species_code, '') = COALESCE(?, '')"
+                " AND COALESCE(tank_code, '') = COALESCE(?, '')"
+                " AND status IN ('open', 'in-progress', 'escalated')",
+                (
+                    subject["subject_kind"],
+                    subject["specimen_code"],
+                    subject["species_code"],
+                    subject["tank_code"],
+                ),
+            ).fetchone()
+            if live_plan is None:
+                plan_code = _new_plan_code(store, code)
+                conn.execute(
+                    "INSERT INTO welfare_action_plans (code,"
+                    " assessment_code, last_assessment_code, subject_kind,"
+                    " specimen_code, species_code, tank_code, owner_code,"
+                    " status, opened_on, due_on, required_actions,"
+                    " created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?,"
+                    " ?, ?, 'open', ?, ?, ?, ?, ?)",
+                    (
+                        plan_code,
+                        code,
+                        code,
+                        subject["subject_kind"],
+                        subject["specimen_code"],
+                        subject["species_code"],
+                        subject["tank_code"],
+                        owner["code"],
+                        assessed_on,
+                        add_days(assessed_on, due_days),
+                        actions_text,
+                        now,
+                        now,
+                    ),
+                )
+                plan_action = "created"
+            else:
+                plan_code = str(live_plan["code"])
+                escalate = band == "critical"
+                new_status = "escalated" if escalate else live_plan["status"]
+                candidate_due = add_days(assessed_on, due_days)
+                new_due = (
+                    min(str(live_plan["due_on"]), candidate_due)
+                    if escalate
+                    else live_plan["due_on"]
+                )
+                conn.execute(
+                    "UPDATE welfare_action_plans SET status = ?,"
+                    " due_on = ?, required_actions = required_actions"
+                    " || ?, last_assessment_code = ?,"
+                    " escalation_count = escalation_count + ?,"
+                    " updated_at = ? WHERE code = ?",
+                    (
+                        new_status,
+                        new_due,
+                        f"\n[{assessed_on} {band}] {actions_text}",
+                        code,
+                        1 if escalate else 0,
+                        now,
+                        plan_code,
+                    ),
+                )
+                plan_action = "escalated" if escalate else "extended"
+        store.audit(
+            conn,
+            actor,
+            "indicator-assess",
+            "welfare_indicator_assessment",
+            code,
+            f"{subject['subject_label']} {band} {weighted:g}",
+        )
+    result = get_indicator_assessment(store, code)
+    result["quantity"] = subject["quantity"]
+    result["plan_action"] = plan_action
+    if plan_code is not None:
+        result["action_plan_code"] = plan_code
+    return result
+
+
+def _plan_row(store: Store, code: str) -> Row:
+    code = validate_code(code, "plan code")
+    row = store.one("SELECT * FROM welfare_action_plans WHERE code = ?", (code,))
+    if row is None:
+        raise NotFoundError(
+            f"welfare action plan {code} does not exist", code="plan_not_found"
+        )
+    return row
+
+
+def _enrich_plan(store: Store, row: Row, *, as_of: str) -> Row:
+    row = dict(row)
+    row["subject_label"] = (
+        row["specimen_code"]
+        if row["subject_kind"] == "specimen"
+        else f"{row['species_code']}@{row['tank_code']}"
+    )
+    row["overdue"] = row["status"] != "resolved" and str(row["due_on"]) < as_of
+    row["days_overdue"] = (
+        days_between(str(row["due_on"]), as_of) if row["overdue"] else 0
+    )
+    return row
+
+
+def get_action_plan(store: Store, code: str, *, as_of: str | None = None) -> Row:
+    return _enrich_plan(
+        store, _plan_row(store, code), as_of=date_or_today(as_of, "as_of")
+    )
+
+
+def list_action_plans(
+    store: Store,
+    *,
+    status: str | None = None,
+    owner_code: str | None = None,
+    overdue_only: bool = False,
+    as_of: str | None = None,
+) -> list[Row]:
+    day = date_or_today(as_of, "as_of")
+    clauses: list[str] = []
+    params: list[object] = []
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(validate_choice(status, PLAN_STATUSES, "status"))
+    if owner_code is not None:
+        clauses.append("owner_code = ?")
+        params.append(validate_code(owner_code, "owner code"))
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    rows = store.all(
+        f"SELECT * FROM welfare_action_plans {where}"  # noqa: S608
+        " ORDER BY due_on, code",
+        tuple(params),
+    )
+    plans = [_enrich_plan(store, row, as_of=day) for row in rows]
+    if overdue_only:
+        plans = [plan for plan in plans if plan["overdue"]]
+    return plans
+
+
+def assign_action_plan(store: Store, actor: str, code: str, *, owner_code: str) -> Row:
+    plan = _plan_row(store, code)
+    if plan["status"] == "resolved":
+        raise ConflictError(
+            f"plan {plan['code']} is resolved", code="invalid_transition"
+        )
+    owner = keepers.require_active_keeper(store, owner_code, "own a welfare plan")
+    with store.mutate(actor) as conn:
+        conn.execute(
+            "UPDATE welfare_action_plans SET owner_code = ?,"
+            " updated_at = ? WHERE code = ?",
+            (owner["code"], now_iso(), plan["code"]),
+        )
+        store.audit(
+            conn, actor, "assign", "welfare_action_plan", plan["code"], owner["code"]
+        )
+    return get_action_plan(store, plan["code"])
+
+
+def set_action_plan_status(
+    store: Store,
+    actor: str,
+    code: str,
+    *,
+    status: str,
+    outcome: str = "",
+    reason: str = "",
+    on: str | None = None,
+) -> Row:
+    """Walk a plan open -> in-progress -> resolved, or escalate it.
+
+    Resolving needs a recorded outcome and must pass through
+    in-progress (an escalated plan returns to in-progress first);
+    escalating needs a reason.
+    """
+    plan = _plan_row(store, code)
+    status = validate_choice(status, PLAN_STATUSES, "status")
+    current = str(plan["status"])
+    if status not in PLAN_TRANSITIONS[current]:
+        raise ConflictError(
+            f"plan {plan['code']} cannot go from {current} to {status}",
+            code="invalid_transition",
+        )
+    outcome = optional_text(outcome, "outcome", max_len=1000)
+    reason = optional_text(reason, "reason", max_len=1000)
+    if status == "resolved" and not outcome:
+        raise ValidationError(
+            "resolving a welfare plan needs an outcome", code="outcome_required"
+        )
+    if status == "escalated" and not reason:
+        raise ValidationError(
+            "escalating a welfare plan needs a reason", code="reason_required"
+        )
+    day = date_or_today(on, "on")
+    if day < str(plan["opened_on"]):
+        raise ValidationError(
+            "plan status cannot predate the plan opening", code="date_order"
+        )
+    with store.mutate(actor) as conn:
+        conn.execute(
+            "UPDATE welfare_action_plans SET status = ?,"
+            " outcome = CASE WHEN ? != '' THEN ? ELSE outcome END,"
+            " status_reason = CASE WHEN ? != '' THEN ?"
+            " ELSE status_reason END,"
+            " resolved_on = CASE WHEN ? = 'resolved' THEN ?"
+            " ELSE resolved_on END,"
+            " escalation_count = escalation_count"
+            " + CASE WHEN ? = 'escalated' THEN 1 ELSE 0 END,"
+            " updated_at = ? WHERE code = ?",
+            (
+                status,
+                outcome,
+                outcome,
+                reason,
+                reason,
+                status,
+                day,
+                status,
+                now_iso(),
+                plan["code"],
+            ),
+        )
+        store.audit(
+            conn,
+            actor,
+            f"status:{status}",
+            "welfare_action_plan",
+            plan["code"],
+            outcome or reason,
+        )
+    return get_action_plan(store, plan["code"], as_of=day)
+
+
+def _latest_indicator_assessments(store: Store) -> list[Row]:
+    """Latest non-superseded assessment per subject."""
+    rows = store.all(
+        "SELECT a.* FROM welfare_indicator_assessments a"
+        " WHERE NOT EXISTS (SELECT 1 FROM welfare_indicator_assessments s"
+        "                   WHERE s.supersedes_code = a.code)"
+        " ORDER BY a.assessed_on, a.created_at, a.code"
+    )
+    latest: dict[tuple[object, ...], Row] = {}
+    for row in rows:
+        latest[_subject_key(row)] = row
+    return list(latest.values())
+
+
+def welfare_due(store: Store, *, as_of: str | None = None) -> list[Row]:
+    """Overdue plans plus subjects whose re-assessment is due.
+
+    A live specimen covered by an active species profile is due
+    when its latest indicator assessment is older than the profile
+    interval (or it has never been assessed and the interval since
+    acquisition has elapsed). A previously assessed group cohort is
+    due on the same rule under its assessment's profile.
+    """
+    day = date_or_today(as_of, "as_of")
+    due: list[Row] = []
+    for plan in list_action_plans(store, as_of=day):
+        if plan["status"] != "resolved" and str(plan["due_on"]) <= day:
+            due.append(
+                {
+                    "code": plan["code"],
+                    "kind": "overdue-plan" if plan["overdue"] else "plan-due",
+                    "subject_label": plan["subject_label"],
+                    "due_on": plan["due_on"],
+                    "days_overdue": plan["days_overdue"],
+                    "detail": f"plan {plan['status']}, owner {plan['owner_code']}",
+                }
+            )
+    latest = {_subject_key(row): row for row in _latest_indicator_assessments(store)}
+    specimens_due = store.all(
+        "SELECT sp.code AS specimen_code, sp.species_code,"
+        " sp.acquired_on, p.code AS profile_code,"
+        " p.assessment_interval_days AS interval_days"
+        " FROM specimens sp"
+        " JOIN welfare_profiles p ON p.species_code = sp.species_code"
+        " AND p.status = 'active'"
+        " WHERE sp.status IN ('resident', 'quarantine') ORDER BY sp.code"
+    )
+    for row in specimens_due:
+        last = latest.get(("specimen", row["specimen_code"], None, None))
+        base = str(last["assessed_on"]) if last else str(row["acquired_on"])
+        due_on = add_days(base, int(row["interval_days"]))
+        if due_on <= day:
+            due.append(
+                {
+                    "code": row["specimen_code"],
+                    "kind": "assessment-due" if last else "never-assessed",
+                    "subject_label": row["specimen_code"],
+                    "due_on": due_on,
+                    "days_overdue": max(0, days_between(due_on, day)),
+                    "detail": f"profile {row['profile_code']},"
+                    f" last assessed {last['assessed_on'] if last else 'never'}",
+                }
+            )
+    for row in latest.values():
+        if row["subject_kind"] != "group":
+            continue
+        profile = store.one(
+            "SELECT * FROM welfare_profiles WHERE code = ? AND status = 'active'",
+            (row["profile_code"],),
+        )
+        if profile is None:
+            continue
+        due_on = add_days(
+            str(row["assessed_on"]), int(profile["assessment_interval_days"])
+        )
+        if due_on <= day:
+            label = f"{row['species_code']}@{row['tank_code']}"
+            due.append(
+                {
+                    "code": label,
+                    "kind": "assessment-due",
+                    "subject_label": label,
+                    "due_on": due_on,
+                    "days_overdue": max(0, days_between(due_on, day)),
+                    "detail": f"profile {profile['code']},"
+                    f" last assessed {row['assessed_on']}",
+                }
+            )
+    due.sort(key=lambda item: (str(item["due_on"]), str(item["code"])))
+    return due
+
+
+def indicator_report(store: Store, *, as_of: str | None = None) -> Row:
+    """Bands by tank/exhibit, overdue plans and assessment coverage."""
+    day = date_or_today(as_of, "as_of")
+    latest = _latest_indicator_assessments(store)
+    by_tank: dict[str, dict[str, int]] = {}
+    by_exhibit: dict[str, dict[str, int]] = {}
+    bands: dict[str, int] = {band: 0 for band in BANDS}
+    for row in latest:
+        bands[str(row["band"])] += 1
+        if row["subject_kind"] == "specimen":
+            place = store.one(
+                "SELECT sp.tank_code, t.exhibit_code FROM specimens sp"
+                " LEFT JOIN tanks t ON t.code = sp.tank_code"
+                " WHERE sp.code = ?",
+                (row["specimen_code"],),
+            )
+        else:
+            place = store.one(
+                "SELECT code AS tank_code, exhibit_code FROM tanks WHERE code = ?",
+                (row["tank_code"],),
+            )
+        tank_code = str(place["tank_code"]) if place and place["tank_code"] else "-"
+        exhibit_code = (
+            str(place["exhibit_code"]) if place and place["exhibit_code"] else "-"
+        )
+        for rollup, key in ((by_tank, tank_code), (by_exhibit, exhibit_code)):
+            bucket = rollup.setdefault(key, {band: 0 for band in BANDS})
+            bucket[str(row["band"])] += 1
+    plans = list_action_plans(store, as_of=day)
+    overdue_plans = [plan for plan in plans if plan["overdue"]]
+    live = store.all(
+        "SELECT sp.code, sp.species_code FROM specimens sp"
+        " WHERE sp.status IN ('resident', 'quarantine')"
+    )
+    profile_by_species = {
+        str(row["species_code"]): row
+        for row in store.all(
+            "SELECT * FROM welfare_profiles WHERE status = 'active'"
+            " AND species_code IS NOT NULL"
+        )
+    }
+    latest_by_specimen = {
+        str(row["specimen_code"]): row
+        for row in latest
+        if row["subject_kind"] == "specimen"
+    }
+    covered = 0
+    current = 0
+    for specimen in live:
+        profile = profile_by_species.get(str(specimen["species_code"]))
+        if profile is None:
+            continue
+        covered += 1
+        last = latest_by_specimen.get(str(specimen["code"]))
+        if (
+            last is not None
+            and add_days(
+                str(last["assessed_on"]), int(profile["assessment_interval_days"])
+            )
+            > day
+        ):
+            current += 1
+    return {
+        "as_of": day,
+        "subjects_assessed": len(latest),
+        "bands": bands,
+        "bands_by_tank": by_tank,
+        "bands_by_exhibit": by_exhibit,
+        "plans_by_status": {
+            status: sum(1 for plan in plans if plan["status"] == status)
+            for status in PLAN_STATUSES
+        },
+        "overdue_plans": [plan["code"] for plan in overdue_plans],
+        "coverage": {
+            "live_specimens": len(live),
+            "with_active_profile": covered,
+            "assessed_within_interval": current,
+            "coverage_percent": percent(current, covered),
+        },
+        "due_count": len(welfare_due(store, as_of=day)),
     }

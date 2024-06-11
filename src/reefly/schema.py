@@ -5896,4 +5896,147 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        55,
+        """
+        CREATE TABLE welfare_profiles (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            species_code TEXT REFERENCES species (code),
+            group_label TEXT NOT NULL DEFAULT '',
+            assessment_interval_days INTEGER NOT NULL DEFAULT 30
+                CHECK (assessment_interval_days BETWEEN 1 AND 365),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            status_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((species_code IS NOT NULL AND group_label = '')
+                   OR (species_code IS NULL AND group_label != ''))
+        );
+        CREATE INDEX welfare_profiles_species_idx
+            ON welfare_profiles (species_code, status);
+        CREATE TABLE welfare_profile_indicators (
+            profile_code TEXT NOT NULL
+                REFERENCES welfare_profiles (code),
+            indicator TEXT NOT NULL
+                CHECK (indicator IN ('body-condition', 'behaviour',
+                                     'appetite',
+                                     'social-interaction',
+                                     'environment-use')),
+            weight REAL NOT NULL CHECK (weight > 0 AND weight <= 10),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (profile_code, indicator)
+        );
+        CREATE TABLE welfare_indicator_assessments (
+            code TEXT PRIMARY KEY,
+            profile_code TEXT NOT NULL
+                REFERENCES welfare_profiles (code),
+            subject_kind TEXT NOT NULL
+                CHECK (subject_kind IN ('specimen', 'group')),
+            specimen_code TEXT REFERENCES specimens (code),
+            species_code TEXT REFERENCES species (code),
+            tank_code TEXT REFERENCES tanks (code),
+            assessed_on TEXT NOT NULL,
+            assessor_code TEXT NOT NULL REFERENCES keepers (code),
+            body_condition INTEGER NOT NULL
+                CHECK (body_condition BETWEEN 1 AND 5),
+            behaviour INTEGER NOT NULL
+                CHECK (behaviour BETWEEN 1 AND 5),
+            appetite INTEGER NOT NULL
+                CHECK (appetite BETWEEN 1 AND 5),
+            social_interaction INTEGER NOT NULL
+                CHECK (social_interaction BETWEEN 1 AND 5),
+            environment_use INTEGER NOT NULL
+                CHECK (environment_use BETWEEN 1 AND 5),
+            weighted_score REAL NOT NULL
+                CHECK (weighted_score BETWEEN 1 AND 5),
+            band TEXT NOT NULL
+                CHECK (band IN ('good', 'watch', 'concern',
+                                'critical')),
+            supersedes_code TEXT
+                REFERENCES welfare_indicator_assessments (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((subject_kind = 'specimen'
+                    AND specimen_code IS NOT NULL
+                    AND species_code IS NULL AND tank_code IS NULL)
+                   OR (subject_kind = 'group'
+                       AND specimen_code IS NULL
+                       AND species_code IS NOT NULL
+                       AND tank_code IS NOT NULL)),
+            CHECK (supersedes_code IS NULL
+                   OR supersedes_code != code),
+            CHECK ((band = 'good' AND weighted_score >= 4.2)
+                   OR (band = 'watch' AND weighted_score >= 3.4
+                       AND weighted_score < 4.2)
+                   OR (band = 'concern' AND weighted_score >= 2.6)
+                   OR (band = 'critical'
+                       AND weighted_score < 3.4))
+        );
+        CREATE INDEX welfare_indicator_subject_idx
+            ON welfare_indicator_assessments
+               (subject_kind, specimen_code, species_code,
+                tank_code, assessed_on);
+        CREATE INDEX welfare_indicator_band_idx
+            ON welfare_indicator_assessments (band, assessed_on);
+        CREATE UNIQUE INDEX welfare_indicator_superseder_idx
+            ON welfare_indicator_assessments (supersedes_code)
+            WHERE supersedes_code IS NOT NULL;
+        CREATE TABLE welfare_action_plans (
+            code TEXT PRIMARY KEY,
+            assessment_code TEXT NOT NULL
+                REFERENCES welfare_indicator_assessments (code),
+            last_assessment_code TEXT NOT NULL
+                REFERENCES welfare_indicator_assessments (code),
+            subject_kind TEXT NOT NULL
+                CHECK (subject_kind IN ('specimen', 'group')),
+            specimen_code TEXT REFERENCES specimens (code),
+            species_code TEXT REFERENCES species (code),
+            tank_code TEXT REFERENCES tanks (code),
+            owner_code TEXT NOT NULL REFERENCES keepers (code),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'in-progress', 'resolved',
+                                  'escalated')),
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            required_actions TEXT NOT NULL,
+            outcome TEXT NOT NULL DEFAULT '',
+            status_reason TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            escalation_count INTEGER NOT NULL DEFAULT 0
+                CHECK (escalation_count >= 0),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((subject_kind = 'specimen'
+                    AND specimen_code IS NOT NULL
+                    AND species_code IS NULL AND tank_code IS NULL)
+                   OR (subject_kind = 'group'
+                       AND specimen_code IS NULL
+                       AND species_code IS NOT NULL
+                       AND tank_code IS NOT NULL)),
+            CHECK (due_on >= opened_on),
+            CHECK (status != 'resolved'
+                   OR (outcome != '' AND resolved_on IS NOT NULL)),
+            CHECK (status = 'resolved' OR resolved_on IS NULL)
+        );
+        CREATE UNIQUE INDEX welfare_plan_open_subject_idx
+            ON welfare_action_plans (
+                subject_kind,
+                COALESCE(specimen_code, ''),
+                COALESCE(species_code, ''),
+                COALESCE(tank_code, ''))
+            WHERE status IN ('open', 'in-progress', 'escalated');
+        CREATE INDEX welfare_plan_status_idx
+            ON welfare_action_plans (status, due_on);
+        CREATE INDEX welfare_plan_owner_idx
+            ON welfare_action_plans (owner_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
