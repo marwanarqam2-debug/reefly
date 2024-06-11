@@ -544,3 +544,12 @@ for lateness, damage or loss up to the deposit cap. Quiet
 sessions refuse to overlap events, experience sessions or each
 other in the same place, and assistance requests move through an
 assigned-keeper state machine to a recorded outcome.
+
+## Operations health
+
+`doctor.py` is the read-only examination behind `reefly doctor`:
+integrity, foreign keys, schema currency, 0600 file permissions,
+audit-trail growth, domain invariants and overdue operational
+counts, each pass/warn/fail, exiting 1 when any check fails. The
+store refuses a freshly created database whose 0600 chmod fails
+or does not verify, instead of silently leaving it world-readable.

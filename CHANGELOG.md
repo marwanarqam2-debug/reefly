@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.62.0
+
+- Operations health (no schema migration): new `doctor` command
+  (97 top-level) runs a read-only examination -- SQLite
+  integrity and foreign-key checks, schema version against the
+  latest migration, database file permissions (0600, with WAL
+  sidecars warned on), audit-trail presence and growth, the
+  cross-entity domain invariants, and cheap overdue counts for
+  access-equipment loans, assistance requests, keeper tasks,
+  quarantine observations past their window and open welfare
+  actions. Each check reports pass/warn/fail with a detail line;
+  overdue work and an empty audit trail warn, while a failed
+  integrity, foreign-key, schema, permission or invariant check
+  fails the examination and exits 1 with the full report still
+  printed (`--json` supported, `--as-of` for the overdue counts).
+- Verified defect fix: creating a database used to swallow
+  `OSError` from the `chmod 0600`, silently leaving the file
+  world-readable. The store now refuses a fresh database whose
+  permissions cannot be restricted -- or do not verify as 0600
+  afterwards -- with a typed `db_permissions` error (POSIX-mode
+  verification skipped on Windows), covered by regression tests
+  that monkeypatch `os.chmod` to fail and to no-op.
+
 ## 0.61.0
 
 - Guest accessibility (schema migration 54): loanable equipment

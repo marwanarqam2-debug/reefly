@@ -446,6 +446,7 @@ reefly access assistance AS-1 --guest-name Jo --kind mobility --needed-on 2026-0
 reefly access assign AS-1 --keeper EVE
 reefly access due
 reefly access report
+reefly doctor
 reefly digest today
 reefly digest week --days 7
 reefly health
