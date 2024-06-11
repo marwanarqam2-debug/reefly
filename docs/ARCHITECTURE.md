@@ -553,3 +553,16 @@ audit-trail growth, domain invariants and overdue operational
 counts, each pass/warn/fail, exiting 1 when any check fails. The
 store refuses a freshly created database whose 0600 chmod fails
 or does not verify, instead of silently leaving it world-readable.
+
+## Welfare indicator programme
+
+Migration 55 deepens `welfare.py` with scheduled indicator
+profiles per species or species group: weighted body-condition,
+behaviour, appetite, social-interaction and environment-use
+scores for a specimen or a species cohort in a tank, banded
+good/watch/concern/critical (any indicator at 1 caps at
+concern). Assessments are immutable and corrected by
+superseding; a concern/critical band opens the subject's single
+live action plan, which later poor assessments extend or
+escalate instead of duplicating, and which resolves only from
+in-progress with a recorded outcome.

@@ -446,6 +446,11 @@ reefly access assistance AS-1 --guest-name Jo --kind mobility --needed-on 2026-0
 reefly access assign AS-1 --keeper EVE
 reefly access due
 reefly access report
+reefly welfare profile-create CLOWN-W --name "Clownfish welfare" --species CLOWN --weights appetite=2
+reefly welfare indicator-assess WA-1 --profile CLOWN-W --assessor ANA --specimen CLOWNS-1 --body-condition 4 --behaviour 4 --appetite 4 --social-interaction 4 --environment-use 4
+reefly welfare plan-list --overdue
+reefly welfare due
+reefly welfare report
 reefly doctor
 reefly digest today
 reefly digest week --days 7

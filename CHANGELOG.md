@@ -3,6 +3,36 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.63.0
+
+- Animal welfare indicator programme (schema migration 55),
+  deepening the existing five-domain welfare module: indicator
+  profiles cover one species or a named species group (one active
+  profile per species/group) and fix weights for body condition,
+  behaviour, appetite, social interaction and environment use
+  plus a re-assessment interval (default 30 days). Assessments
+  score a specimen or a species cohort in one tank 1-5 per
+  indicator by an active keeper; the weighted score bands
+  good/watch/concern/critical, with any indicator at 1 capping
+  the band at concern so a collapsed indicator cannot average
+  away. Assessments are immutable -- corrections supersede the
+  original, which stays on record. A concern/critical band
+  automatically opens the subject's action plan (owner keeper,
+  due in 14 days for concern, 7 for critical, required actions
+  derived from the low indicators); there is only ever one live
+  plan per subject, so a further poor assessment extends its
+  required actions and a critical one escalates it and pulls the
+  due date in. Plans walk open -> in-progress -> resolved
+  (outcome required) with an escalated exit that returns to
+  in-progress, and can be reassigned to another active keeper.
+  `welfare due` surfaces overdue plans, specimens past their
+  profile interval and never-assessed specimens; `welfare
+  report` gains an indicator section rolling bands up by tank
+  and exhibit with overdue plans and assessment coverage.
+  Import/validate gained welfare invariants (profile indicators
+  and scope, assessment band/subject/supersede chain, plan
+  singularity and outcome). No new top-level command (97).
+
 ## 0.62.0
 
 - Operations health (no schema migration): new `doctor` command
