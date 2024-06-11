@@ -182,6 +182,69 @@ def register(sub: SubParsers) -> None:
         cmd.add_argument("action_id", type=int)
         cmd.add_argument("--on")
         cmd.add_argument("--notes", default="")
+    profile = welfare_sub.add_parser("profile-create")
+    profile.add_argument("code")
+    profile.add_argument("--name", required=True)
+    profile.add_argument("--species")
+    profile.add_argument("--group-label", default="")
+    profile.add_argument("--weights")
+    profile.add_argument("--interval-days", type=int, default=30)
+    profile.add_argument("--notes", default="")
+    profiles = welfare_sub.add_parser("profile-list")
+    profiles.add_argument("--status")
+    profiles.add_argument("--species")
+    profile_show = welfare_sub.add_parser("profile-show")
+    profile_show.add_argument("code")
+    profile_retire = welfare_sub.add_parser("profile-retire")
+    profile_retire.add_argument("code")
+    profile_retire.add_argument("--reason", default="")
+    indicator = welfare_sub.add_parser("indicator-assess")
+    indicator.add_argument("code")
+    indicator.add_argument("--profile", required=True)
+    indicator.add_argument("--assessor", required=True)
+    indicator.add_argument("--specimen")
+    indicator.add_argument("--species")
+    indicator.add_argument("--tank")
+    indicator.add_argument("--body-condition", type=int, required=True)
+    indicator.add_argument("--behaviour", type=int, required=True)
+    indicator.add_argument("--appetite", type=int, required=True)
+    indicator.add_argument("--social-interaction", type=int, required=True)
+    indicator.add_argument("--environment-use", type=int, required=True)
+    indicator.add_argument("--on")
+    indicator.add_argument("--supersedes")
+    indicator.add_argument("--plan-owner")
+    indicator.add_argument("--plan-due-days", type=int)
+    indicator.add_argument("--required-actions", default="")
+    indicator.add_argument("--notes", default="")
+    indicator_list = welfare_sub.add_parser("indicator-assessments")
+    indicator_list.add_argument("--profile")
+    indicator_list.add_argument("--specimen")
+    indicator_list.add_argument("--band")
+    indicator_list.add_argument(
+        "--current-only", action="store_true", dest="current_only"
+    )
+    indicator_list.add_argument("--limit", type=int, default=100)
+    indicator_show = welfare_sub.add_parser("indicator-show")
+    indicator_show.add_argument("code")
+    plans = welfare_sub.add_parser("plan-list")
+    plans.add_argument("--status")
+    plans.add_argument("--owner")
+    plans.add_argument("--overdue", action="store_true", dest="overdue_only")
+    plans.add_argument("--as-of")
+    plan_show = welfare_sub.add_parser("plan-show")
+    plan_show.add_argument("code")
+    plan_show.add_argument("--as-of")
+    plan_status = welfare_sub.add_parser("plan-status")
+    plan_status.add_argument("code")
+    plan_status.add_argument("--status", required=True)
+    plan_status.add_argument("--outcome", default="")
+    plan_status.add_argument("--reason", default="")
+    plan_status.add_argument("--on")
+    plan_assign = welfare_sub.add_parser("plan-assign")
+    plan_assign.add_argument("code")
+    plan_assign.add_argument("--owner", required=True)
+    due = welfare_sub.add_parser("due")
+    due.add_argument("--as-of")
     report = welfare_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=30)
@@ -579,6 +642,139 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     on=args.on,
                     notes=args.notes,
                 )
+            )
+        if args.action == "profile-create":
+            return _one(
+                welfare.create_profile(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    species_code=args.species,
+                    group_label=args.group_label,
+                    weights=args.weights,
+                    assessment_interval_days=args.interval_days,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "profile-list":
+            return _rows(
+                welfare.list_profiles(
+                    store, status=args.status, species_code=args.species
+                ),
+                [
+                    ("code", "CODE"),
+                    ("name", "NAME"),
+                    ("species_code", "SPECIES"),
+                    ("group_label", "GROUP"),
+                    ("assessment_interval_days", "INTERVAL_D"),
+                    ("status", "STATUS"),
+                    ("assessments", "ASSESSMENTS"),
+                ],
+            )
+        if args.action == "profile-show":
+            return _one(welfare.get_profile(store, args.code))
+        if args.action == "profile-retire":
+            return _one(
+                welfare.retire_profile(store, actor, args.code, reason=args.reason)
+            )
+        if args.action == "indicator-assess":
+            return _one(
+                welfare.record_indicator_assessment(
+                    store,
+                    actor,
+                    code=args.code,
+                    profile_code=args.profile,
+                    assessor_code=args.assessor,
+                    body_condition=args.body_condition,
+                    behaviour=args.behaviour,
+                    appetite=args.appetite,
+                    social_interaction=args.social_interaction,
+                    environment_use=args.environment_use,
+                    subject_kind="group" if args.species or args.tank else "specimen",
+                    specimen_code=args.specimen,
+                    species_code=args.species,
+                    tank_code=args.tank,
+                    on=args.on,
+                    supersedes_code=args.supersedes,
+                    plan_owner_code=args.plan_owner,
+                    plan_due_days=args.plan_due_days,
+                    required_actions=args.required_actions,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "indicator-assessments":
+            return _rows(
+                welfare.list_indicator_assessments(
+                    store,
+                    profile_code=args.profile,
+                    specimen_code=args.specimen,
+                    band=args.band,
+                    include_superseded=not args.current_only,
+                    limit=args.limit,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("profile_code", "PROFILE"),
+                    ("subject_label", "SUBJECT"),
+                    ("assessed_on", "ON"),
+                    ("assessor_code", "ASSESSOR"),
+                    ("weighted_score", "SCORE"),
+                    ("band", "BAND"),
+                    ("superseded_by_code", "SUPERSEDED_BY"),
+                ],
+            )
+        if args.action == "indicator-show":
+            return _one(welfare.get_indicator_assessment(store, args.code))
+        if args.action == "plan-list":
+            return _rows(
+                welfare.list_action_plans(
+                    store,
+                    status=args.status,
+                    owner_code=args.owner,
+                    overdue_only=args.overdue_only,
+                    as_of=args.as_of,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("subject_label", "SUBJECT"),
+                    ("owner_code", "OWNER"),
+                    ("status", "STATUS"),
+                    ("due_on", "DUE"),
+                    ("overdue", "OVERDUE"),
+                ],
+            )
+        if args.action == "plan-show":
+            return _one(welfare.get_action_plan(store, args.code, as_of=args.as_of))
+        if args.action == "plan-status":
+            return _one(
+                welfare.set_action_plan_status(
+                    store,
+                    actor,
+                    args.code,
+                    status=args.status,
+                    outcome=args.outcome,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "plan-assign":
+            return _one(
+                welfare.assign_action_plan(
+                    store, actor, args.code, owner_code=args.owner
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                welfare.welfare_due(store, as_of=args.as_of),
+                [
+                    ("code", "CODE"),
+                    ("kind", "KIND"),
+                    ("subject_label", "SUBJECT"),
+                    ("due_on", "DUE"),
+                    ("days_overdue", "DAYS_OVERDUE"),
+                    ("detail", "DETAIL"),
+                ],
             )
         if args.action == "report":
             return _one(welfare.welfare_report(store, as_of=args.as_of, days=args.days))

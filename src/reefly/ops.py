@@ -2294,6 +2294,86 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "welfare profile indicators and scope",
+        """
+        SELECT 'welfare profile ' || p.code || ' does not carry'
+            || ' exactly the five indicators or one scope'
+        FROM welfare_profiles p
+        WHERE (SELECT COUNT(*) FROM welfare_profile_indicators i
+               WHERE i.profile_code = p.code) != 5
+           OR (p.species_code IS NULL) = (p.group_label = '')
+           OR (p.status = 'active' AND EXISTS (
+               SELECT 1 FROM welfare_profiles q
+               WHERE q.code != p.code AND q.status = 'active'
+                 AND ((p.species_code IS NOT NULL
+                       AND q.species_code = p.species_code)
+                      OR (p.group_label != ''
+                          AND lower(q.group_label)
+                              = lower(p.group_label)))))
+        """,
+    ),
+    (
+        "welfare indicator assessment band and subject",
+        """
+        SELECT 'indicator assessment ' || a.code || ' band '
+            || a.band || ' disagrees with score '
+            || a.weighted_score || ' or its profile species'
+        FROM welfare_indicator_assessments a
+        JOIN welfare_profiles p ON p.code = a.profile_code
+        LEFT JOIN specimens sp ON sp.code = a.specimen_code
+        WHERE (a.band = 'good' AND (a.weighted_score < 4.2
+               OR min(a.body_condition, a.behaviour, a.appetite,
+                      a.social_interaction, a.environment_use) <= 1))
+           OR (a.band = 'watch' AND (a.weighted_score < 3.4
+               OR a.weighted_score >= 4.2
+               OR min(a.body_condition, a.behaviour, a.appetite,
+                      a.social_interaction, a.environment_use) <= 1))
+           OR (a.band = 'concern' AND a.weighted_score < 2.6)
+           OR (a.band = 'critical' AND a.weighted_score >= 2.6)
+           OR (p.species_code IS NOT NULL
+               AND p.species_code != COALESCE(sp.species_code,
+                                              a.species_code))
+           OR (a.supersedes_code IS NOT NULL AND NOT EXISTS (
+               SELECT 1 FROM welfare_indicator_assessments o
+               WHERE o.code = a.supersedes_code
+                 AND o.profile_code = a.profile_code
+                 AND o.subject_kind = a.subject_kind
+                 AND COALESCE(o.specimen_code, '')
+                     = COALESCE(a.specimen_code, '')
+                 AND COALESCE(o.species_code, '')
+                     = COALESCE(a.species_code, '')
+                 AND COALESCE(o.tank_code, '')
+                     = COALESCE(a.tank_code, '')
+                 AND o.assessed_on <= a.assessed_on))
+        """,
+    ),
+    (
+        "welfare action plan singularity and outcome",
+        """
+        SELECT 'welfare plan ' || code || ' is ' || status
+            || ' without its outcome, or duplicates a live plan'
+        FROM welfare_action_plans
+        WHERE (status = 'resolved'
+               AND (outcome = '' OR resolved_on IS NULL))
+           OR (status != 'resolved' AND resolved_on IS NOT NULL)
+           OR (status IN ('open', 'in-progress', 'escalated')
+               AND (SELECT COUNT(*) FROM welfare_action_plans q
+                    WHERE q.subject_kind
+                          = welfare_action_plans.subject_kind
+                      AND COALESCE(q.specimen_code, '')
+                          = COALESCE(
+                              welfare_action_plans.specimen_code, '')
+                      AND COALESCE(q.species_code, '')
+                          = COALESCE(
+                              welfare_action_plans.species_code, '')
+                      AND COALESCE(q.tank_code, '')
+                          = COALESCE(
+                              welfare_action_plans.tank_code, '')
+                      AND q.status IN ('open', 'in-progress',
+                                       'escalated')) > 1)
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status
