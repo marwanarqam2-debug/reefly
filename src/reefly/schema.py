@@ -6039,4 +6039,77 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        56,
+        """
+        CREATE TABLE mortality_reviews (
+            code TEXT PRIMARY KEY,
+            mortality_id INTEGER NOT NULL UNIQUE
+                REFERENCES mortality_records (id),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            tank_code TEXT REFERENCES tanks (code),
+            reviewer_code TEXT NOT NULL REFERENCES keepers (code),
+            classification TEXT NOT NULL
+                CHECK (classification IN ('expected', 'unexpected',
+                                          'suspicious',
+                                          'infectious-suspected')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'triaged', 'investigating',
+                                  'escalated', 'concluded')),
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            conservation_status TEXT NOT NULL,
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            cluster_deaths_14d INTEGER NOT NULL DEFAULT 0
+                CHECK (cluster_deaths_14d >= 0),
+            last_health_condition TEXT NOT NULL DEFAULT '',
+            active_treatments INTEGER NOT NULL DEFAULT 0
+                CHECK (active_treatments >= 0),
+            open_water_alerts INTEGER NOT NULL DEFAULT 0
+                CHECK (open_water_alerts >= 0),
+            necropsy_findings TEXT NOT NULL DEFAULT '',
+            necropsy_on TEXT,
+            necropsy_by TEXT REFERENCES keepers (code),
+            cause_category TEXT NOT NULL DEFAULT ''
+                CHECK (cause_category IN ('', 'disease',
+                                          'water-quality', 'trauma',
+                                          'aggression', 'senescence',
+                                          'nutrition', 'husbandry',
+                                          'unknown', 'other')),
+            findings TEXT NOT NULL DEFAULT '',
+            preventive_action TEXT NOT NULL DEFAULT '',
+            preventive_task_id INTEGER REFERENCES keeper_tasks (id),
+            concluded_on TEXT,
+            concluded_by TEXT REFERENCES keepers (code),
+            escalation_count INTEGER NOT NULL DEFAULT 0
+                CHECK (escalation_count >= 0),
+            escalation_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= opened_on),
+            CHECK ((status = 'concluded' AND concluded_on IS NOT NULL
+                    AND concluded_by IS NOT NULL
+                    AND cause_category != '' AND findings != '')
+                   OR (status != 'concluded'
+                       AND concluded_on IS NULL
+                       AND concluded_by IS NULL)),
+            CHECK ((necropsy_findings = '' AND necropsy_on IS NULL
+                    AND necropsy_by IS NULL)
+                   OR (necropsy_findings != ''
+                       AND necropsy_on IS NOT NULL
+                       AND necropsy_by IS NOT NULL))
+        );
+        CREATE INDEX mortality_reviews_status_idx
+            ON mortality_reviews (status, due_on);
+        CREATE INDEX mortality_reviews_species_idx
+            ON mortality_reviews (species_code, classification);
+        CREATE INDEX mortality_reviews_reviewer_idx
+            ON mortality_reviews (reviewer_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
