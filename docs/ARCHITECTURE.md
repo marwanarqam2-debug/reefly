@@ -566,3 +566,23 @@ superseding; a concern/critical band opens the subject's single
 live action plan, which later poor assessments extend or
 escalate instead of duplicating, and which resolves only from
 in-progress with a recorded outcome.
+
+## Mortality review
+
+`mortality.py` puts a case over each `mortality_records` row: one
+review per death, walking open -> triaged -> investigating ->
+concluded with an escalated detour. Classification
+(expected/unexpected/suspicious/infectious-suspected) has a floor set
+by the opening facts -- threatened species, a same-species cluster of
+three or more deaths inside fourteen days, or a death with neither
+cause nor necropsy -- and triage may raise it (pulling the deadline
+in) but never lower it. The case snapshots species, conservation
+status, tank, last health condition, active treatments, open water
+alerts and cluster size at opening. Suspicious/infectious cases,
+threatened species and cluster deaths cannot conclude without
+necropsy findings from a vet-tech, senior keeper or manager (which
+also fill the legacy necropsy field) and must be concluded by someone
+other than the reviewer; a suspicious case closed as cause-unknown
+needs a preventive action, which can spawn a keeper task in the same
+transaction. `mortality unreviewed` surfaces deaths with no case yet,
+with their classification floor, so the backlog cannot hide.

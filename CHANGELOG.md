@@ -3,6 +3,34 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.64.0
+
+- Mortality review (schema migration 56): a review case over each
+  mortality record, walking open -> triaged -> investigating ->
+  concluded with an escalated detour that pulls the deadline in.
+  Classification (expected/unexpected/suspicious/
+  infectious-suspected) carries a floor set by the opening facts --
+  threatened species, a same-species cluster of 3+ deaths inside 14
+  days, or a death with neither cause nor necropsy -- and triage may
+  raise it but never lower it; deadlines run 30/14/7/3 days by
+  classification. Opening snapshots species, conservation status,
+  tank, last health condition, active treatments, open water alerts
+  and cluster size. Suspicious/infectious cases, threatened species
+  and cluster deaths cannot conclude without necropsy findings by a
+  vet-tech, senior keeper or manager (synced back to the mortality
+  record) and must be concluded four-eyes by someone other than the
+  reviewer; a suspicious case closed as cause-unknown needs a
+  preventive action, which can spawn a keeper task for an owner with
+  a due date in the same transaction. `mortality unreviewed` lists
+  deaths with no case yet and their classification floor,
+  `mortality clusters` finds species losing 3+ animals in a window,
+  `mortality due` lists live cases at/past deadline, and
+  `mortality report` rolls up status, classification, cause,
+  necropsy rate, time to conclude and the unreviewed backlog.
+  Import/validate gained mortality-review invariants (snapshot
+  agreement, necropsy/four-eyes/preventive-action conclusion rules).
+  New `mortality` command (98 top-level).
+
 ## 0.63.0
 
 - Animal welfare indicator programme (schema migration 55),

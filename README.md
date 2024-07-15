@@ -451,6 +451,12 @@ reefly welfare indicator-assess WA-1 --profile CLOWN-W --assessor ANA --specimen
 reefly welfare plan-list --overdue
 reefly welfare due
 reefly welfare report
+reefly mortality unreviewed
+reefly mortality open MR-1 --mortality-id 1 --reviewer EVE
+reefly mortality triage MR-1
+reefly mortality due
+reefly mortality clusters
+reefly mortality report
 reefly doctor
 reefly digest today
 reefly digest week --days 7
