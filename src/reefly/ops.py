@@ -2374,6 +2374,41 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "mortality review conclusion and necropsy",
+        """
+        SELECT 'mortality review ' || r.code || ' is ' || r.status
+            || ' (' || r.classification || ', '
+            || r.conservation_status || ', cluster '
+            || r.cluster_deaths_14d || ') without the necropsy,'
+            || ' four-eyes conclusion or preventive action it needs,'
+            || ' or its snapshot disagrees with the death record'
+        FROM mortality_reviews r
+        JOIN mortality_records m ON m.id = r.mortality_id
+        JOIN specimens sp ON sp.code = r.specimen_code
+        WHERE sp.species_code != r.species_code
+           OR m.specimen_code != r.specimen_code
+           OR m.quantity != r.quantity
+           OR r.opened_on < m.died_on
+           OR (r.status = 'concluded'
+               AND (r.concluded_on < r.opened_on
+                    OR ((r.classification IN ('suspicious',
+                                               'infectious-suspected')
+                         OR r.conservation_status IN
+                            ('vulnerable', 'endangered',
+                             'critically-endangered',
+                             'extinct-in-wild')
+                         OR r.cluster_deaths_14d >= 3)
+                        AND (r.necropsy_findings = ''
+                             OR r.concluded_by = r.reviewer_code))
+                    OR (r.cause_category = 'unknown'
+                        AND r.classification IN
+                            ('suspicious', 'infectious-suspected')
+                        AND r.preventive_action = '')))
+           OR (r.preventive_task_id IS NOT NULL
+               AND r.preventive_action = '')
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status
