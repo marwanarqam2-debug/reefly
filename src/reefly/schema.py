@@ -6112,4 +6112,26 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        57,
+        """
+        ALTER TABLE water_alerts
+            ADD COLUMN assigned_keeper_code TEXT
+                REFERENCES keepers (code);
+        ALTER TABLE water_alerts
+            ADD COLUMN escalation_level INTEGER NOT NULL DEFAULT 0
+                CHECK (escalation_level BETWEEN 0 AND 3);
+        ALTER TABLE water_alerts
+            ADD COLUMN escalated_at TEXT;
+        ALTER TABLE water_alerts
+            ADD COLUMN escalation_reason TEXT NOT NULL DEFAULT '';
+        CREATE INDEX water_alerts_assignee_idx
+            ON water_alerts (assigned_keeper_code, status);
+        CREATE INDEX water_alerts_escalation_idx
+            ON water_alerts (escalation_level, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

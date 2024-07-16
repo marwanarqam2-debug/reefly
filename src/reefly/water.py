@@ -12,6 +12,18 @@ Each recorded test is checked two ways:
 Alerts are deduplicated while open (same tank, parameter and species),
 can be acknowledged by a keeper, and auto-resolve when a later test
 shows the parameter back in range. Manual resolution requires a note.
+
+Response is time-boxed. Each severity carries an acknowledgement and
+a resolution deadline in days from the alert date (critical: same
+day / two days; warning: two / seven days). An alert can be assigned
+to an active keeper -- only that keeper may then acknowledge it --
+and escalated up to three levels, manually with a reason, by the
+``escalate-overdue`` sweep when a deadline is breached, or
+automatically when a retest still finds the parameter out of range
+past its deadline. A critical alert escalated twice or more needs a
+senior assignee and a resolver other than its acknowledger. The
+report measures acknowledgement/resolution deadline compliance and
+median response times, so a tank that keeps breaching is visible.
 """
 
 from __future__ import annotations
@@ -21,8 +33,12 @@ from datetime import date, timedelta
 
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
+from reefly.keepers import require_active_keeper
 from reefly.store import Row, Store
 from reefly.values import (
+    add_days,
+    date_or_today,
+    days_between,
     now_iso,
     optional_text,
     parse_date,
@@ -30,6 +46,7 @@ from reefly.values import (
     validate_choice,
     validate_float,
     validate_int,
+    validate_text,
 )
 
 # parameter -> (column, physical min, physical max, unit)
@@ -63,6 +80,12 @@ MARINE_BANDS: dict[str, tuple[float, float, float, float]] = {
 }
 
 ALERT_STATUSES = ("open", "acknowledged", "resolved")
+# Response deadlines in days from the alert date, by severity.
+ACK_SLA_DAYS = {"critical": 0, "warning": 2}
+RESOLVE_SLA_DAYS = {"critical": 2, "warning": 7}
+MAX_ESCALATION_LEVEL = 3
+# Who may own a critical alert escalated to level 2 or beyond.
+ESCALATED_OWNER_ROLES = ("senior-keeper", "manager", "vet-tech")
 
 
 def _validate_readings(readings: dict[str, float | None]) -> dict[str, float]:
@@ -240,14 +263,25 @@ def record_test(
         candidates = _alert_candidates(store, tank, clean)
         auto_resolved = _auto_resolve(store, conn, tank, clean, candidates)
         created = 0
+        escalated = 0
         for parameter, value, severity, species_code, message in candidates:
-            existing = conn.execute(
-                "SELECT id FROM water_alerts WHERE tank_code = ?"
+            existing_row = conn.execute(
+                "SELECT * FROM water_alerts WHERE tank_code = ?"
                 " AND parameter = ? AND status IN ('open', 'acknowledged')"
                 " AND species_code IS ?",
                 (tank["code"], parameter, species_code),
             ).fetchone()
-            if existing:
+            if existing_row:
+                existing = dict(existing_row)
+                if _breached(existing, tested) and _escalate_row(
+                    store,
+                    conn,
+                    actor,
+                    existing,
+                    reason=f"still out of range on retest {tested}",
+                    on=tested,
+                ):
+                    escalated += 1
                 continue
             conn.execute(
                 "INSERT INTO water_alerts (test_id, tank_code, parameter,"
@@ -272,11 +306,12 @@ def record_test(
             "tank",
             str(tank["code"]),
             f"test #{test_id} on {tested}: {created} new alert(s),"
-            f" {auto_resolved} auto-resolved",
+            f" {auto_resolved} auto-resolved, {escalated} escalated",
         )
     row = store.one("SELECT * FROM water_tests WHERE id = ?", (test_id,)) or {}
     row["alerts_created"] = created
     row["alerts_auto_resolved"] = auto_resolved
+    row["alerts_escalated"] = escalated
     row["alerts"] = store.all(
         "SELECT * FROM water_alerts WHERE test_id = ? ORDER BY id", (test_id,)
     )
@@ -299,6 +334,7 @@ def list_alerts(
     tank_code: str | None = None,
     status: str | None = None,
     severity: str | None = None,
+    as_of: str | None = None,
 ) -> list[Row]:
     clauses: list[str] = []
     params: list[str] = []
@@ -315,7 +351,8 @@ def list_alerts(
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
     sql += " ORDER BY CASE severity WHEN 'critical' THEN 0 ELSE 1 END, id"
-    return store.all(sql, tuple(params))
+    reference = date_or_today(as_of, "as_of")
+    return [_decorate(row, reference) for row in store.all(sql, tuple(params))]
 
 
 def _get_alert(store: Store, alert_id: int) -> Row:
@@ -334,6 +371,14 @@ def acknowledge_alert(store: Store, actor: str, alert_id: int) -> Row:
             raise ConflictError(
                 f"alert {alert_id} is {alert['status']}",
                 code="invalid_transition",
+            )
+        assigned = alert.get("assigned_keeper_code")
+        if assigned and actor.strip().upper() != str(assigned).upper():
+            raise ConflictError(
+                f"alert {alert_id} is assigned to {assigned}; only the"
+                " assignee may acknowledge it (pass --actor"
+                f" {assigned} or reassign it first)",
+                code="alert_assigned",
             )
         conn.execute(
             "UPDATE water_alerts SET status = 'acknowledged',"
@@ -363,6 +408,19 @@ def resolve_alert(store: Store, actor: str, alert_id: int, *, resolution: str) -
         if alert["status"] == "resolved":
             raise ConflictError(
                 f"alert {alert_id} is already resolved", code="no_change"
+            )
+        if (
+            alert["severity"] == "critical"
+            and int(alert.get("escalation_level") or 0) >= 2
+            and alert.get("acknowledged_by")
+            and actor.strip().upper() == str(alert["acknowledged_by"]).upper()
+        ):
+            raise ConflictError(
+                f"alert {alert_id} is a critical alert escalated to"
+                f" level {alert['escalation_level']}; it must be"
+                " resolved by someone other than its acknowledger"
+                f" {alert['acknowledged_by']} (four eyes)",
+                code="four_eyes_required",
             )
         conn.execute(
             "UPDATE water_alerts SET status = 'resolved', resolved_by = ?,"
@@ -454,3 +512,276 @@ def due_tests(store: Store, *, on: str | None = None) -> list[Row]:
                 }
             )
     return due
+
+
+# -- alert response: assignment, deadlines, escalation ------------------------
+
+
+def _alert_date(alert: Row) -> str:
+    return str(alert["created_at"])[:10]
+
+
+def ack_due_on(alert: Row) -> str:
+    return add_days(_alert_date(alert), ACK_SLA_DAYS[str(alert["severity"])])
+
+
+def resolve_due_on(alert: Row) -> str:
+    return add_days(_alert_date(alert), RESOLVE_SLA_DAYS[str(alert["severity"])])
+
+
+def _breached(alert: Row, as_of: str) -> str | None:
+    """Which deadline a live alert has breached by ``as_of``, if any."""
+    if alert["status"] == "open" and as_of > ack_due_on(alert):
+        return "acknowledge"
+    if alert["status"] == "acknowledged" and as_of > resolve_due_on(alert):
+        return "resolve"
+    return None
+
+
+def _decorate(alert: Row, as_of: str) -> Row:
+    alert["ack_due_on"] = ack_due_on(alert)
+    alert["resolve_due_on"] = resolve_due_on(alert)
+    end = (
+        str(alert["resolved_at"])[:10]
+        if alert["status"] == "resolved" and alert.get("resolved_at")
+        else as_of
+    )
+    alert["days_open"] = max(0, days_between(_alert_date(alert), end))
+    breach = _breached(alert, as_of)
+    alert["sla_breach"] = breach
+    if breach == "acknowledge":
+        alert["days_overdue"] = days_between(ack_due_on(alert), as_of)
+    elif breach == "resolve":
+        alert["days_overdue"] = days_between(resolve_due_on(alert), as_of)
+    else:
+        alert["days_overdue"] = 0
+    return alert
+
+
+def _escalate_row(
+    store: Store,
+    conn: sqlite3.Connection,
+    actor: str,
+    alert: Row,
+    *,
+    reason: str,
+    on: str,
+) -> bool:
+    """Raise one live alert a level; False when already at the cap or
+    already escalated on/after ``on`` (one level per day at most)."""
+    level = int(alert.get("escalation_level") or 0)
+    if alert["status"] == "resolved" or level >= MAX_ESCALATION_LEVEL:
+        return False
+    last = alert.get("escalated_at")
+    if last and str(last)[:10] >= on:
+        return False
+    conn.execute(
+        "UPDATE water_alerts SET escalation_level = ?, escalated_at = ?,"
+        " escalation_reason = ? WHERE id = ?",
+        (level + 1, on, reason, alert["id"]),
+    )
+    store.audit(
+        conn,
+        actor,
+        "alert_escalate",
+        "tank",
+        str(alert["tank_code"]),
+        f"alert #{alert['id']} {alert['parameter']}"
+        f" escalated to level {level + 1}: {reason}",
+    )
+    return True
+
+
+def assign_alert(store: Store, actor: str, alert_id: int, *, keeper_code: str) -> Row:
+    """Give a live alert an owner; only they may acknowledge it."""
+    with store.mutate(actor) as conn:
+        alert = _get_alert(store, alert_id)
+        if alert["status"] == "resolved":
+            raise ConflictError(
+                f"alert {alert_id} is resolved; nothing to assign",
+                code="invalid_transition",
+            )
+        keeper = require_active_keeper(store, keeper_code, "own a water alert")
+        if (
+            alert["severity"] == "critical"
+            and int(alert.get("escalation_level") or 0) >= 2
+            and keeper["role"] not in ESCALATED_OWNER_ROLES
+        ):
+            raise ConflictError(
+                f"alert {alert_id} is critical and escalated to level"
+                f" {alert['escalation_level']}; its owner must be one"
+                f" of {', '.join(ESCALATED_OWNER_ROLES)}, not a"
+                f" {keeper['role']}",
+                code="escalation_senior_required",
+            )
+        previous = alert.get("assigned_keeper_code")
+        conn.execute(
+            "UPDATE water_alerts SET assigned_keeper_code = ? WHERE id = ?",
+            (keeper["code"], alert_id),
+        )
+        store.audit(
+            conn,
+            actor,
+            "alert_assign",
+            "tank",
+            str(alert["tank_code"]),
+            f"alert #{alert_id} {alert['parameter']} assigned to"
+            f" {keeper['code']}" + (f" (was {previous})" if previous else ""),
+        )
+    return _decorate(_get_alert(store, alert_id), today_iso())
+
+
+def escalate_alert(
+    store: Store,
+    actor: str,
+    alert_id: int,
+    *,
+    reason: str,
+    escalated_on: str | None = None,
+) -> Row:
+    reason = validate_text(reason, "reason", max_len=300)
+    on = date_or_today(escalated_on, "escalated_on")
+    with store.mutate(actor) as conn:
+        alert = _get_alert(store, alert_id)
+        if alert["status"] == "resolved":
+            raise ConflictError(
+                f"alert {alert_id} is resolved; escalation is over",
+                code="invalid_transition",
+            )
+        if int(alert.get("escalation_level") or 0) >= MAX_ESCALATION_LEVEL:
+            raise ConflictError(
+                f"alert {alert_id} is already at escalation level"
+                f" {MAX_ESCALATION_LEVEL}",
+                code="escalation_max",
+            )
+        if not _escalate_row(store, conn, actor, alert, reason=reason, on=on):
+            raise ConflictError(
+                f"alert {alert_id} was already escalated on"
+                f" {str(alert.get('escalated_at'))[:10]}; one level"
+                " per day at most",
+                code="escalation_too_soon",
+            )
+    return _decorate(_get_alert(store, alert_id), on)
+
+
+def escalate_overdue(
+    store: Store, actor: str, *, as_of: str | None = None
+) -> list[Row]:
+    """Sweep: escalate every live alert past its response deadline."""
+    reference = date_or_today(as_of, "as_of")
+    escalated: list[Row] = []
+    with store.mutate(actor) as conn:
+        live = store.all(
+            "SELECT * FROM water_alerts"
+            " WHERE status IN ('open', 'acknowledged') ORDER BY id"
+        )
+        for alert in live:
+            breach = _breached(alert, reference)
+            if breach is None:
+                continue
+            due = (
+                ack_due_on(alert) if breach == "acknowledge" else resolve_due_on(alert)
+            )
+            if _escalate_row(
+                store,
+                conn,
+                actor,
+                alert,
+                reason=f"{breach} deadline {due} breached" f" ({alert['severity']})",
+                on=reference,
+            ):
+                escalated.append(_get_alert(store, int(alert["id"])))
+    return [_decorate(row, reference) for row in escalated]
+
+
+def due_alerts(store: Store, *, as_of: str | None = None) -> list[Row]:
+    """Live alerts at or past their acknowledgement/resolve deadline."""
+    reference = date_or_today(as_of, "as_of")
+    rows = store.all(
+        "SELECT * FROM water_alerts"
+        " WHERE status IN ('open', 'acknowledged')"
+        " ORDER BY CASE severity WHEN 'critical' THEN 0 ELSE 1 END, id"
+    )
+    due = []
+    for row in rows:
+        decorated = _decorate(row, reference)
+        deadline = (
+            decorated["ack_due_on"]
+            if row["status"] == "open"
+            else decorated["resolve_due_on"]
+        )
+        if str(deadline) <= reference:
+            due.append(decorated)
+    return due
+
+
+def _median(values: list[int]) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[middle])
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def alert_report(store: Store, *, as_of: str | None = None) -> Row:
+    reference = date_or_today(as_of, "as_of")
+    alerts = store.all("SELECT * FROM water_alerts ORDER BY id")
+    by_status = {status: 0 for status in ALERT_STATUSES}
+    by_severity = {"warning": 0, "critical": 0}
+    live_by_parameter: dict[str, int] = {}
+    live_by_tank: dict[str, int] = {}
+    escalated_live = 0
+    unassigned_live = 0
+    breached_live = 0
+    ack_days: list[int] = []
+    ack_on_time = 0
+    resolve_days: list[int] = []
+    resolve_on_time = 0
+    for alert in alerts:
+        by_status[str(alert["status"])] += 1
+        by_severity[str(alert["severity"])] += 1
+        if alert["status"] in ("open", "acknowledged"):
+            parameter = str(alert["parameter"])
+            tank = str(alert["tank_code"])
+            live_by_parameter[parameter] = live_by_parameter.get(parameter, 0) + 1
+            live_by_tank[tank] = live_by_tank.get(tank, 0) + 1
+            if int(alert.get("escalation_level") or 0) > 0:
+                escalated_live += 1
+            if not alert.get("assigned_keeper_code"):
+                unassigned_live += 1
+            if _breached(alert, reference):
+                breached_live += 1
+        if alert.get("acknowledged_at"):
+            acked_on = str(alert["acknowledged_at"])[:10]
+            ack_days.append(days_between(_alert_date(alert), acked_on))
+            if acked_on <= ack_due_on(alert):
+                ack_on_time += 1
+        if alert["status"] == "resolved" and alert.get("resolved_at"):
+            resolved_on = str(alert["resolved_at"])[:10]
+            resolve_days.append(days_between(_alert_date(alert), resolved_on))
+            if resolved_on <= resolve_due_on(alert):
+                resolve_on_time += 1
+    return {
+        "as_of": reference,
+        "alerts": len(alerts),
+        "by_status": by_status,
+        "by_severity": by_severity,
+        "live": by_status["open"] + by_status["acknowledged"],
+        "live_by_parameter": live_by_parameter,
+        "live_by_tank": live_by_tank,
+        "escalated_live": escalated_live,
+        "unassigned_live": unassigned_live,
+        "breached_live": breached_live,
+        "ack_sla_percent": (
+            round(100.0 * ack_on_time / len(ack_days), 1) if ack_days else None
+        ),
+        "resolve_sla_percent": (
+            round(100.0 * resolve_on_time / len(resolve_days), 1)
+            if resolve_days
+            else None
+        ),
+        "median_days_to_ack": _median(ack_days),
+        "median_days_to_resolve": _median(resolve_days),
+    }
