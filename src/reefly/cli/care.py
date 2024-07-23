@@ -47,6 +47,19 @@ def register(sub: SubParsers) -> None:
     trend.add_argument("parameter")
     trend.add_argument("--days", type=int, default=30)
     water_sub.add_parser("due")
+    assign = water_sub.add_parser("assign")
+    assign.add_argument("alert_id", type=int)
+    assign.add_argument("--keeper", required=True)
+    escalate = water_sub.add_parser("escalate")
+    escalate.add_argument("alert_id", type=int)
+    escalate.add_argument("--reason", required=True)
+    escalate.add_argument("--escalated-on")
+    sweep = water_sub.add_parser("escalate-overdue")
+    sweep.add_argument("--as-of")
+    alert_due = water_sub.add_parser("alert-due")
+    alert_due.add_argument("--as-of")
+    alert_report = water_sub.add_parser("alert-report")
+    alert_report.add_argument("--as-of")
 
     feed = sub.add_parser("feed", help="feed stock")
     feed_sub = feed.add_subparsers(dest="action", required=True)
@@ -256,9 +269,59 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     ("severity", "SEVERITY"),
                     ("species_code", "SPECIES"),
                     ("status", "STATUS"),
+                    ("assigned_keeper_code", "ASSIGNEE"),
+                    ("escalation_level", "ESC"),
+                    ("ack_due_on", "ACK_DUE"),
+                    ("resolve_due_on", "RESOLVE_DUE"),
                     ("message", "MESSAGE"),
                 ],
             )
+        if args.action == "assign":
+            return _one(
+                water.assign_alert(store, actor, args.alert_id, keeper_code=args.keeper)
+            )
+        if args.action == "escalate":
+            return _one(
+                water.escalate_alert(
+                    store,
+                    actor,
+                    args.alert_id,
+                    reason=args.reason,
+                    escalated_on=args.escalated_on,
+                )
+            )
+        if args.action == "escalate-overdue":
+            return _rows(
+                water.escalate_overdue(store, actor, as_of=args.as_of),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("parameter", "PARAM"),
+                    ("severity", "SEVERITY"),
+                    ("status", "STATUS"),
+                    ("escalation_level", "ESC"),
+                    ("sla_breach", "BREACH"),
+                    ("days_overdue", "OVERDUE_DAYS"),
+                ],
+            )
+        if args.action == "alert-due":
+            return _rows(
+                water.due_alerts(store, as_of=args.as_of),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("parameter", "PARAM"),
+                    ("severity", "SEVERITY"),
+                    ("status", "STATUS"),
+                    ("assigned_keeper_code", "ASSIGNEE"),
+                    ("escalation_level", "ESC"),
+                    ("ack_due_on", "ACK_DUE"),
+                    ("resolve_due_on", "RESOLVE_DUE"),
+                    ("days_overdue", "OVERDUE_DAYS"),
+                ],
+            )
+        if args.action == "alert-report":
+            return _one(water.alert_report(store, as_of=args.as_of))
         if args.action == "ack":
             return _one(water.acknowledge_alert(store, actor, args.alert_id))
         if args.action == "resolve":

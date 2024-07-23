@@ -2409,6 +2409,19 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "water alert escalation state",
+        """
+        SELECT 'water alert ' || id || ' is ' || status
+            || ' at escalation level ' || escalation_level
+            || ' without the escalation record it needs, or a'
+            || ' resolved alert still carries an open escalation'
+        FROM water_alerts
+        WHERE (escalation_level > 0
+               AND (escalated_at IS NULL OR escalation_reason = ''))
+           OR (escalation_level = 0 AND escalated_at IS NOT NULL)
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status
