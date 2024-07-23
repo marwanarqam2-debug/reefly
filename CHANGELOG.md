@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.65.0
+
+- Water alert response (schema migration 57): alerts gain an
+  assigned keeper and an escalation level (0-3). Response deadlines
+  run from the alert date by severity -- critical: acknowledge the
+  same day, resolve within 2 days; warning: 2 and 7 days -- and are
+  computed from severity rather than stored. Only the assigned
+  keeper may acknowledge an assigned alert. Escalation rises one
+  level per day at most, manually with a reason, via the
+  `water escalate-overdue` sweep over breached deadlines, or
+  automatically when a retest still finds the parameter out of range
+  past its deadline (the retest result now reports
+  `alerts_escalated`). A critical alert escalated to level 2+ needs
+  a senior-keeper, manager or vet-tech owner and must be resolved
+  four-eyes by someone other than its acknowledger. Alert listings
+  carry ack/resolve due dates, breach kind and days overdue;
+  `water alert-due` lists live alerts at/past deadline and
+  `water alert-report` rolls up live alerts by parameter and tank,
+  escalated/unassigned/breached counts, acknowledgement and
+  resolution deadline compliance, and median response times.
+  Import/validate gained a water-alert escalation-state invariant.
+  No new top-level command (98).
+
 ## 0.64.0
 
 - Mortality review (schema migration 56): a review case over each

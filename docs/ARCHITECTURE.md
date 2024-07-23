@@ -586,3 +586,19 @@ other than the reviewer; a suspicious case closed as cause-unknown
 needs a preventive action, which can spawn a keeper task in the same
 transaction. `mortality unreviewed` surfaces deaths with no case yet,
 with their classification floor, so the backlog cannot hide.
+
+## Water alert response
+
+Migration 57 gives `water_alerts` an assignee and an escalation
+level (0-3). Response deadlines run from the alert date by severity
+(critical: acknowledge same day, resolve in two days; warning: two
+and seven days) and are computed, never stored, so they cannot drift
+from the severity. Only the assigned keeper may acknowledge an
+assigned alert. Escalation is one level per day at most and happens
+three ways: manually with a reason, through the `escalate-overdue`
+sweep over breached deadlines, or automatically when a retest still
+finds the parameter out of range past its deadline. A critical alert
+at level 2+ needs a senior-keeper/manager/vet-tech owner and a
+resolver other than its acknowledger. `water alert-due` lists live
+alerts at/past deadline and `water alert-report` measures deadline
+compliance and median acknowledgement/resolution times.
