@@ -186,6 +186,17 @@ def percent(part: float, whole: float) -> float:
     return round(100.0 * part / whole, 1)
 
 
+def median(values: list[int]) -> float | None:
+    """Median of a list of day counts; None when there is no data."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return float(ordered[middle])
+    return (ordered[middle - 1] + ordered[middle]) / 2
+
+
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 

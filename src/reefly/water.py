@@ -39,6 +39,7 @@ from reefly.values import (
     add_days,
     date_or_today,
     days_between,
+    median,
     now_iso,
     optional_text,
     parse_date,
@@ -715,16 +716,6 @@ def due_alerts(store: Store, *, as_of: str | None = None) -> list[Row]:
     return due
 
 
-def _median(values: list[int]) -> float | None:
-    if not values:
-        return None
-    ordered = sorted(values)
-    middle = len(ordered) // 2
-    if len(ordered) % 2:
-        return float(ordered[middle])
-    return (ordered[middle - 1] + ordered[middle]) / 2
-
-
 def alert_report(store: Store, *, as_of: str | None = None) -> Row:
     reference = date_or_today(as_of, "as_of")
     alerts = store.all("SELECT * FROM water_alerts ORDER BY id")
@@ -782,6 +773,6 @@ def alert_report(store: Store, *, as_of: str | None = None) -> Row:
             if resolve_days
             else None
         ),
-        "median_days_to_ack": _median(ack_days),
-        "median_days_to_resolve": _median(resolve_days),
+        "median_days_to_ack": median(ack_days),
+        "median_days_to_resolve": median(resolve_days),
     }

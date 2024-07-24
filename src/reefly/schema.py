@@ -6134,4 +6134,41 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        58,
+        """
+        ALTER TABLE quarantine_cases
+            ADD COLUMN extension_days INTEGER NOT NULL DEFAULT 0
+                CHECK (extension_days >= 0);
+        ALTER TABLE quarantine_cases
+            ADD COLUMN extension_reason TEXT NOT NULL DEFAULT '';
+        ALTER TABLE quarantine_cases
+            ADD COLUMN extended_by TEXT REFERENCES keepers (code);
+        CREATE TABLE quarantine_screenings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL REFERENCES quarantine_cases (id),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            test_kind TEXT NOT NULL
+                CHECK (test_kind IN ('visual-exam', 'skin-scrape',
+                                     'gill-biopsy', 'fecal-exam',
+                                     'bacterial-culture', 'viral-pcr',
+                                     'blood-panel')),
+            result TEXT NOT NULL
+                CHECK (result IN ('negative', 'positive',
+                                  'inconclusive')),
+            performed_on TEXT NOT NULL,
+            performed_by TEXT NOT NULL REFERENCES keepers (code),
+            lab_ref TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX quarantine_screenings_case_idx
+            ON quarantine_screenings (case_id, test_kind, performed_on);
+        CREATE INDEX quarantine_screenings_specimen_idx
+            ON quarantine_screenings (specimen_code, result);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
