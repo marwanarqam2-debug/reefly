@@ -6171,4 +6171,25 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        59,
+        """
+        ALTER TABLE feeding_plans
+            ADD COLUMN fasting_weekdays TEXT NOT NULL DEFAULT '';
+        ALTER TABLE feeding_plans
+            ADD COLUMN missed_escalation_task_id INTEGER
+                REFERENCES keeper_tasks (id);
+        ALTER TABLE feeding_plans
+            ADD COLUMN last_escalated_on TEXT;
+        ALTER TABLE feeding_events
+            ADD COLUMN override_reason TEXT NOT NULL DEFAULT '';
+        ALTER TABLE feeding_events
+            ADD COLUMN override_by TEXT REFERENCES keepers (code);
+        CREATE INDEX feeding_events_plan_idx
+            ON feeding_events (plan_id, fed_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
