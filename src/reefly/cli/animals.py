@@ -141,6 +141,25 @@ def register(sub: SubParsers) -> None:
     reject = qt_sub.add_parser("reject")
     reject.add_argument("specimen")
     reject.add_argument("--reason", default="")
+    screen = qt_sub.add_parser("screen")
+    screen.add_argument("specimen")
+    screen.add_argument("--kind", required=True)
+    screen.add_argument("--result", required=True)
+    screen.add_argument("--keeper", required=True)
+    screen.add_argument("--performed-on")
+    screen.add_argument("--lab-ref", default="")
+    screen.add_argument("--notes", default="")
+    screenings = qt_sub.add_parser("screenings")
+    screenings.add_argument("specimen")
+    extend = qt_sub.add_parser("extend")
+    extend.add_argument("specimen")
+    extend.add_argument("--keeper", required=True)
+    extend.add_argument("--days", type=int, required=True)
+    extend.add_argument("--reason", required=True)
+    due = qt_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = qt_sub.add_parser("report")
+    report.add_argument("--as-of")
 
 
 def handle(store: Store, args: argparse.Namespace) -> Result | None:
@@ -349,6 +368,10 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     ("status", "STATUS"),
                     ("earliest_clearance_on", "CLEAR_FROM"),
                     ("days_remaining", "DAYS_LEFT"),
+                    ("extension_days", "EXT_DAYS"),
+                    ("panel_negative", "PANEL_OK"),
+                    ("panel_total", "PANEL_OF"),
+                    ("ready_to_clear", "READY"),
                 ],
             )
         if args.action == "symptoms":
@@ -379,4 +402,57 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             return _one(
                 quarantine.reject_case(store, actor, args.specimen, reason=args.reason)
             )
+        if args.action == "screen":
+            return _one(
+                quarantine.record_screening(
+                    store,
+                    actor,
+                    args.specimen,
+                    test_kind=args.kind,
+                    result=args.result,
+                    performed_by=args.keeper,
+                    performed_on=args.performed_on,
+                    lab_ref=args.lab_ref,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "screenings":
+            return _rows(
+                quarantine.list_screenings(store, args.specimen),
+                [
+                    ("id", "ID"),
+                    ("test_kind", "KIND"),
+                    ("result", "RESULT"),
+                    ("performed_on", "PERFORMED"),
+                    ("performed_by", "BY"),
+                    ("lab_ref", "LAB_REF"),
+                ],
+            )
+        if args.action == "extend":
+            return _one(
+                quarantine.extend_observation(
+                    store,
+                    actor,
+                    args.specimen,
+                    keeper_code=args.keeper,
+                    days=args.days,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "due":
+            return _rows(
+                quarantine.due_cases(store, as_of=args.as_of),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("species_code", "SPECIES"),
+                    ("earliest_clearance_on", "CLEAR_FROM"),
+                    ("panel_negative", "PANEL_OK"),
+                    ("panel_total", "PANEL_OF"),
+                    ("ready_to_clear", "READY"),
+                    ("blockers", "BLOCKERS"),
+                ],
+            )
+        if args.action == "report":
+            return _one(quarantine.quarantine_report(store, as_of=args.as_of))
     return None

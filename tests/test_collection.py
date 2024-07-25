@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from helpers import ACTOR, make_store, seed_species, seed_tank
 
-from reefly import collection, quarantine, specimens
+from reefly import collection, keepers, quarantine, specimens
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.store import Store
 
@@ -119,6 +119,17 @@ def test_acquisition_happy_path_into_quarantine() -> None:
     with pytest.raises(ConflictError) as exc:
         collection.complete_acquisition(store, ACTOR, acq["id"])
     assert exc.value.code == "still_in_quarantine"
+    keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="vet-tech")
+    for kind in quarantine.BASE_PANEL:
+        quarantine.record_screening(
+            store,
+            ACTOR,
+            "CLOWNS-2",
+            test_kind=kind,
+            result="negative",
+            performed_by="ANA",
+            performed_on="2026-08-30",
+        )
     quarantine.clear_case(store, ACTOR, "CLOWNS-2", cleared_on="2026-09-01")
     quarantine.release_case(
         store, ACTOR, "CLOWNS-2", "REEF-1", released_on="2026-09-01"

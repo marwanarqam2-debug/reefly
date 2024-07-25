@@ -2422,6 +2422,31 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "quarantine screening state",
+        """
+        SELECT 'quarantine case ' || q.id || ' for ' || q.specimen_code
+            || ' is ' || q.status || ' but its latest ' || s.test_kind
+            || ' screening is ' || s.result || ', or it carries an'
+            || ' extension without the reason/keeper it needs'
+        FROM quarantine_cases q
+        LEFT JOIN quarantine_screenings s ON s.case_id = q.id
+            AND s.test_kind IN ('visual-exam', 'fecal-exam',
+                                'skin-scrape', 'bacterial-culture',
+                                'viral-pcr', 'gill-biopsy')
+            AND NOT EXISTS (SELECT 1 FROM quarantine_screenings s2
+                            WHERE s2.case_id = q.id
+                              AND s2.test_kind = s.test_kind
+                              AND (s2.performed_on > s.performed_on
+                                   OR (s2.performed_on = s.performed_on
+                                       AND s2.id > s.id)))
+        WHERE (q.status IN ('cleared', 'released')
+               AND s.result IN ('positive', 'inconclusive'))
+           OR (q.extension_days > 0
+               AND (q.extension_reason = '' OR q.extended_by IS NULL))
+           OR (q.extension_days = 0 AND q.extended_by IS NOT NULL)
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status
