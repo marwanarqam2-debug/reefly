@@ -90,6 +90,7 @@ def register(sub: SubParsers) -> None:
     create.add_argument("--interval-days", type=int, default=1)
     create.add_argument("--specimen")
     create.add_argument("--starts-on")
+    create.add_argument("--fasting-days", help="comma list, e.g. mon,thu")
     create.add_argument("--notes", default="")
     listing = plan_sub.add_parser("plans")
     listing.add_argument("--tank")
@@ -103,12 +104,20 @@ def register(sub: SubParsers) -> None:
     record.add_argument("--grams", type=float)
     record.add_argument("--fed-on")
     record.add_argument("--notes", default="")
+    record.add_argument("--override-keeper")
+    record.add_argument("--override-reason", default="")
     plan_sub.add_parser("due")
     history = plan_sub.add_parser("history")
     history.add_argument("--tank")
     history.add_argument("--limit", type=int, default=50)
     suggest = plan_sub.add_parser("suggest")
     suggest.add_argument("tank")
+    escalate = plan_sub.add_parser("escalate-overdue")
+    escalate.add_argument("--as-of")
+    escalate.add_argument("--threshold-days", type=int, default=3)
+    compliance = plan_sub.add_parser("compliance")
+    compliance.add_argument("--days", type=int, default=30)
+    compliance.add_argument("--as-of")
 
     med = sub.add_parser("medication", help="medication stock")
     med_sub = med.add_subparsers(dest="action", required=True)
@@ -397,6 +406,7 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     interval_days=args.interval_days,
                     specimen_code=args.specimen,
                     starts_on=args.starts_on,
+                    fasting_weekdays=args.fasting_days,
                     notes=args.notes,
                 )
             )
@@ -429,6 +439,8 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     grams=args.grams,
                     fed_on=args.fed_on,
                     notes=args.notes,
+                    override_by=args.override_keeper,
+                    override_reason=args.override_reason,
                 )
             )
         if args.action == "due":
@@ -459,6 +471,27 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             )
         if args.action == "suggest":
             return _one(feeding.suggested_ration_grams(store, args.tank))
+        if args.action == "escalate-overdue":
+            return _rows(
+                feeding.escalate_overdue(
+                    store,
+                    actor,
+                    as_of=args.as_of,
+                    threshold_days=args.threshold_days,
+                ),
+                [
+                    ("id", "PLAN"),
+                    ("tank_code", "TANK"),
+                    ("feed_code", "FEED"),
+                    ("next_due_on", "DUE"),
+                    ("days_overdue", "OVERDUE_D"),
+                    ("task_id", "TASK"),
+                ],
+            )
+        if args.action == "compliance":
+            return _one(
+                feeding.compliance_report(store, days=args.days, as_of=args.as_of)
+            )
     if command == "medication":
         if args.action == "create":
             return _one(

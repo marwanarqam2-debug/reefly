@@ -2447,6 +2447,27 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "feeding override and fasting state",
+        """
+        SELECT 'feeding event ' || e.id || ' carries an override'
+            || ' reason without the keeper, or a keeper without the'
+            || ' reason'
+        FROM feeding_events e
+        WHERE (e.override_reason != '' AND e.override_by IS NULL)
+           OR (e.override_reason = '' AND e.override_by IS NOT NULL)
+        UNION ALL
+        SELECT 'feeding plan ' || p.id || ' declares fasting weekdays'
+            || ' ' || p.fasting_weekdays || ' on a non-daily interval'
+            || ' or an escalation without its date'
+        FROM feeding_plans p
+        WHERE (p.fasting_weekdays != '' AND p.interval_days != 1)
+           OR (p.missed_escalation_task_id IS NOT NULL
+               AND p.last_escalated_on IS NULL)
+           OR (p.missed_escalation_task_id IS NULL
+               AND p.last_escalated_on IS NOT NULL)
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status
