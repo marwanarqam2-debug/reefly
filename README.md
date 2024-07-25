@@ -46,6 +46,10 @@ reefly water assign 1 --keeper ANA
 reefly water alert-due
 reefly water escalate-overdue
 reefly water alert-report
+reefly quarantine list --status observing
+reefly quarantine screen CLOWNS-Q --kind skin-scrape --result negative --keeper ANA
+reefly quarantine due
+reefly quarantine report
 reefly feed create PELLET --name "Marine pellet" --kind pellet --stock-grams 5000
 reefly feeding plan --tank REEF-1 --feed PELLET --ration-grams 120
 reefly feeding due

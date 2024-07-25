@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.66.0
+
+- Quarantine screening panel (schema migration 58): clearance now
+  requires a complete negative screening panel -- visual exam, fecal
+  exam and skin scrape as the base, plus bacterial culture and viral
+  PCR for threatened species, plus a gill biopsy once any positive
+  result is on record -- with the latest result per kind negative on
+  or before the clearance date, on top of the observation period,
+  resolved symptoms, no active treatment course and no running
+  medication withdrawal. A positive screening extends observation by
+  14 days immediately and widens the panel; a senior-keeper, manager
+  or vet-tech may extend observation manually with a reason.
+  Release re-checks treatment/withdrawal. New `quarantine screen`,
+  `screenings`, `extend`, `due` (cases at/past earliest clearance
+  with their blockers) and `report` (ready/blocked by reason,
+  extensions, median days to clear, positive rates by kind)
+  commands; case listings carry panel progress and readiness.
+  Import/validate gained a quarantine screening-state invariant.
+  The median helper moved to `values.py` and is shared with water.
+
 ## 0.65.0
 
 - Water alert response (schema migration 57): alerts gain an

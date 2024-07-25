@@ -602,3 +602,24 @@ at level 2+ needs a senior-keeper/manager/vet-tech owner and a
 resolver other than its acknowledger. `water alert-due` lists live
 alerts at/past deadline and `water alert-report` measures deadline
 compliance and median acknowledgement/resolution times.
+
+## Quarantine screening panel
+
+Migration 58 adds `quarantine_screenings` and extension columns on
+`quarantine_cases`. Clearance is a multi-lock gate evaluated inside
+the clearing transaction: observation period (including extensions)
+elapsed, no unresolved symptoms, the required screening panel
+complete with a negative latest result per kind on or before the
+clearance date, no active treatment course and no running
+medication withdrawal. The base panel is visual exam, fecal exam and
+skin scrape; threatened species add bacterial culture and viral
+PCR, and any positive result ever recorded widens the panel further
+with a gill biopsy, so a failure cannot be cleared by re-running
+only the test that failed. A positive screening extends observation
+by 14 days immediately; senior-keeper/manager/vet-tech may extend
+manually with a reason. Release re-checks treatment and withdrawal
+on top of placement rules. `quarantine due` lists cases at/past
+earliest clearance with their blockers; `quarantine report` rolls up
+ready/blocked counts by reason, extensions, median days to clear and
+positive rates by test kind. Import/validate gained a quarantine
+screening-state invariant.
