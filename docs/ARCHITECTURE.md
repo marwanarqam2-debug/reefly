@@ -623,3 +623,20 @@ earliest clearance with their blockers; `quarantine report` rolls up
 ready/blocked counts by reason, extensions, median days to clear and
 positive rates by test kind. Import/validate gained a quarantine
 screening-state invariant.
+
+## Feeding safety
+
+Migration 59 adds fasting weekdays and escalation tracking to
+`feeding_plans` and override fields to `feeding_events`. Daily plans
+may fast on named weekdays: the schedule skips them and feeding on
+one is refused. A live critical ammonia or nitrite alert blocks
+feeding that tank (food worsens a nitrogen spike) unless a
+senior-keeper, manager or vet-tech records an override reason, which
+is stored on the event and audited. `feeding escalate-overdue`
+raises one urgent keeper task per missed stretch once a plan is
+three or more days overdue. `feeding compliance` compares scheduled
+against recorded feedings over a trailing window (fasting days
+excluded from the schedule), and the ration suggestion is
+temperature-adjusted from the tank's latest water test with clamped
+Q10 metabolic scaling around the tank range midpoint.
+Import/validate gained a feeding override/fasting invariant.

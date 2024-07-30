@@ -53,6 +53,8 @@ reefly quarantine report
 reefly feed create PELLET --name "Marine pellet" --kind pellet --stock-grams 5000
 reefly feeding plan --tank REEF-1 --feed PELLET --ration-grams 120
 reefly feeding due
+reefly feeding escalate-overdue
+reefly feeding compliance --days 30
 reefly health-check due
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk

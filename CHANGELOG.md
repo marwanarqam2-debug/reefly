@@ -3,6 +3,22 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.67.0
+
+- Feeding safety (schema migration 59): daily plans may declare
+  fasting weekdays (`--fasting-days mon,thu`); the schedule skips
+  them and feeding on a fasting day is refused. A live critical
+  ammonia or nitrite alert blocks feeding that tank unless a
+  senior-keeper, manager or vet-tech records an override reason,
+  stored on the feeding event and audited. `feeding
+  escalate-overdue` raises one urgent keeper task per missed stretch
+  once a plan is 3+ days overdue. `feeding compliance` reports
+  scheduled vs recorded feedings, adherence, mean ration deviation
+  and overdue plans over a trailing window. The ration suggestion
+  is temperature-adjusted from the tank's latest water test (clamped
+  Q10 scaling around the tank range midpoint). Import/validate
+  gained a feeding override/fasting invariant.
+
 ## 0.66.0
 
 - Quarantine screening panel (schema migration 58): clearance now
