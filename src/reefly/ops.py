@@ -2468,6 +2468,20 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "equipment outage state",
+        """
+        SELECT 'equipment ' || e.code || ' is ' || e.status
+            || ' but its outage record disagrees (open outage: '
+            || COALESCE(CAST(o.id AS TEXT), 'none') || ')'
+        FROM equipment e
+        LEFT JOIN equipment_outages o ON o.equipment_code = e.code
+            AND o.restored_on IS NULL
+        WHERE (e.status = 'down' AND o.id IS NULL)
+           OR (e.status IN ('running', 'degraded', 'decommissioned')
+               AND o.id IS NOT NULL)
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status

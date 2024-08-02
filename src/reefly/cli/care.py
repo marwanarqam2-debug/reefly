@@ -99,6 +99,7 @@ def register(sub: SubParsers) -> None:
     status.add_argument("plan_id", type=int)
     status.add_argument("new_status")
     status.add_argument("--reason", default="")
+    status.add_argument("--on")
     record = plan_sub.add_parser("record")
     record.add_argument("plan_id", type=int)
     record.add_argument("--grams", type=float)
@@ -199,6 +200,7 @@ def register(sub: SubParsers) -> None:
     status.add_argument("code")
     status.add_argument("new_status")
     status.add_argument("--reason", default="")
+    status.add_argument("--on")
     reading = eq_sub.add_parser("reading")
     reading.add_argument("code")
     reading.add_argument("--kind", required=True)
@@ -222,6 +224,9 @@ def register(sub: SubParsers) -> None:
     history.add_argument("code")
     eq_sub.add_parser("due")
     eq_sub.add_parser("risk")
+    eq_sub.add_parser("redundancy")
+    outages = eq_sub.add_parser("outages")
+    outages.add_argument("--as-of")
 
 
 def handle(store: Store, args: argparse.Namespace) -> Result | None:
@@ -671,7 +676,12 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
         if args.action == "status":
             return _one(
                 equipment.set_status(
-                    store, actor, args.code, args.new_status, reason=args.reason
+                    store,
+                    actor,
+                    args.code,
+                    args.new_status,
+                    reason=args.reason,
+                    on=args.on,
                 )
             )
         if args.action == "reading":
@@ -742,4 +752,8 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             )
         if args.action == "risk":
             return _one(equipment.tank_risk_report(store))
+        if args.action == "redundancy":
+            return _one(equipment.redundancy_report(store))
+        if args.action == "outages":
+            return _one(equipment.outage_report(store, as_of=args.as_of))
     return None
