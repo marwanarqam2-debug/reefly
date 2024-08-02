@@ -3,6 +3,23 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.68.0
+
+- Life-support outages and redundancy (schema migration 60): going
+  `down` opens an outage record (existing down units backfilled);
+  returning to service directly or via maintenance closes it, so
+  downtime and repeat failures are measured. A critical unit down
+  on an occupied tank raises an urgent maintenance task in the same
+  transaction. Animal placement -- intake, transfer and quarantine
+  release -- refuses a tank that has lost every supporting unit of
+  a critical kind. New `equipment redundancy` (per-tank required-kind
+  coverage: pump/filter always, backup-power on large tanks, skimmer
+  on marine systems; missing/down/single-point/redundant) and
+  `equipment outages` (open outages by days down, median restore
+  time, downtime by kind, repeat-failure units) commands; equipment
+  summaries carry failure count and any open outage. Import/validate
+  gained an equipment outage-state invariant.
+
 ## 0.67.0
 
 - Feeding safety (schema migration 59): daily plans may declare

@@ -640,3 +640,21 @@ excluded from the schedule), and the ration suggestion is
 temperature-adjusted from the tank's latest water test with clamped
 Q10 metabolic scaling around the tank range midpoint.
 Import/validate gained a feeding override/fasting invariant.
+
+## Life-support outages and redundancy
+
+Migration 60 adds `equipment_outages` (backfilling an open outage
+for any unit already down). Going `down` opens an outage; returning
+to running/degraded -- directly or through a maintenance record --
+closes it, and decommissioning closes it too, so downtime and
+repeat failures are measured. A critical unit down on an occupied
+tank raises an urgent maintenance task in the same transaction,
+linked from the outage. Placement (intake, transfer, quarantine
+release) refuses a tank that has lost every supporting unit of a
+critical kind it depends on. `equipment redundancy` reports
+per-tank coverage of required kinds (pump and filter always,
+backup-power on large tanks, skimmer on marine systems) as
+missing/down/single-point/redundant; `equipment outages` reports
+open outages by days down, median days to restore, downtime by kind
+and repeat-failure units. Import/validate gained an equipment
+outage-state invariant.
