@@ -9,6 +9,15 @@ report takes it ``down`` and, for critical equipment on an occupied
 tank, that state is visible in the tank risk report until repaired.
 Maintenance completion reschedules from the completion date, overdue
 work surfaces on the due list, and decommissioning is final.
+
+Going ``down`` opens an outage record; returning to service (directly
+or through a maintenance record) closes it, so downtime and repeat
+failures are measured rather than remembered. A critical unit down
+on an occupied tank raises an urgent keeper task in the same
+transaction. Placement refuses a tank that has lost every running
+unit of a critical kind it depends on -- new animals do not move
+into a tank whose life support is already beaten. The redundancy
+report names single points of failure per tank before they fail.
 """
 
 from __future__ import annotations
@@ -21,6 +30,7 @@ from reefly.exhibits import get_exhibit
 from reefly.store import Row, Store
 from reefly.values import (
     format_money,
+    median,
     now_iso,
     optional_text,
     parse_date,
@@ -84,6 +94,76 @@ DEFAULT_INTERVALS = {
     "backup-power": 30,
 }
 CRITICAL_KINDS = ("pump", "filter", "chiller", "heater", "backup-power")
+# Kinds every stocked tank needs running; large tanks also need
+# backup power, marine systems a skimmer.
+BASE_REQUIRED_KINDS = ("pump", "filter")
+LARGE_TANK_LITRES = 50_000.0
+# Statuses that count as providing life support right now.
+SUPPORTING_STATUSES = ("running", "degraded")
+
+
+def required_kinds(tank: Row) -> tuple[str, ...]:
+    kinds = list(BASE_REQUIRED_KINDS)
+    if float(tank["volume_litres"]) >= LARGE_TANK_LITRES:
+        kinds.append("backup-power")
+    if tank["salinity_class"] == "marine":
+        kinds.append("skimmer")
+    return tuple(kinds)
+
+
+def lost_critical_kinds(store: Store, tank_code: str) -> list[str]:
+    """Critical kinds the tank has units of but none supporting."""
+    lost = []
+    for kind in CRITICAL_KINDS:
+        units = store.all(
+            "SELECT status FROM equipment WHERE tank_code = ? AND kind = ?"
+            " AND critical = 1 AND status != 'decommissioned'",
+            (tank_code, kind),
+        )
+        if units and not any(u["status"] in SUPPORTING_STATUSES for u in units):
+            lost.append(kind)
+    return lost
+
+
+def assert_tank_life_support(store: Store, tank: Row) -> None:
+    """Refuse placement into a tank that lost a critical kind."""
+    lost = lost_critical_kinds(store, str(tank["code"]))
+    if lost:
+        raise ConflictError(
+            f"tank {tank['code']} has no running {' or '.join(lost)};"
+            " restore life support before moving animals in",
+            code="life_support_down",
+        )
+
+
+def _open_outage(store: Store, code: str) -> Row | None:
+    return store.one(
+        "SELECT * FROM equipment_outages WHERE equipment_code = ?"
+        " AND restored_on IS NULL",
+        (code,),
+    )
+
+
+def _close_outage(conn: object, store: Store, actor: str, unit: Row, on: str) -> None:
+    outage = _open_outage(store, str(unit["code"]))
+    if outage is None:
+        return
+    restored = max(on, str(outage["went_down_on"]))
+    conn.execute(  # type: ignore[attr-defined]
+        "UPDATE equipment_outages SET restored_on = ?, updated_at = ?" " WHERE id = ?",
+        (restored, now_iso(), outage["id"]),
+    )
+    days = (
+        date.fromisoformat(restored) - date.fromisoformat(str(outage["went_down_on"]))
+    ).days
+    store.audit(
+        conn,  # type: ignore[arg-type]
+        actor,
+        "outage_close",
+        "equipment",
+        str(unit["code"]),
+        f"outage #{outage['id']} restored on {restored} after {days} day(s)",
+    )
 
 
 def get_equipment(store: Store, code: str) -> Row:
@@ -214,6 +294,15 @@ def equipment_summary(store: Store, code: str) -> Row:
         or 0
     )
     row["maintenance_cost"] = format_money(row["maintenance_cost_cents"])
+    row["failure_count"] = int(
+        store.scalar(
+            "SELECT COUNT(*) FROM equipment_outages WHERE equipment_code = ?",
+            (row["code"],),
+        )
+        or 0
+    )
+    open_outage = _open_outage(store, str(row["code"]))
+    row["open_outage"] = open_outage
     row["latest_readings"] = store.all(
         "SELECT r.* FROM equipment_readings r WHERE r.equipment_code = ?"
         " AND r.id = (SELECT MAX(id) FROM equipment_readings"
@@ -253,10 +342,17 @@ def list_equipment(
 
 
 def set_status(
-    store: Store, actor: str, code: str, status: str, *, reason: str = ""
+    store: Store,
+    actor: str,
+    code: str,
+    status: str,
+    *,
+    reason: str = "",
+    on: str | None = None,
 ) -> Row:
     status = validate_choice(status, STATUSES, "status")
     reason = optional_text(reason, "reason", max_len=300)
+    changed_on = parse_date(on, "on") if on else today_iso()
     if status in ("down", "degraded") and not reason:
         raise ValidationError(
             f"marking equipment {status} needs a reason saying what failed",
@@ -287,6 +383,62 @@ def set_status(
             str(unit["code"]),
             f"{current} -> {status}" + (f": {reason}" if reason else ""),
         )
+        if status == "down" and _open_outage(store, str(unit["code"])) is None:
+            cursor = conn.execute(
+                "INSERT INTO equipment_outages (equipment_code, tank_code,"
+                " went_down_on, reason, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    unit["code"],
+                    unit["tank_code"],
+                    changed_on,
+                    reason,
+                    now_iso(),
+                    now_iso(),
+                ),
+            )
+            outage_id = int(cursor.lastrowid or 0)
+            task_id = None
+            if (
+                unit["critical"]
+                and unit["tank_code"]
+                and tanks_mod.resident_count(store, str(unit["tank_code"]))
+            ):
+                stamp = now_iso()
+                task_cursor = conn.execute(
+                    "INSERT INTO keeper_tasks (title, kind, priority,"
+                    " status, keeper_code, tank_code, exhibit_code,"
+                    " due_on, due_minute, recurrence_days, notes,"
+                    " created_at, updated_at) VALUES (?, 'maintenance',"
+                    " 'urgent', 'open', NULL, ?, NULL, ?, NULL, NULL,"
+                    " ?, ?, ?)",
+                    (
+                        f"Critical {unit['kind']} {unit['code']} down in"
+                        f" {unit['tank_code']}: {reason}",
+                        unit["tank_code"],
+                        changed_on,
+                        f"Outage #{outage_id}; tank is occupied and this"
+                        " unit is critical life support.",
+                        stamp,
+                        stamp,
+                    ),
+                )
+                task_id = int(task_cursor.lastrowid or 0)
+                conn.execute(
+                    "UPDATE equipment_outages SET task_id = ? WHERE id = ?",
+                    (task_id, outage_id),
+                )
+            store.audit(
+                conn,
+                actor,
+                "outage_open",
+                "equipment",
+                str(unit["code"]),
+                f"outage #{outage_id} opened on {changed_on}: {reason}"
+                + (f"; urgent task #{task_id} raised" if task_id else ""),
+            )
+        if status in SUPPORTING_STATUSES or status == "decommissioned":
+            _close_outage(conn, store, actor, unit, changed_on)
     return equipment_summary(store, code)
 
 
@@ -451,6 +603,8 @@ def record_maintenance(
             " next_maintenance_on = ?, updated_at = ? WHERE code = ?",
             (new_status, done, next_due, now_iso(), unit["code"]),
         )
+        if new_status in SUPPORTING_STATUSES:
+            _close_outage(conn, store, actor, unit, done)
         store.audit(
             conn,
             actor,
@@ -538,3 +692,103 @@ def tank_risk_report(store: Store, *, on: str | None = None) -> Row:
     order = {"critical": 0, "high": 1, "medium": 2}
     risks.sort(key=lambda r: (order[str(r["risk"])], str(r["tank_code"])))
     return {"as_of": reference.isoformat(), "tanks_at_risk": risks}
+
+
+def redundancy_report(store: Store) -> Row:
+    """Per-tank life-support coverage and single points of failure."""
+    tanks = []
+    single_points = 0
+    uncovered = 0
+    for tank in tanks_mod.list_tanks(store):
+        if tank["status"] in ("decommissioned", "maintenance"):
+            continue
+        units = list_equipment(store, tank_code=str(tank["code"]))
+        coverage = {}
+        for kind in required_kinds(tank):
+            of_kind = [u for u in units if u["kind"] == kind]
+            supporting = [u for u in of_kind if u["status"] in SUPPORTING_STATUSES]
+            if not of_kind:
+                state = "missing"
+            elif not supporting:
+                state = "down"
+            elif len(supporting) == 1:
+                state = "single-point"
+            else:
+                state = "redundant"
+            coverage[kind] = {
+                "units": len(of_kind),
+                "supporting": len(supporting),
+                "state": state,
+            }
+            if state == "single-point":
+                single_points += 1
+            if state in ("missing", "down"):
+                uncovered += 1
+        tanks.append(
+            {
+                "tank_code": tank["code"],
+                "tank_status": tank["status"],
+                "resident_count": tanks_mod.resident_count(store, str(tank["code"])),
+                "coverage": coverage,
+                "lost_critical_kinds": lost_critical_kinds(store, str(tank["code"])),
+            }
+        )
+    return {
+        "tanks": tanks,
+        "single_points_of_failure": single_points,
+        "uncovered_required_kinds": uncovered,
+    }
+
+
+def outage_report(store: Store, *, as_of: str | None = None) -> Row:
+    """Open outages, restore times and repeat-failure units."""
+    reference = parse_date(as_of, "as_of") if as_of else today_iso()
+    reference_day = date.fromisoformat(reference)
+    outages = store.all(
+        "SELECT o.*, e.kind, e.critical FROM equipment_outages o"
+        " JOIN equipment e ON e.code = o.equipment_code ORDER BY o.id"
+    )
+    open_rows = []
+    restore_days: list[int] = []
+    downtime_by_kind: dict[str, int] = {}
+    failures_by_unit: dict[str, int] = {}
+    for outage in outages:
+        went = date.fromisoformat(str(outage["went_down_on"]))
+        failures_by_unit[str(outage["equipment_code"])] = (
+            failures_by_unit.get(str(outage["equipment_code"]), 0) + 1
+        )
+        if outage["restored_on"]:
+            days = (date.fromisoformat(str(outage["restored_on"])) - went).days
+            restore_days.append(days)
+        else:
+            days = max(0, (reference_day - went).days)
+            open_rows.append(
+                {
+                    "id": outage["id"],
+                    "equipment_code": outage["equipment_code"],
+                    "kind": outage["kind"],
+                    "critical": bool(outage["critical"]),
+                    "tank_code": outage["tank_code"],
+                    "went_down_on": outage["went_down_on"],
+                    "days_down": days,
+                    "reason": outage["reason"],
+                    "task_id": outage["task_id"],
+                }
+            )
+        downtime_by_kind[str(outage["kind"])] = (
+            downtime_by_kind.get(str(outage["kind"]), 0) + days
+        )
+    open_rows.sort(key=lambda r: (-int(r["days_down"]), int(r["id"])))
+    return {
+        "as_of": reference,
+        "open_outages": open_rows,
+        "open_count": len(open_rows),
+        "closed_count": len(restore_days),
+        "median_days_to_restore": median(restore_days),
+        "downtime_days_by_kind": downtime_by_kind,
+        "repeat_failure_units": {
+            code: count
+            for code, count in sorted(failures_by_unit.items())
+            if count >= 2
+        },
+    }

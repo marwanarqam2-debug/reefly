@@ -6192,4 +6192,34 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        60,
+        """
+        CREATE TABLE equipment_outages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            equipment_code TEXT NOT NULL REFERENCES equipment (code),
+            tank_code TEXT REFERENCES tanks (code),
+            went_down_on TEXT NOT NULL,
+            restored_on TEXT,
+            reason TEXT NOT NULL DEFAULT '',
+            task_id INTEGER REFERENCES keeper_tasks (id),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (restored_on IS NULL OR restored_on >= went_down_on)
+        );
+        CREATE INDEX equipment_outages_unit_idx
+            ON equipment_outages (equipment_code, restored_on);
+        CREATE UNIQUE INDEX equipment_outages_open_idx
+            ON equipment_outages (equipment_code)
+            WHERE restored_on IS NULL;
+        INSERT INTO equipment_outages (equipment_code, tank_code,
+            went_down_on, reason, created_at, updated_at)
+        SELECT code, tank_code, substr(updated_at, 1, 10),
+               'backfilled at migration 60', updated_at, updated_at
+        FROM equipment WHERE status = 'down';
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

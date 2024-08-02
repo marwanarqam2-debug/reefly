@@ -63,6 +63,9 @@ def check_placement(
             f"{species['code']} cannot live in {tank['code']}: " + "; ".join(problems),
             code="tank_fit",
         )
+    from reefly import equipment as equipment_mod
+
+    equipment_mod.assert_tank_life_support(store, tank)
     expected = "quarantine" if quarantine else "active"
     if tank["status"] != expected:
         raise ConflictError(
