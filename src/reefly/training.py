@@ -703,23 +703,30 @@ def record_session(
             feed = feeding.get_feed(store, reward_feed_code)
             feed_code = str(feed["code"])
             if grams > 0:
-                if feed["expires_on"] and str(feed["expires_on"]) < day:
-                    raise ConflictError(
-                        f"reward feed {feed_code} expired on" f" {feed['expires_on']}",
-                        code="feed_expired",
-                    )
-                if float(feed["stock_grams"]) < grams:
+                # Rewards draw usable lots FIFO, like a feeding:
+                # quarantined, recalled and expired lots never feed.
+                held = feeding.held_grams(store, feed_code, day)
+                if held["usable_grams"] + feeding.GRAM_EPSILON < grams:
+                    if (
+                        held["usable_grams"] <= feeding.GRAM_EPSILON
+                        and held["expired_grams"] > 0
+                        and held["quarantined_grams"] <= feeding.GRAM_EPSILON
+                        and held["recalled_grams"] <= feeding.GRAM_EPSILON
+                    ):
+                        raise ConflictError(
+                            f"reward feed {feed_code} stock is expired"
+                            f" ({held['expired_grams']:g}g past its expiry)",
+                            code="feed_expired",
+                        )
                     raise ConflictError(
                         f"reward needs {grams:g}g of {feed_code} but"
-                        f" only {float(feed['stock_grams']):g}g is in"
-                        " stock",
+                        f" only {held['usable_grams']:g}g is usable"
+                        f" ({held['quarantined_grams']:g}g quarantined,"
+                        f" {held['recalled_grams']:g}g recalled,"
+                        f" {held['expired_grams']:g}g expired)",
                         code="insufficient_feed",
                     )
-                conn.execute(
-                    "UPDATE feed_items SET stock_grams = stock_grams - ?,"
-                    " updated_at = ? WHERE code = ?",
-                    (grams, now_iso(), feed_code),
-                )
+                feeding.consume_lots(conn, feed_code, grams, on=day)
         step = require_row(
             store.one(
                 "SELECT * FROM training_steps WHERE plan_code = ?"

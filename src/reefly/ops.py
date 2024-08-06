@@ -2482,6 +2482,45 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "feed lot stock state",
+        """
+        SELECT 'feed ' || f.code || ' stock ' || f.stock_grams
+            || 'g does not match its lots ('
+            || COALESCE(SUM(l.remaining_grams), 0) || 'g remaining)'
+        FROM feed_items f
+        LEFT JOIN feed_lots l ON l.feed_code = f.code
+        GROUP BY f.code, f.stock_grams
+        HAVING ABS(f.stock_grams
+                   - COALESCE(SUM(l.remaining_grams), 0)) > 0.001
+        UNION ALL
+        SELECT 'feed lot ' || lot_code || ' of ' || feed_code
+            || ' is ' || status || ' with ' || remaining_grams
+            || 'g remaining, or its recall record disagrees'
+        FROM feed_lots
+        WHERE (status = 'depleted' AND remaining_grams != 0)
+           OR (status = 'active' AND remaining_grams = 0)
+           OR remaining_grams > quantity_grams
+           OR (status = 'recalled'
+               AND (recalled_on IS NULL OR recall_reason = ''))
+           OR (status != 'recalled'
+               AND (recalled_on IS NOT NULL OR recall_reason != ''))
+        UNION ALL
+        SELECT 'feeding event ' || e.id || ' allocations sum to '
+            || SUM(a.grams) || 'g but the event fed ' || e.grams
+            || 'g, or a lot was fed after its recall'
+        FROM feeding_events e
+        JOIN feeding_event_lots a ON a.event_id = e.id
+        JOIN feed_lots l ON l.id = a.lot_id
+        GROUP BY e.id, e.grams
+        HAVING ABS(SUM(a.grams) - e.grams) > 0.001
+            OR SUM(CASE WHEN l.recalled_on IS NOT NULL
+                         AND e.fed_on > l.recalled_on
+                        THEN 1 ELSE 0 END) > 0
+            OR SUM(CASE WHEN l.feed_code != e.feed_code
+                        THEN 1 ELSE 0 END) > 0
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status

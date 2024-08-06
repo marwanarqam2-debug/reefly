@@ -11,6 +11,7 @@ from reefly import (
     water,
 )
 from reefly.cli._common import Result, SubParsers, _one, _rows
+from reefly.render import lot_exposure as render_lot_exposure
 from reefly.store import Store
 
 
@@ -72,6 +73,8 @@ def register(sub: SubParsers) -> None:
     create.add_argument("--expires-on")
     create.add_argument("--supplier", default="")
     create.add_argument("--notes", default="")
+    create.add_argument("--lot")
+    create.add_argument("--received-on")
     listing = feed_sub.add_parser("list")
     listing.add_argument("--kind")
     restock = feed_sub.add_parser("restock")
@@ -79,6 +82,8 @@ def register(sub: SubParsers) -> None:
     restock.add_argument("--grams", type=float, required=True)
     restock.add_argument("--expires-on")
     restock.add_argument("--supplier", default="")
+    restock.add_argument("--lot")
+    restock.add_argument("--received-on")
     feed_sub.add_parser("stock-report")
 
     plan = sub.add_parser("feeding", help="feeding plans and events")
@@ -119,6 +124,26 @@ def register(sub: SubParsers) -> None:
     compliance = plan_sub.add_parser("compliance")
     compliance.add_argument("--days", type=int, default=30)
     compliance.add_argument("--as-of")
+    lots = plan_sub.add_parser("lots")
+    lots.add_argument("--feed")
+    lots.add_argument("--status")
+    quarantine_lot = plan_sub.add_parser("quarantine-lot")
+    quarantine_lot.add_argument("feed")
+    quarantine_lot.add_argument("lot")
+    quarantine_lot.add_argument("--reason", required=True)
+    release_lot = plan_sub.add_parser("release-lot")
+    release_lot.add_argument("feed")
+    release_lot.add_argument("lot")
+    release_lot.add_argument("--on")
+    recall = plan_sub.add_parser("recall")
+    recall.add_argument("feed")
+    recall.add_argument("lot")
+    recall.add_argument("--by", required=True)
+    recall.add_argument("--reason", required=True)
+    recall.add_argument("--on")
+    exposure = plan_sub.add_parser("exposure")
+    exposure.add_argument("feed")
+    exposure.add_argument("lot")
 
     med = sub.add_parser("medication", help="medication stock")
     med_sub = med.add_subparsers(dest="action", required=True)
@@ -371,6 +396,8 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     expires_on=args.expires_on,
                     supplier=args.supplier,
                     notes=args.notes,
+                    lot_code=args.lot,
+                    received_on=args.received_on,
                 )
             )
         if args.action == "list":
@@ -395,6 +422,8 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     grams=args.grams,
                     expires_on=args.expires_on,
                     supplier=args.supplier,
+                    lot_code=args.lot,
+                    received_on=args.received_on,
                 )
             )
         if args.action == "stock-report":
@@ -497,6 +526,45 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             return _one(
                 feeding.compliance_report(store, days=args.days, as_of=args.as_of)
             )
+        if args.action == "lots":
+            return _rows(
+                feeding.list_lots(store, feed_code=args.feed, status=args.status),
+                [
+                    ("feed_code", "FEED"),
+                    ("lot_code", "LOT"),
+                    ("status", "STATUS"),
+                    ("received_on", "RECEIVED"),
+                    ("expires_on", "EXPIRES"),
+                    ("remaining_grams", "REMAINING_G"),
+                    ("quantity_grams", "QUANTITY_G"),
+                    ("usable", "USABLE"),
+                    ("supplier", "SUPPLIER"),
+                ],
+            )
+        if args.action == "quarantine-lot":
+            return _one(
+                feeding.quarantine_lot(
+                    store, actor, args.feed, args.lot, reason=args.reason
+                )
+            )
+        if args.action == "release-lot":
+            return _one(
+                feeding.release_lot(store, actor, args.feed, args.lot, on=args.on)
+            )
+        if args.action == "recall":
+            report = feeding.recall_lot(
+                store,
+                actor,
+                args.feed,
+                args.lot,
+                by_keeper=args.by,
+                reason=args.reason,
+                on=args.on,
+            )
+            return report, render_lot_exposure(report)
+        if args.action == "exposure":
+            report = feeding.lot_exposure(store, args.feed, args.lot)
+            return report, render_lot_exposure(report)
     if command == "medication":
         if args.action == "create":
             return _one(

@@ -47,6 +47,7 @@ from reefly.values import (
     parse_time_minutes,
     percent,
     require_not_before,
+    today_iso,
     validate_choice,
     validate_code,
     validate_float,
@@ -593,17 +594,24 @@ def decide_quarantined_item(
 def _deduct_stock(conn: sqlite3.Connection, item: Row) -> float:
     quantity = float(item["quantity"])
     if item["feed_code"]:
+        from reefly import feeding
+
         row = conn.execute(
             "SELECT stock_grams FROM feed_items WHERE code = ?",
             (item["feed_code"],),
         ).fetchone()
         available = float(row[0]) if row else 0.0
         deducted = min(quantity, available)
-        conn.execute(
-            "UPDATE feed_items SET stock_grams = stock_grams - ?,"
-            " updated_at = ? WHERE code = ?",
-            (deducted, now_iso(), item["feed_code"]),
-        )
+        if deducted > 0:
+            # Write-off draws across lots (held stock included) so
+            # feed stock stays the sum of lot remaining grams.
+            feeding.consume_lots(
+                conn,
+                str(item["feed_code"]),
+                deducted,
+                on=today_iso(),
+                usable_only=False,
+            )
         return deducted
     if item["medication_code"]:
         row = conn.execute(

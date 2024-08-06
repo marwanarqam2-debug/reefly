@@ -6222,4 +6222,55 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        61,
+        """
+        CREATE TABLE feed_lots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            feed_code TEXT NOT NULL REFERENCES feed_items (code),
+            lot_code TEXT NOT NULL,
+            received_on TEXT NOT NULL,
+            expires_on TEXT,
+            quantity_grams REAL NOT NULL CHECK (quantity_grams > 0),
+            remaining_grams REAL NOT NULL CHECK (remaining_grams >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'quarantined', 'recalled',
+                                  'depleted')),
+            supplier TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            recalled_on TEXT,
+            recall_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (feed_code, lot_code),
+            CHECK (remaining_grams <= quantity_grams),
+            CHECK ((status = 'recalled' AND recalled_on IS NOT NULL
+                    AND recall_reason != '')
+                   OR (status != 'recalled' AND recalled_on IS NULL
+                       AND recall_reason = '')),
+            CHECK (status != 'depleted' OR remaining_grams = 0)
+        );
+        CREATE INDEX feed_lots_feed_idx
+            ON feed_lots (feed_code, status, expires_on, received_on);
+        CREATE INDEX feed_lots_status_idx ON feed_lots (status, expires_on);
+        CREATE TABLE feeding_event_lots (
+            event_id INTEGER NOT NULL REFERENCES feeding_events (id),
+            lot_id INTEGER NOT NULL REFERENCES feed_lots (id),
+            grams REAL NOT NULL CHECK (grams > 0),
+            PRIMARY KEY (event_id, lot_id)
+        );
+        CREATE INDEX feeding_event_lots_lot_idx
+            ON feeding_event_lots (lot_id, event_id);
+        INSERT INTO feed_lots (feed_code, lot_code, received_on,
+            expires_on, quantity_grams, remaining_grams, status,
+            supplier, notes, created_at, updated_at)
+        SELECT code, 'LEGACY', substr(created_at, 1, 10), expires_on,
+               stock_grams, stock_grams, 'active', supplier,
+               'backfilled at migration 61', created_at, updated_at
+        FROM feed_items WHERE stock_grams > 0;
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

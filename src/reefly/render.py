@@ -37,6 +37,34 @@ def key_values(pairs: list[tuple[str, Any]]) -> str:
     return "\n".join(f"{k.ljust(width)}  {_cell(v)}" for k, v in pairs)
 
 
+def lot_exposure(row: Row) -> str:
+    """Headline fields plus the per-tank exposure table."""
+    head = key_values(
+        [
+            (k, v)
+            for k, v in row.items()
+            if k != "exposed_tanks" and not isinstance(v, list | dict)
+        ]
+    )
+    tanks = [
+        {**tank, "resident_specimens": ", ".join(tank["resident_specimens"])}
+        for tank in row.get("exposed_tanks") or []
+    ]
+    body = table(
+        tanks,
+        [
+            ("tank_code", "TANK"),
+            ("grams", "GRAMS"),
+            ("feedings", "FEEDINGS"),
+            ("first_fed_on", "FIRST_FED"),
+            ("last_fed_on", "LAST_FED"),
+            ("resident_count", "RESIDENTS"),
+            ("resident_specimens", "SPECIMENS"),
+        ],
+    )
+    return f"{head}\n{body}"
+
+
 def _cell(value: Any) -> str:
     if value is None:
         return "-"

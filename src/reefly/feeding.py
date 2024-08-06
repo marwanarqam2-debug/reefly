@@ -21,10 +21,23 @@ compliance report compares scheduled against recorded feedings, and
 the ration suggestion is temperature-adjusted from the tank's latest
 water test (Q10-style metabolic scaling around the tank's range
 midpoint).
+
+Stock is held in lots for traceability: every delivery is a lot with
+its own expiry, feeding consumes active unexpired lots first-expiry-
+first-out and records which lots each event drew from, and the feed
+item's stock is always the sum of its lots' remaining grams (its
+expiry is the earliest expiry among active lots still holding stock).
+A suspect lot can be quarantined (held out of feeding until released)
+or recalled by a senior keeper, manager or vet-tech; a recall reports
+every tank the lot was fed to -- grams, feedings, dates and current
+residents -- and raises an urgent keeper task per exposed tank so the
+animals can be checked. Quarantined, recalled and expired lots are
+never fed.
 """
 
 from __future__ import annotations
 
+import sqlite3
 from datetime import date, timedelta
 
 from reefly import keepers as keepers_mod
@@ -71,6 +84,9 @@ BLOCKING_PARAMETERS = ("ammonia", "nitrite")
 OVERRIDE_ROLES = ("senior-keeper", "manager", "vet-tech")
 # Days overdue before a missed feeding escalates to a keeper task.
 ESCALATION_THRESHOLD_DAYS = 3
+LOT_STATUSES = ("active", "quarantined", "recalled", "depleted")
+# Float tolerance for lot arithmetic (grams).
+GRAM_EPSILON = 1e-9
 
 
 def _parse_fasting(value: str | None) -> str:
@@ -138,6 +154,158 @@ def get_feed(store: Store, code: str) -> Row:
     return row
 
 
+def _validate_lot_code(value: str) -> str:
+    return validate_code(value, "lot code")
+
+
+def sync_feed_expiry(conn: sqlite3.Connection, feed_code: str) -> None:
+    """Feed expiry = earliest expiry among active lots holding stock."""
+    conn.execute(
+        "UPDATE feed_items SET expires_on = ("
+        " SELECT MIN(expires_on) FROM feed_lots"
+        " WHERE feed_code = ? AND status = 'active'"
+        " AND remaining_grams > 0 AND expires_on IS NOT NULL)"
+        " WHERE code = ?",
+        (feed_code, feed_code),
+    )
+
+
+def insert_lot(
+    conn: sqlite3.Connection,
+    feed_code: str,
+    *,
+    lot_code: str,
+    grams: float,
+    received_on: str,
+    expires_on: str | None = None,
+    supplier: str = "",
+    notes: str = "",
+) -> int:
+    """Insert one lot and credit the feed pool, in the caller's txn.
+
+    Shared by feed creation/restock and by other modules that add
+    stock (culture harvests), so the stock == sum-of-lots invariant
+    has exactly one writer on the credit side.
+    """
+    if conn.execute(
+        "SELECT 1 FROM feed_lots WHERE feed_code = ? AND lot_code = ?",
+        (feed_code, lot_code),
+    ).fetchone():
+        raise ConflictError(
+            f"feed {feed_code} already has a lot {lot_code}",
+            code="duplicate_lot",
+        )
+    stamp = now_iso()
+    cursor = conn.execute(
+        "INSERT INTO feed_lots (feed_code, lot_code, received_on,"
+        " expires_on, quantity_grams, remaining_grams, status,"
+        " supplier, notes, created_at, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+        (
+            feed_code,
+            lot_code,
+            received_on,
+            expires_on,
+            grams,
+            grams,
+            supplier,
+            notes,
+            stamp,
+            stamp,
+        ),
+    )
+    conn.execute(
+        "UPDATE feed_items SET stock_grams = stock_grams + ?,"
+        " updated_at = ? WHERE code = ?",
+        (grams, stamp, feed_code),
+    )
+    sync_feed_expiry(conn, feed_code)
+    return int(cursor.lastrowid or 0)
+
+
+def _lot_rows(
+    conn: sqlite3.Connection, feed_code: str, *, usable_on: str | None
+) -> list[Row]:
+    """Lots in consumption order: earliest expiry first, no-expiry last."""
+    sql = "SELECT * FROM feed_lots WHERE feed_code = ?" " AND remaining_grams > 0"
+    params: list[object] = [feed_code]
+    if usable_on is not None:
+        sql += " AND status = 'active'" " AND (expires_on IS NULL OR expires_on >= ?)"
+        params.append(usable_on)
+    sql += " ORDER BY expires_on IS NULL, expires_on, received_on, id"
+    return [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
+
+
+def held_grams(store: Store, feed_code: str, on: str) -> Row:
+    """Usable vs held (quarantined/recalled/expired) grams on a date."""
+    row = (
+        store.one(
+            "SELECT"
+            " COALESCE(SUM(CASE WHEN status = 'active'"
+            "   AND (expires_on IS NULL OR expires_on >= ?)"
+            "   THEN remaining_grams ELSE 0 END), 0) AS usable_grams,"
+            " COALESCE(SUM(CASE WHEN status = 'quarantined'"
+            "   THEN remaining_grams ELSE 0 END), 0) AS quarantined_grams,"
+            " COALESCE(SUM(CASE WHEN status = 'recalled'"
+            "   THEN remaining_grams ELSE 0 END), 0) AS recalled_grams,"
+            " COALESCE(SUM(CASE WHEN status = 'active'"
+            "   AND expires_on IS NOT NULL AND expires_on < ?"
+            "   THEN remaining_grams ELSE 0 END), 0) AS expired_grams"
+            " FROM feed_lots WHERE feed_code = ?",
+            (on, on, feed_code),
+        )
+        or {}
+    )
+    return {key: float(value or 0) for key, value in row.items()}
+
+
+def consume_lots(
+    conn: sqlite3.Connection,
+    feed_code: str,
+    amount: float,
+    *,
+    on: str,
+    usable_only: bool = True,
+) -> list[Row]:
+    """Draw ``amount`` grams FIFO from lots; debit the feed pool.
+
+    With ``usable_only`` only active unexpired lots are touched (the
+    feeding/training path; callers check sufficiency first so they
+    can phrase their own refusal). Without it every lot holding stock
+    is eligible in the same order -- the write-off path, where held
+    stock is exactly what is being discarded. Returns the allocation
+    rows (lot id/code, grams) in draw order.
+    """
+    allocations: list[Row] = []
+    remaining = amount
+    for lot in _lot_rows(conn, feed_code, usable_on=on if usable_only else None):
+        if remaining <= GRAM_EPSILON:
+            break
+        take = min(float(lot["remaining_grams"]), remaining)
+        left = float(lot["remaining_grams"]) - take
+        status = str(lot["status"])
+        if left <= GRAM_EPSILON:
+            left = 0.0
+            if status == "active":
+                status = "depleted"
+        conn.execute(
+            "UPDATE feed_lots SET remaining_grams = ?, status = ?,"
+            " updated_at = ? WHERE id = ?",
+            (left, status, now_iso(), lot["id"]),
+        )
+        allocations.append(
+            {"lot_id": lot["id"], "lot_code": lot["lot_code"], "grams": take}
+        )
+        remaining -= take
+    conn.execute(
+        "UPDATE feed_items SET stock_grams = stock_grams - ?,"
+        " updated_at = ? WHERE code = ?",
+        (amount, now_iso(), feed_code),
+    )
+    sync_feed_expiry(conn, feed_code)
+    return allocations
+
+
 def create_feed(
     store: Store,
     actor: str,
@@ -150,6 +318,8 @@ def create_feed(
     expires_on: str | None = None,
     supplier: str = "",
     notes: str = "",
+    lot_code: str | None = None,
+    received_on: str | None = None,
 ) -> Row:
     code = validate_code(code, "feed code")
     name = validate_text(name, "name")
@@ -161,6 +331,8 @@ def create_feed(
     expires = parse_date(expires_on, "expires_on") if expires_on else None
     supplier = optional_text(supplier, "supplier", max_len=120)
     notes = optional_text(notes, "notes")
+    lot = _validate_lot_code(lot_code) if lot_code else "INITIAL"
+    received = parse_date(received_on, "received_on") if received_on else today_iso()
     with store.mutate(actor) as conn:
         if conn.execute("SELECT 1 FROM feed_items WHERE code = ?", (code,)).fetchone():
             raise ConflictError(f"feed item {code} already exists", code="duplicate")
@@ -168,22 +340,27 @@ def create_feed(
         conn.execute(
             "INSERT INTO feed_items (code, name, kind, stock_grams,"
             " reorder_grams, expires_on, supplier, notes, created_at,"
-            " updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                code,
-                name,
-                kind,
-                stock_grams,
-                reorder_grams,
-                expires,
-                supplier,
-                notes,
-                stamp,
-                stamp,
-            ),
+            " updated_at) VALUES (?, ?, ?, 0, ?, NULL, ?, ?, ?, ?)",
+            (code, name, kind, reorder_grams, supplier, notes, stamp, stamp),
         )
+        if stock_grams > 0:
+            insert_lot(
+                conn,
+                code,
+                lot_code=lot,
+                grams=stock_grams,
+                received_on=received,
+                expires_on=expires,
+                supplier=supplier,
+            )
         store.audit(
-            conn, actor, "create", "feed", code, f"{kind} stock {stock_grams:g}g"
+            conn,
+            actor,
+            "create",
+            "feed",
+            code,
+            f"{kind} stock {stock_grams:g}g"
+            + (f" lot {lot}" if stock_grams > 0 else ""),
         )
     return get_feed(store, code)
 
@@ -218,28 +395,54 @@ def restock_feed(
     grams: float,
     expires_on: str | None = None,
     supplier: str = "",
+    lot_code: str | None = None,
+    received_on: str | None = None,
+    notes: str = "",
 ) -> Row:
     grams = validate_float(grams, "grams", minimum=0.001, maximum=1e9)
     expires = parse_date(expires_on, "expires_on") if expires_on else None
     supplier = optional_text(supplier, "supplier", max_len=120)
+    notes = optional_text(notes, "notes")
+    lot = _validate_lot_code(lot_code) if lot_code else None
+    received = parse_date(received_on, "received_on") if received_on else today_iso()
     with store.mutate(actor) as conn:
         feed = get_feed(store, code)
-        conn.execute(
-            "UPDATE feed_items SET stock_grams = stock_grams + ?,"
-            " expires_on = COALESCE(?, expires_on),"
-            " supplier = CASE WHEN ? != '' THEN ? ELSE supplier END,"
-            " updated_at = ? WHERE code = ?",
-            (grams, expires, supplier, supplier, now_iso(), feed["code"]),
+        if lot is None:
+            # Deterministic generated code: first free suffix that day.
+            n = 1
+            while conn.execute(
+                "SELECT 1 FROM feed_lots WHERE feed_code = ?" " AND lot_code = ?",
+                (feed["code"], f"LOT-{received}-{n}"),
+            ).fetchone():
+                n += 1
+            lot = f"LOT-{received}-{n}"
+        insert_lot(
+            conn,
+            str(feed["code"]),
+            lot_code=lot,
+            grams=grams,
+            received_on=received,
+            expires_on=expires,
+            supplier=supplier or str(feed["supplier"]),
+            notes=notes,
         )
+        if supplier:
+            conn.execute(
+                "UPDATE feed_items SET supplier = ? WHERE code = ?",
+                (supplier, feed["code"]),
+            )
         store.audit(
             conn,
             actor,
             "restock",
             "feed",
             str(feed["code"]),
-            f"+{grams:g}g" + (f" expires {expires}" if expires else ""),
+            f"+{grams:g}g lot {lot} received {received}"
+            + (f" expires {expires}" if expires else ""),
         )
-    return get_feed(store, code)
+    row = get_feed(store, code)
+    row["lot_code"] = lot
+    return row
 
 
 def _plan_row(store: Store, plan_id: int) -> Row:
@@ -523,16 +726,26 @@ def record_feeding(
         from reefly import coldchain as coldchain_mod
 
         coldchain_mod.assert_feed_usable(store, str(feed["code"]))
-        if feed["expires_on"] and str(feed["expires_on"]) < fed:
+        held = held_grams(store, str(feed["code"]), fed)
+        if held["usable_grams"] + GRAM_EPSILON < amount:
+            if (
+                held["usable_grams"] <= GRAM_EPSILON
+                and held["expired_grams"] > 0
+                and held["quarantined_grams"] <= GRAM_EPSILON
+                and held["recalled_grams"] <= GRAM_EPSILON
+            ):
+                raise ConflictError(
+                    f"feed {feed['code']} stock is expired"
+                    f" ({held['expired_grams']:g}g past its expiry);"
+                    " do not feed expired stock",
+                    code="feed_expired",
+                )
             raise ConflictError(
-                f"feed {feed['code']} expired on {feed['expires_on']};"
-                " do not feed expired stock",
-                code="feed_expired",
-            )
-        if float(feed["stock_grams"]) < amount:
-            raise ConflictError(
-                f"feed {feed['code']} has {float(feed['stock_grams']):g}g"
-                f" in stock, feeding needs {amount:g}g",
+                f"feed {feed['code']} has {held['usable_grams']:g}g"
+                f" usable, feeding needs {amount:g}g"
+                f" ({held['quarantined_grams']:g}g quarantined,"
+                f" {held['recalled_grams']:g}g recalled,"
+                f" {held['expired_grams']:g}g expired)",
                 code="insufficient_stock",
             )
         last = store.scalar(
@@ -547,11 +760,7 @@ def record_feeding(
         deviation = percent(
             amount - float(plan["ration_grams"]), float(plan["ration_grams"])
         )
-        conn.execute(
-            "UPDATE feed_items SET stock_grams = stock_grams - ?,"
-            " updated_at = ? WHERE code = ?",
-            (amount, now_iso(), feed["code"]),
-        )
+        allocations = consume_lots(conn, str(feed["code"]), amount, on=fed)
         cursor = conn.execute(
             "INSERT INTO feeding_events (plan_id, tank_code, feed_code,"
             " grams, fed_on, fed_by, deviation_percent, notes,"
@@ -572,6 +781,12 @@ def record_feeding(
             ),
         )
         event_id = int(cursor.lastrowid or 0)
+        for allocation in allocations:
+            conn.execute(
+                "INSERT INTO feeding_event_lots (event_id, lot_id, grams)"
+                " VALUES (?, ?, ?)",
+                (event_id, allocation["lot_id"], allocation["grams"]),
+            )
         next_due = _next_due(
             _fasting_set(plan),
             int(plan["interval_days"]),
@@ -589,7 +804,8 @@ def record_feeding(
             "tank",
             str(plan["tank_code"]),
             f"plan #{plan_id}: {amount:g}g {feed['code']} on {fed}"
-            f" ({deviation:+.1f}% vs ration)"
+            f" ({deviation:+.1f}% vs ration) lots "
+            + ", ".join(f"{a['lot_code']} {float(a['grams']):g}g" for a in allocations)
             + (
                 f"; water-alert override by {override_keeper['code']}:"
                 f" {override_reason}"
@@ -603,7 +819,257 @@ def record_feeding(
         get_feed(store, str(plan["feed_code"]))["stock_grams"]
     )
     row["deviation_warning"] = abs(deviation) >= 50.0
+    row["lots"] = allocations
     return row
+
+
+def get_lot(store: Store, feed_code: str, lot_code: str) -> Row:
+    feed = get_feed(store, feed_code)
+    lot = _validate_lot_code(lot_code)
+    row = store.one(
+        "SELECT * FROM feed_lots WHERE feed_code = ? AND lot_code = ?",
+        (feed["code"], lot),
+    )
+    if row is None:
+        raise NotFoundError(
+            f"feed {feed['code']} has no lot {lot}", code="lot_not_found"
+        )
+    return row
+
+
+def list_lots(
+    store: Store,
+    *,
+    feed_code: str | None = None,
+    status: str | None = None,
+    on: str | None = None,
+) -> list[Row]:
+    clauses: list[str] = []
+    params: list[str] = []
+    if feed_code is not None:
+        clauses.append("feed_code = ?")
+        params.append(str(get_feed(store, feed_code)["code"]))
+    if status is not None:
+        clauses.append("status = ?")
+        params.append(validate_choice(status, LOT_STATUSES, "status"))
+    sql = "SELECT * FROM feed_lots"
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += " ORDER BY feed_code, expires_on IS NULL, expires_on, received_on, id"
+    rows = store.all(sql, tuple(params))
+    reference = date.fromisoformat(on or today_iso())
+    for row in rows:
+        expires = row["expires_on"]
+        row["expired"] = bool(expires and date.fromisoformat(str(expires)) < reference)
+        row["days_to_expiry"] = (
+            (date.fromisoformat(str(expires)) - reference).days if expires else None
+        )
+        row["usable"] = bool(
+            row["status"] == "active"
+            and float(row["remaining_grams"]) > 0
+            and not row["expired"]
+        )
+    return rows
+
+
+def quarantine_lot(
+    store: Store, actor: str, feed_code: str, lot_code: str, *, reason: str
+) -> Row:
+    reason = validate_text(reason, "reason", max_len=300)
+    with store.mutate(actor) as conn:
+        lot = get_lot(store, feed_code, lot_code)
+        if lot["status"] != "active":
+            raise ConflictError(
+                f"lot {lot['lot_code']} of {lot['feed_code']} is"
+                f" {lot['status']}; only an active lot can be quarantined",
+                code="invalid_transition",
+            )
+        conn.execute(
+            "UPDATE feed_lots SET status = 'quarantined', notes = ?,"
+            " updated_at = ? WHERE id = ?",
+            (
+                (f"{lot['notes']} " if lot["notes"] else "") + f"quarantined: {reason}",
+                now_iso(),
+                lot["id"],
+            ),
+        )
+        sync_feed_expiry(conn, str(lot["feed_code"]))
+        store.audit(
+            conn,
+            actor,
+            "lot_quarantine",
+            "feed",
+            str(lot["feed_code"]),
+            f"lot {lot['lot_code']} quarantined"
+            f" ({float(lot['remaining_grams']):g}g held): {reason}",
+        )
+    return get_lot(store, feed_code, lot_code)
+
+
+def release_lot(
+    store: Store,
+    actor: str,
+    feed_code: str,
+    lot_code: str,
+    *,
+    on: str | None = None,
+) -> Row:
+    day = parse_date(on, "on") if on else today_iso()
+    with store.mutate(actor) as conn:
+        lot = get_lot(store, feed_code, lot_code)
+        if lot["status"] != "quarantined":
+            raise ConflictError(
+                f"lot {lot['lot_code']} of {lot['feed_code']} is"
+                f" {lot['status']}; only a quarantined lot can be released",
+                code="invalid_transition",
+            )
+        if lot["expires_on"] and str(lot["expires_on"]) < day:
+            raise ConflictError(
+                f"lot {lot['lot_code']} of {lot['feed_code']} expired on"
+                f" {lot['expires_on']}; it cannot go back into feeding",
+                code="feed_expired",
+            )
+        new_status = (
+            "depleted" if float(lot["remaining_grams"]) <= GRAM_EPSILON else "active"
+        )
+        conn.execute(
+            "UPDATE feed_lots SET status = ?, updated_at = ? WHERE id = ?",
+            (new_status, now_iso(), lot["id"]),
+        )
+        sync_feed_expiry(conn, str(lot["feed_code"]))
+        store.audit(
+            conn,
+            actor,
+            "lot_release",
+            "feed",
+            str(lot["feed_code"]),
+            f"lot {lot['lot_code']} released from quarantine"
+            f" ({float(lot['remaining_grams']):g}g)",
+        )
+    return get_lot(store, feed_code, lot_code)
+
+
+def lot_exposure(store: Store, feed_code: str, lot_code: str) -> Row:
+    """Where a lot was fed: per-tank grams, feedings and residents."""
+    lot = get_lot(store, feed_code, lot_code)
+    tanks = store.all(
+        "SELECT e.tank_code AS tank_code, SUM(a.grams) AS grams,"
+        " COUNT(DISTINCT e.id) AS feedings, MIN(e.fed_on) AS first_fed_on,"
+        " MAX(e.fed_on) AS last_fed_on"
+        " FROM feeding_event_lots a"
+        " JOIN feeding_events e ON e.id = a.event_id"
+        " WHERE a.lot_id = ? GROUP BY e.tank_code ORDER BY e.tank_code",
+        (lot["id"],),
+    )
+    for tank in tanks:
+        residents = store.all(
+            "SELECT code, quantity FROM specimens WHERE tank_code = ?"
+            " AND status IN ('resident', 'quarantine') ORDER BY code",
+            (tank["tank_code"],),
+        )
+        tank["grams"] = round(float(tank["grams"]), 3)
+        tank["resident_specimens"] = [str(r["code"]) for r in residents]
+        tank["resident_count"] = sum(int(r["quantity"]) for r in residents)
+    return {
+        "feed_code": lot["feed_code"],
+        "lot_code": lot["lot_code"],
+        "lot_id": lot["id"],
+        "status": lot["status"],
+        "remaining_grams": lot["remaining_grams"],
+        "recalled_on": lot["recalled_on"],
+        "recall_reason": lot["recall_reason"],
+        "exposed_tanks": tanks,
+        "exposed_tank_count": len(tanks),
+        "total_fed_grams": round(sum(float(t["grams"]) for t in tanks), 3),
+        "total_feedings": sum(int(t["feedings"]) for t in tanks),
+    }
+
+
+def recall_lot(
+    store: Store,
+    actor: str,
+    feed_code: str,
+    lot_code: str,
+    *,
+    by_keeper: str,
+    reason: str,
+    on: str | None = None,
+) -> Row:
+    """Recall a lot: senior sign-off, exposure report, urgent tasks."""
+    reason = validate_text(reason, "reason", max_len=300)
+    day = parse_date(on, "on") if on else today_iso()
+    keeper = keepers_mod.require_active_keeper(store, by_keeper, "recall a feed lot")
+    if keeper["role"] not in OVERRIDE_ROLES:
+        raise ConflictError(
+            f"recalling a feed lot needs one of {', '.join(OVERRIDE_ROLES)},"
+            f" not a {keeper['role']}",
+            code="recall_senior_required",
+        )
+    exposure = lot_exposure(store, feed_code, lot_code)
+    if exposure["status"] not in ("active", "quarantined"):
+        raise ConflictError(
+            f"lot {exposure['lot_code']} of {exposure['feed_code']} is"
+            f" {exposure['status']}; it cannot be recalled",
+            code="invalid_transition",
+        )
+    task_ids: list[int] = []
+    with store.mutate(actor) as conn:
+        # Re-check inside the transaction: the lot may have moved
+        # between the exposure read and here.
+        current = conn.execute(
+            "SELECT status FROM feed_lots WHERE id = ?", (exposure["lot_id"],)
+        ).fetchone()
+        if current is None or current[0] not in ("active", "quarantined"):
+            raise ConflictError(
+                f"lot {exposure['lot_code']} is no longer recallable",
+                code="invalid_transition",
+            )
+        conn.execute(
+            "UPDATE feed_lots SET status = 'recalled', recalled_on = ?,"
+            " recall_reason = ?, updated_at = ? WHERE id = ?",
+            (day, reason, now_iso(), exposure["lot_id"]),
+        )
+        sync_feed_expiry(conn, str(exposure["feed_code"]))
+        stamp = now_iso()
+        for tank in exposure["exposed_tanks"]:
+            cursor = conn.execute(
+                "INSERT INTO keeper_tasks (title, kind, priority,"
+                " status, keeper_code, tank_code, exhibit_code,"
+                " due_on, due_minute, recurrence_days, notes,"
+                " created_at, updated_at) VALUES (?, 'health-check',"
+                " 'urgent', 'open', NULL, ?, NULL, ?, NULL, NULL,"
+                " ?, ?, ?)",
+                (
+                    f"Feed recall: lot {exposure['lot_code']} of"
+                    f" {exposure['feed_code']} fed in {tank['tank_code']}"
+                    " -- check residents",
+                    tank["tank_code"],
+                    day,
+                    f"Lot {exposure['lot_code']} recalled {day} by"
+                    f" {keeper['code']}: {reason}. {tank['grams']:g}g fed"
+                    f" over {tank['feedings']} feeding(s)"
+                    f" {tank['first_fed_on']}..{tank['last_fed_on']};"
+                    f" {tank['resident_count']} resident(s) to check.",
+                    stamp,
+                    stamp,
+                ),
+            )
+            task_ids.append(int(cursor.lastrowid or 0))
+        store.audit(
+            conn,
+            actor,
+            "lot_recall",
+            "feed",
+            str(exposure["feed_code"]),
+            f"lot {exposure['lot_code']} recalled on {day} by"
+            f" {keeper['code']}: {reason};"
+            f" {exposure['exposed_tank_count']} tank(s) exposed,"
+            f" {len(task_ids)} urgent task(s) raised",
+        )
+    report = lot_exposure(store, feed_code, lot_code)
+    report["recalled_by"] = keeper["code"]
+    report["task_ids"] = task_ids
+    return report
 
 
 def due_plans(store: Store, *, on: str | None = None) -> list[Row]:
@@ -660,6 +1126,12 @@ def stock_report(store: Store, *, on: str | None = None) -> Row:
     items = []
     for feed in list_feeds(store):
         use = daily_use.get(str(feed["code"]), 0.0)
+        held = held_grams(store, str(feed["code"]), reference.isoformat())
+        active_lots = store.scalar(
+            "SELECT COUNT(*) FROM feed_lots WHERE feed_code = ?"
+            " AND status = 'active' AND remaining_grams > 0",
+            (feed["code"],),
+        )
         cover = round(float(feed["stock_grams"]) / use, 1) if use > 0 else None
         items.append(
             {
@@ -688,6 +1160,11 @@ def stock_report(store: Store, *, on: str | None = None) -> Row:
                     feed["expires_on"]
                     and date.fromisoformat(str(feed["expires_on"])) < reference
                 ),
+                "usable_grams": round(held["usable_grams"], 3),
+                "quarantined_grams": round(held["quarantined_grams"], 3),
+                "recalled_grams": round(held["recalled_grams"], 3),
+                "expired_grams": round(held["expired_grams"], 3),
+                "active_lot_count": int(active_lots or 0),
             }
         )
     return {

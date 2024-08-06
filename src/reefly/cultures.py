@@ -686,10 +686,15 @@ def record_harvest(
             (volume, now, batch["code"]),
         )
         if credit > 0 and batch["feed_code"]:
-            conn.execute(
-                "UPDATE feed_items SET stock_grams = stock_grams + ?,"
-                " updated_at = ? WHERE code = ?",
-                (credit, now, batch["feed_code"]),
+            # Credited live feed arrives as its own lot, so lot
+            # traceability covers culture-grown stock too.
+            feeding_mod.insert_lot(
+                conn,
+                str(batch["feed_code"]),
+                lot_code=f"HARVEST-{harvest_id}",
+                grams=credit,
+                received_on=harvested,
+                notes=f"culture batch {batch['code']} harvest #{harvest_id}",
             )
         store.audit(
             conn,
