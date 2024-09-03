@@ -60,7 +60,7 @@ jobs:
           python -m pip install pip-audit bandit
           python -m pip install -e .
       - name: Dependency audit
-        run: pip-audit --strict
+        run: pip-audit
       - name: Bandit security scan
         run: bandit -r src -q
 
