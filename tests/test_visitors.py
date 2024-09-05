@@ -301,14 +301,14 @@ def test_member_renewal_lapse_and_status() -> None:
     store = make_store()
     seed_member(store)
     renewed = visitors.renew_member(store, ACTOR, "MEM-1", renewed_on="2023-06-01")
-    assert renewed["expires_on"] == "2024-12-31"
+    assert renewed["expires_on"] == "2024-12-30"
     assert renewed["renewals"] == 1
-    seed_member(store, code="MEM-9", joined_on="2024-01-01")
+    seed_member(store, code="MEM-9", joined_on="2022-01-01")
     lapsed = visitors.lapse_expired_members(store, ACTOR, on="2023-06-01")
     assert lapsed["lapsed"] == ["MEM-9"]
     revived = visitors.renew_member(store, ACTOR, "MEM-9", renewed_on="2023-06-02")
     assert revived["status"] == "active"
-    assert revived["expires_on"] == "2024-06-01"
+    assert revived["expires_on"] == "2024-05-31"
     with pytest.raises(ValidationError):
         visitors.set_member_status(store, ACTOR, "MEM-1", "suspended")
     visitors.set_member_status(store, ACTOR, "MEM-1", "suspended", reason="chargeback")

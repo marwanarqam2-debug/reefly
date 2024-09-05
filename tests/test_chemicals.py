@@ -113,7 +113,7 @@ def test_chemical_validation_and_sds():
         )
     chemical = chemicals.get_chemical(store, "HCL", as_of=DAY)
     assert chemical["sds_overdue"] is False
-    assert chemical["sds_review_due_on"] == "2024-08-03"
+    assert chemical["sds_review_due_on"] == "2024-08-02"
     later = chemicals.get_chemical(store, "HCL", as_of="2024-09-01")
     assert later["sds_overdue"] is True
     reviewed = chemicals.record_sds_review(

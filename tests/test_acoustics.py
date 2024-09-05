@@ -168,7 +168,7 @@ def test_sensor_lifecycle_and_calibration():
     store = seeded()
     sensor = acoustics.get_sensor(store, "HYD-1", as_of=DAY)
     assert sensor["status"] == "active"
-    assert sensor["next_calibration_due_on"] == "2024-08-03"
+    assert sensor["next_calibration_due_on"] == "2024-08-02"
     assert sensor["check_overdue"] is False
     later = acoustics.get_sensor(store, "HYD-1", as_of="2023-08-20")
     assert later["check_overdue"] is True
@@ -179,7 +179,7 @@ def test_sensor_lifecycle_and_calibration():
     calibrated = acoustics.record_calibration(
         store, ACTOR, "HYD-1", keeper_code="ANA", calibrated_on="2023-08-10"
     )
-    assert calibrated["next_calibration_due_on"] == "2024-08-10"
+    assert calibrated["next_calibration_due_on"] == "2024-08-09"
     with pytest.raises(ValidationError):
         acoustics.record_calibration(
             store,

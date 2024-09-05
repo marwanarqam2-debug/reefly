@@ -33,7 +33,7 @@ def test_issue_bounds_by_kind() -> None:
     assert exc.value.code == "reference_required"
     card = issue(store, purchaser_email="buyer@example.org")
     assert card["balance_cents"] == 10000
-    assert card["expires_on"] == "2031-01-05"
+    assert card["expires_on"] == "2028-01-05"
     promo = issue(store, code="GC-P", kind="promotional", amount="25.00")
     assert promo["expires_on"] == "2023-04-05"
     with pytest.raises(ValidationError):

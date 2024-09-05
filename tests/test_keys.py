@@ -37,7 +37,7 @@ def seed_zone_lock_key(store: Store) -> dict:
         code="PLANT-DOOR",
         zone_code="PLANT",
         location="plant room door",
-        installed_on="2024-01-01",
+        installed_on="2022-01-01",
     )
     return keys.create_key(
         store,
@@ -45,7 +45,7 @@ def seed_zone_lock_key(store: Store) -> dict:
         code="K-PLANT-1",
         lock_code="PLANT-DOOR",
         serial="SN-1",
-        cut_on="2024-01-02",
+        cut_on="2022-01-02",
     )
 
 
@@ -274,7 +274,7 @@ def test_lost_master_rekeys_whole_zone() -> None:
         code="CHEM-DOOR",
         zone_code="PLANT",
         location="chemical store",
-        installed_on="2024-01-01",
+        installed_on="2022-01-01",
     )
     keys.create_key(store, ACTOR, code="K-MASTER", level="master", zone_code="PLANT")
     lost = keys.report_key_lost(store, ACTOR, "K-MASTER", reported_on="2023-01-05")

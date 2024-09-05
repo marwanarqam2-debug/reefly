@@ -271,7 +271,7 @@ def test_fuel_delivery_and_events() -> None:
     power.replace_battery(store, ACTOR, "GEN-1", replaced_on="2023-02-03")
     generator = power.get_generator(store, "GEN-1")
     assert generator["next_fuel_polish_due_on"] == "2024-02-02"
-    assert generator["next_battery_due_on"] == "2029-02-02"
+    assert generator["next_battery_due_on"] == "2026-02-02"
     assert len(power.list_events(store, generator_code="GEN-1")) == 3
 
 

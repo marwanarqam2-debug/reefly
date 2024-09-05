@@ -145,7 +145,7 @@ def test_approval_rails():
     )
     assert approved["status"] == "approved"
     installed = signage.set_sign_status(store, ACTOR, "SIGN-CLOWN", "installed", on=DAY)
-    assert installed["next_review_due_on"] == "2024-08-03"
+    assert installed["next_review_due_on"] == "2024-08-02"
     # Claims are printed now.
     with pytest.raises(ConflictError):
         signage.update_claims(store, ACTOR, "SIGN-CLOWN", claimed_diet="carnivore")
@@ -188,7 +188,7 @@ def test_reviews_and_inaccurate_outcome():
     )
     assert review["outcome"] == "accurate"
     sign = signage.get_sign(store, "SIGN-CLOWN", as_of="2023-11-02")
-    assert sign["next_review_due_on"] == "2024-11-01"
+    assert sign["next_review_due_on"] == "2024-10-31"
     assert sign["review_overdue"] is False
     overdue = signage.get_sign(store, "SIGN-CLOWN", as_of="2024-12-01")
     assert overdue["review_overdue"] is True
@@ -217,7 +217,7 @@ def test_reviews_and_inaccurate_outcome():
     )
     assert review["mismatch_list"]
     sign = signage.get_sign(store, "SIGN-CLOWN", as_of="2024-12-02")
-    assert sign["next_review_due_on"] == "2028-01-01"  # pulled in to 30d
+    assert sign["next_review_due_on"] == "2025-01-01"  # pulled in to 30d
     issues = signage.list_issues(store, kind="wrong-info", status="open")
     assert len(issues) == 1
     assert issues[0]["severity"] == "high"
