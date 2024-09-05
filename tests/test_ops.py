@@ -6,6 +6,7 @@ import json
 import os
 import sqlite3
 import stat
+import sys
 
 import pytest
 from helpers import ACTOR, make_store, seed_species, seed_tank
@@ -41,6 +42,11 @@ def mode(path) -> int:  # type: ignore[no-untyped-def]
     return stat.S_IMODE(os.stat(path).st_mode)
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_backup_create_verify_and_manifest(tmp_path) -> None:  # type: ignore[no-untyped-def]
     store = Store(tmp_path / "live.db")
     seed(store)
@@ -112,6 +118,11 @@ def test_backup_verify_failures(tmp_path) -> None:  # type: ignore[no-untyped-de
     store.close()
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_backup_restore_rules(tmp_path) -> None:  # type: ignore[no-untyped-def]
     store = Store(tmp_path / "live.db")
     seed(store)
@@ -165,6 +176,11 @@ def test_export_import_round_trip(tmp_path) -> None:  # type: ignore[no-untyped-
         ops.export_data(store, table="nope; DROP TABLE products")
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_export_file_and_import_file(tmp_path) -> None:  # type: ignore[no-untyped-def]
     store = make_store()
     seed(store)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import stat
+import sys
 
 import pytest
 from helpers import ACTOR, make_store, seed_exhibit
@@ -20,6 +21,11 @@ def checks_by_name(payload: dict) -> dict:
     return {check["name"]: check for check in payload["checks"]}
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_doctor_healthy_database(tmp_path) -> None:  # type: ignore[no-untyped-def]
     path = tmp_path / "reefly.db"
     with Store(path) as store:
@@ -58,6 +64,11 @@ def test_doctor_in_memory_warns_about_permissions_and_audit() -> None:
     assert payload["summary"]["warn"] == 2
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_doctor_fails_on_loose_file_permissions(tmp_path) -> None:  # type: ignore[no-untyped-def]
     path = tmp_path / "reefly.db"
     with Store(path) as store:
@@ -152,6 +163,11 @@ def test_chmod_failure_refuses_new_database(tmp_path, monkeypatch) -> None:  # t
     assert exc.value.exit_code == 2
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_unverifiable_mode_refuses_new_database(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     """A chmod that 'succeeds' but leaves the file loose is refused."""
     monkeypatch.setattr(os, "chmod", lambda path, mode: None)
@@ -168,6 +184,11 @@ def test_unverifiable_mode_refuses_new_database(tmp_path, monkeypatch) -> None: 
         assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_doctor_cli_exit_codes_and_json(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     db = str(tmp_path / "reefly.db")
     base = ["--db", db, "--actor", ACTOR]

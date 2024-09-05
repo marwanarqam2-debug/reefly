@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import stat
+import sys
 from pathlib import Path
 
 import pytest
@@ -72,6 +73,11 @@ def test_mutation_rolls_back_on_error() -> None:
     assert store.one("SELECT code FROM exhibits WHERE code='X1'") is None
 
 
+@pytest.mark.xfail(
+    sys.platform == "win32",
+    reason="POSIX file permissions not enforced on Windows",
+    strict=False,
+)
 def test_database_file_is_private(tmp_path) -> None:  # type: ignore[no-untyped-def]
     path = tmp_path / "reefly.db"
     with Store(path):
