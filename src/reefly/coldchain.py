@@ -295,7 +295,7 @@ def set_unit_status(
                     code="excursion_open",
                 )
         conn.execute(
-            "UPDATE storage_units SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE storage_units SET status = ?, updated_at = ? WHERE code = ?",
             (new_status, now_iso(), unit["code"]),
         )
         store.audit(
@@ -518,8 +518,7 @@ def remove_item(store: Store, actor: str, item_id: int, *, reason: str = "") -> 
                 code="item_not_stored",
             )
         conn.execute(
-            "UPDATE stored_items SET status = 'removed', updated_at = ?"
-            " WHERE id = ?",
+            "UPDATE stored_items SET status = 'removed', updated_at = ? WHERE id = ?",
             (now_iso(), item["id"]),
         )
         store.audit(
@@ -559,7 +558,7 @@ def decide_quarantined_item(
         )
         if item["status"] != "quarantined":
             raise ConflictError(
-                f"stored item {item_id} is {item['status']}, not" " quarantined",
+                f"stored item {item_id} is {item['status']}, not quarantined",
                 code="item_not_quarantined",
             )
         if decision == "release":
@@ -950,7 +949,7 @@ def acknowledge_excursion(
             "acknowledge",
             "storage-unit",
             str(excursion["unit_code"]),
-            f"excursion #{excursion_id} acknowledged by" f" {keeper['code']} on {day}",
+            f"excursion #{excursion_id} acknowledged by {keeper['code']} on {day}",
         )
     return _enrich_excursion(store, _excursion_row(store, excursion_id), day)
 
@@ -1074,7 +1073,7 @@ def coldchain_report(store: Store, *, as_of: str | None = None, days: int = 90) 
     )
     in_range = sum(1 for row in readings if row["in_range"])
     excursions = store.all(
-        "SELECT * FROM temperature_excursions" " WHERE started_on BETWEEN ? AND ?",
+        "SELECT * FROM temperature_excursions WHERE started_on BETWEEN ? AND ?",
         (since, day),
     )
     items = list_items(store, as_of=day)

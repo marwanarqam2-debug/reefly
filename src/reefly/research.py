@@ -630,7 +630,7 @@ def record_expense(
     project = get_project(store, project_code)
     if project["status"] in ("completed", "cancelled"):
         raise ConflictError(
-            f"project {project['code']} is {project['status']};" " expenses are closed",
+            f"project {project['code']} is {project['status']}; expenses are closed",
             code="project_final",
         )
     amount_cents = parse_money_cents(amount, "amount")

@@ -202,8 +202,7 @@ def set_tank_status(
             )
         if status not in TRANSITIONS[current]:
             raise ConflictError(
-                f"tank cannot go from {current} to {status}; decommissioned "
-                "is final",
+                f"tank cannot go from {current} to {status}; decommissioned is final",
                 code="invalid_transition",
             )
         if status in ("maintenance", "decommissioned"):

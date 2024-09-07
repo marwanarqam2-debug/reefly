@@ -517,7 +517,7 @@ def create_claim(
     loss_kind = validate_choice(loss_kind, LOSS_KINDS, "loss_kind")
     if loss_kind not in COVERED_LOSSES[str(policy["kind"])]:
         raise ConflictError(
-            f"a {policy['kind']} policy does not answer for" f" {loss_kind} losses",
+            f"a {policy['kind']} policy does not answer for {loss_kind} losses",
             code="loss_not_covered",
         )
     occurred = parse_date(occurred_on, "occurred_on")
@@ -554,8 +554,7 @@ def create_claim(
             )
         if loss_kind not in INCIDENT_LOSSES[str(incident["kind"])]:
             raise ConflictError(
-                f"a {incident['kind']} incident does not ground a"
-                f" {loss_kind} claim",
+                f"a {incident['kind']} incident does not ground a {loss_kind} claim",
                 code="incident_loss_mismatch",
             )
         duplicate = store.one(
@@ -565,7 +564,7 @@ def create_claim(
         )
         if duplicate:
             raise ConflictError(
-                f"incident {incident_id} already grounds claim" f" {duplicate['code']}",
+                f"incident {incident_id} already grounds claim {duplicate['code']}",
                 code="incident_already_claimed",
             )
     handler = None

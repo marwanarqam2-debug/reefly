@@ -254,7 +254,7 @@ def set_zone_status(
                     code="keys_still_issued",
                 )
         conn.execute(
-            "UPDATE access_zones SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE access_zones SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), zone["code"]),
         )
         store.audit(
@@ -446,7 +446,7 @@ def create_key(
         )
     if lock_code and zone_code:
         raise ValidationError(
-            "name either a lock (change key) or a zone (master key)," " not both",
+            "name either a lock (change key) or a zone (master key), not both",
             code="lock_and_zone",
         )
     with store.mutate(actor) as conn:
@@ -508,7 +508,7 @@ def create_key(
             "key_cut",
             "key",
             code,
-            f"{level} key for " f"{lock_code or zone_code} in {cabinet_location}",
+            f"{level} key for {lock_code or zone_code} in {cabinet_location}",
         )
     return get_key(store, code)
 
@@ -650,7 +650,7 @@ def issue_key(
         )
         issue_id = int(cursor.lastrowid or 0)
         conn.execute(
-            "UPDATE key_copies SET status = 'issued', updated_at = ?" " WHERE code = ?",
+            "UPDATE key_copies SET status = 'issued', updated_at = ? WHERE code = ?",
             (now_iso(), key["code"]),
         )
         store.audit(
@@ -733,7 +733,7 @@ def return_key(
     with store.mutate(actor) as conn:
         key = _key_row(store, key_code)
         issue = conn.execute(
-            "SELECT * FROM key_issues WHERE key_code = ?" " AND status = 'issued'",
+            "SELECT * FROM key_issues WHERE key_code = ? AND status = 'issued'",
             (key["code"],),
         ).fetchone()
         if issue is None:
@@ -750,7 +750,7 @@ def return_key(
         )
         new_status = "in-cabinet" if condition == "ok" else "damaged"
         conn.execute(
-            "UPDATE key_copies SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE key_copies SET status = ?, updated_at = ? WHERE code = ?",
             (new_status, now_iso(), key["code"]),
         )
         late = max(0, days_between(str(issue["due_on"]), day))
@@ -800,7 +800,7 @@ def _open_rekey(
         ),
     )
     conn.execute(
-        "UPDATE locks SET status = 'rekey-required', updated_at = ?" " WHERE code = ?",
+        "UPDATE locks SET status = 'rekey-required', updated_at = ? WHERE code = ?",
         (now_iso(), lock["code"]),
     )
     store.audit(
@@ -834,7 +834,7 @@ def report_key_lost(
                 code="key_already_lost",
             )
         issue = conn.execute(
-            "SELECT * FROM key_issues WHERE key_code = ?" " AND status = 'issued'",
+            "SELECT * FROM key_issues WHERE key_code = ? AND status = 'issued'",
             (key["code"],),
         ).fetchone()
         if issue is not None:
@@ -844,7 +844,7 @@ def report_key_lost(
                 (day, notes, now_iso(), issue["id"]),
             )
         conn.execute(
-            "UPDATE key_copies SET status = 'lost', updated_at = ?" " WHERE code = ?",
+            "UPDATE key_copies SET status = 'lost', updated_at = ? WHERE code = ?",
             (now_iso(), key["code"]),
         )
         if key["lock_code"]:
@@ -904,8 +904,7 @@ def destroy_key(
                 code="key_not_destroyable",
             )
         conn.execute(
-            "UPDATE key_copies SET status = 'destroyed', updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE key_copies SET status = 'destroyed', updated_at = ? WHERE code = ?",
             (now_iso(), key["code"]),
         )
         store.audit(
@@ -939,7 +938,7 @@ def open_rekey(
                 code="lock_decommissioned",
             )
         if conn.execute(
-            "SELECT id FROM rekey_jobs WHERE lock_code = ?" " AND status = 'open'",
+            "SELECT id FROM rekey_jobs WHERE lock_code = ? AND status = 'open'",
             (lock["code"],),
         ).fetchone():
             raise ConflictError(
@@ -1172,7 +1171,7 @@ def list_audits(
             (validate_code(zone_code, "zone code"), limit),
         )
     return store.all(
-        "SELECT * FROM key_audits ORDER BY audited_on DESC, id DESC" " LIMIT ?",
+        "SELECT * FROM key_audits ORDER BY audited_on DESC, id DESC LIMIT ?",
         (limit,),
     )
 

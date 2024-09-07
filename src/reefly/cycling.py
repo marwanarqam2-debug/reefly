@@ -333,8 +333,7 @@ def record_dose(
         dose_id = int(cursor.lastrowid or 0)
         if cycle["status"] == "setup":
             conn.execute(
-                "UPDATE tank_cycles SET status = 'dosing', updated_at = ?"
-                " WHERE id = ?",
+                "UPDATE tank_cycles SET status = 'dosing', updated_at = ? WHERE id = ?",
                 (now_iso(), cycle["id"]),
             )
             _event(
@@ -377,7 +376,7 @@ def _readings(store: Store, cycle: Row) -> list[Row]:
 
 def _doses(store: Store, cycle: Row) -> list[Row]:
     return store.all(
-        "SELECT * FROM tank_cycle_doses WHERE cycle_id = ?" " ORDER BY dosed_on, id",
+        "SELECT * FROM tank_cycle_doses WHERE cycle_id = ? ORDER BY dosed_on, id",
         (cycle["id"],),
     )
 

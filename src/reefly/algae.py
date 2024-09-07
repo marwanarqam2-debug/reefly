@@ -249,7 +249,7 @@ def list_outbreaks(
 def _require_approver(store: Store, approver: str | None, what: str) -> str:
     if not approver:
         raise ValidationError(
-            f"{what} needs a named approver (senior-keeper, manager" " or vet-tech)",
+            f"{what} needs a named approver (senior-keeper, manager or vet-tech)",
             code="approver_required",
         )
     keeper = keepers.require_active_keeper(store, approver, what)
@@ -307,8 +307,7 @@ def plan_action(
         outbreak = _outbreak_row(store, outbreak_id)
         if outbreak["status"] == "resolved":
             raise ConflictError(
-                f"outbreak {outbreak_id} is resolved; a new bloom is"
-                " a new detection",
+                f"outbreak {outbreak_id} is resolved; a new bloom is a new detection",
                 code="outbreak_resolved",
             )
         approved_by = ""
@@ -361,7 +360,7 @@ def plan_action(
             "algae_action_plan",
             "algae_outbreak",
             str(outbreak_id),
-            f"{kind} planned for {outbreak['kind']} on" f" {outbreak['tank_code']}",
+            f"{kind} planned for {outbreak['kind']} on {outbreak['tank_code']}",
         )
     return _action_row(store, action_id)
 
@@ -386,7 +385,7 @@ def _action_row(store: Store, action_id: int) -> Row:
 def list_actions(store: Store, outbreak_id: int) -> list[Row]:
     _outbreak_row(store, outbreak_id)
     return store.all(
-        "SELECT * FROM algae_actions WHERE outbreak_id = ?" " ORDER BY planned_on, id",
+        "SELECT * FROM algae_actions WHERE outbreak_id = ? ORDER BY planned_on, id",
         (outbreak_id,),
     )
 
@@ -411,7 +410,7 @@ def complete_action(
             )
         if day < str(action["planned_on"]):
             raise ValidationError(
-                f"completed {day} before it was planned" f" {action['planned_on']}",
+                f"completed {day} before it was planned {action['planned_on']}",
                 code="completed_before_planned",
             )
         conn.execute(

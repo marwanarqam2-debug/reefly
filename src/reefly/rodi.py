@@ -431,7 +431,7 @@ def create_unit(
             )
         if day < installed:
             raise ValidationError(
-                f"{label} {day} predates the unit's installation" f" on {installed}",
+                f"{label} {day} predates the unit's installation on {installed}",
                 code="date_before_installed",
             )
     notes = optional_text(notes, "notes")
@@ -562,7 +562,7 @@ def _open_incident(
     reading_id: int,
 ) -> int:
     conn.execute(
-        "UPDATE rodi_units SET status = 'degraded', updated_at = ?" " WHERE code = ?",
+        "UPDATE rodi_units SET status = 'degraded', updated_at = ? WHERE code = ?",
         (now_iso(), unit["code"]),
     )
     cursor = conn.execute(
@@ -926,14 +926,14 @@ def _try_recover(
         "UPDATE rodi_incidents SET status = 'closed', resolution = ?,"
         " resolved_on = ?, updated_at = ? WHERE id = ?",
         (
-            f"corrective action ({corrective[0]}) followed by a" " fit reading",
+            f"corrective action ({corrective[0]}) followed by a fit reading",
             on,
             now_iso(),
             incident[0],
         ),
     )
     conn.execute(
-        "UPDATE rodi_units SET status = 'running', updated_at = ?" " WHERE code = ?",
+        "UPDATE rodi_units SET status = 'running', updated_at = ? WHERE code = ?",
         (now_iso(), unit["code"]),
     )
     store.audit(
@@ -942,7 +942,7 @@ def _try_recover(
         "rodi_recovered",
         "rodi_unit",
         str(unit["code"]),
-        f"incident {incident[0]} closed after {corrective[0]}" " and a fit reading",
+        f"incident {incident[0]} closed after {corrective[0]} and a fit reading",
     )
     return True
 
@@ -1050,13 +1050,13 @@ def _record_event(
                 (day,),
             ),
             "membrane-replacement": (
-                "membrane_installed_on = ?," " baseline_rejection_percent = NULL",
+                "membrane_installed_on = ?, baseline_rejection_percent = NULL",
                 (day,),
             ),
             "membrane-cleaning": ("membrane_installed_on = membrane_installed_on", ()),
             "prefilter-change": ("prefilter_installed_on = ?", (day,)),
             "carbon-change": (
-                "carbon_chlorine_consumed_g = 0," " carbon_installed_on = ?",
+                "carbon_chlorine_consumed_g = 0, carbon_installed_on = ?",
                 (day,),
             ),
             "sanitization": ("last_sanitized_on = ?", (day,)),
@@ -1277,7 +1277,7 @@ def draw_water(
         level = float(unit["storage_level_litres"])
         if volume > level:
             raise ConflictError(
-                f"cannot draw {volume:g} L from a store holding" f" {level:g} L",
+                f"cannot draw {volume:g} L from a store holding {level:g} L",
                 code="storage_insufficient",
             )
         new_level = round(level - volume, 2)
@@ -1433,7 +1433,7 @@ def rodi_due(store: Store, *, as_of: str | None = None) -> Row:
     units = [
         _decorate(store, row, as_of=day)
         for row in store.all(
-            "SELECT * FROM rodi_units" " WHERE status != 'decommissioned' ORDER BY code"
+            "SELECT * FROM rodi_units WHERE status != 'decommissioned' ORDER BY code"
         )
     ]
     resin_near: list[Row] = []

@@ -39,7 +39,7 @@ _OVERDUE_CHECKS: tuple[tuple[str, str, str, str], ...] = (
     (
         "overdue_access_loans",
         "access_loans",
-        "SELECT COUNT(*) FROM access_loans" " WHERE status = 'active' AND due_on < ?",
+        "SELECT COUNT(*) FROM access_loans WHERE status = 'active' AND due_on < ?",
         "access-equipment loans overdue",
     ),
     (
@@ -69,7 +69,7 @@ _OVERDUE_CHECKS: tuple[tuple[str, str, str, str], ...] = (
     (
         "overdue_welfare_actions",
         "welfare_actions",
-        "SELECT COUNT(*) FROM welfare_actions" " WHERE status = 'open' AND due_on < ?",
+        "SELECT COUNT(*) FROM welfare_actions WHERE status = 'open' AND due_on < ?",
         "welfare actions overdue",
     ),
 )
@@ -111,8 +111,7 @@ def _permissions_check(store: Store) -> Row:
         return _check(
             "file_permissions",
             "fail",
-            f"database file is {rendered}, expected 0600;"
-            f" run: chmod 600 {store.path}",
+            f"database file is {rendered}, expected 0600; run: chmod 600 {store.path}",
             mode=rendered,
         )
     loose = []

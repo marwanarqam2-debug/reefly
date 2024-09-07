@@ -147,8 +147,7 @@ def require_active_keeper(store: Store, code: str, what: str) -> Row:
 def _require_active(keeper: Row, what: str) -> None:
     if keeper["status"] != "active":
         raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot "
-            f"be given {what}",
+            f"keeper {keeper['code']} is {keeper['status']} and cannot be given {what}",
             code="keeper_not_active",
         )
 
@@ -192,8 +191,7 @@ def _validate_new_pin(pin: str, keeper_code: str) -> str:
         )
     if pin.upper() == keeper_code.upper() or len(set(pin)) == 1:
         raise ValidationError(
-            "a keeper PIN must not be the keeper code or a single "
-            "repeated character",
+            "a keeper PIN must not be the keeper code or a single repeated character",
             code="pin_weak",
         )
     return pin
@@ -315,7 +313,7 @@ def _verify_credential(
         )
     if not pin:
         raise ConflictError(
-            f"keeper {keeper_code} has a PIN; present it (REEFLY_PIN) " f"to {what}",
+            f"keeper {keeper_code} has a PIN; present it (REEFLY_PIN) to {what}",
             code="pin_required",
         )
     candidate = _hash_pin(
@@ -1117,7 +1115,7 @@ def assign_task(store: Store, actor: str, task_id: int, keeper_code: str | None)
                 str(task["due_on"]),
             )
         conn.execute(
-            "UPDATE keeper_tasks SET keeper_code = ?, updated_at = ?" " WHERE id = ?",
+            "UPDATE keeper_tasks SET keeper_code = ?, updated_at = ? WHERE id = ?",
             (keeper["code"] if keeper else None, now_iso(), task_id),
         )
         store.audit(

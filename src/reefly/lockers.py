@@ -319,8 +319,7 @@ def rent_locker(
                 code="locker_out_of_service",
             )
         if conn.execute(
-            "SELECT id FROM locker_rentals WHERE locker_code = ?"
-            " AND status = 'active'",
+            "SELECT id FROM locker_rentals WHERE locker_code = ? AND status = 'active'",
             (locker["code"],),
         ).fetchone():
             raise ConflictError(
@@ -671,8 +670,7 @@ def claim_contents(
             (claimed_by, day, refund, now_iso(), contents_id),
         )
         conn.execute(
-            "UPDATE locker_rentals SET refund_cents = ?,"
-            " updated_at = ? WHERE id = ?",
+            "UPDATE locker_rentals SET refund_cents = ?, updated_at = ? WHERE id = ?",
             (refund, now_iso(), rental["id"]),
         )
         store.audit(
@@ -793,7 +791,7 @@ def check_in_cloakroom(
 def get_cloakroom_item(store: Store, ticket: str) -> Row:
     ticket = validate_code(ticket, "ticket")
     row = store.one(
-        "SELECT * FROM cloakroom_items WHERE ticket = ?" " ORDER BY id DESC LIMIT 1",
+        "SELECT * FROM cloakroom_items WHERE ticket = ? ORDER BY id DESC LIMIT 1",
         (ticket,),
     )
     if row is None:
@@ -814,7 +812,7 @@ def list_cloakroom(
         )
     else:
         rows = store.all(
-            "SELECT * FROM cloakroom_items" " ORDER BY checked_on, checked_minutes, id"
+            "SELECT * FROM cloakroom_items ORDER BY checked_on, checked_minutes, id"
         )
     day = as_of or today_iso()
     result: list[Row] = []
@@ -871,8 +869,7 @@ def collect_cloakroom(
             }
             if not (held_words & claimed_words):
                 raise ConflictError(
-                    "the description does not match the checked-in"
-                    " item; it stays held",
+                    "the description does not match the checked-in item; it stays held",
                     code="description_mismatch",
                 )
         conn.execute(

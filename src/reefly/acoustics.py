@@ -142,7 +142,7 @@ def set_profile(
         )
     notes = optional_text(notes, "notes")
     existing = store.one(
-        "SELECT species_code FROM species_acoustic_profiles" " WHERE species_code = ?",
+        "SELECT species_code FROM species_acoustic_profiles WHERE species_code = ?",
         (species_row["code"],),
     )
     with store.mutate(actor) as conn:
@@ -604,8 +604,7 @@ def record_reading(
     sensor = _sensor_row(store, sensor_code)
     if sensor["status"] != "active":
         raise ConflictError(
-            f"sensor {sensor['code']} is {sensor['status']} and cannot"
-            " take readings",
+            f"sensor {sensor['code']} is {sensor['status']} and cannot take readings",
             code="sensor_not_active",
         )
     keeper = keepers.require_active_keeper(store, keeper_code, "record readings")
@@ -854,7 +853,7 @@ def acknowledge_exceedance(
     exceedance = _exceedance_row(store, exceedance_id)
     if exceedance["status"] != "open":
         raise ConflictError(
-            f"exceedance {exceedance_id} is {exceedance['status']}," " not open",
+            f"exceedance {exceedance_id} is {exceedance['status']}, not open",
             code="invalid_transition",
         )
     keeper = keepers.require_active_keeper(
@@ -897,7 +896,7 @@ def add_mitigation(
     exceedance = _exceedance_row(store, exceedance_id)
     if exceedance["status"] == "resolved":
         raise ConflictError(
-            f"exceedance {exceedance_id} is resolved; mitigations are" " closed",
+            f"exceedance {exceedance_id} is resolved; mitigations are closed",
             code="invalid_transition",
         )
     kind = validate_choice(kind, MITIGATION_KINDS, "kind")
@@ -1001,7 +1000,7 @@ def complete_mitigation(
     mitigation = get_mitigation(store, mitigation_id)
     if mitigation["status"] != "open":
         raise ConflictError(
-            f"mitigation {mitigation_id} is {mitigation['status']}," " not open",
+            f"mitigation {mitigation_id} is {mitigation['status']}, not open",
             code="invalid_transition",
         )
     keeper = keepers.require_active_keeper(store, keeper_code, "complete mitigations")
@@ -1045,7 +1044,7 @@ def cancel_mitigation(
     mitigation = get_mitigation(store, mitigation_id)
     if mitigation["status"] != "open":
         raise ConflictError(
-            f"mitigation {mitigation_id} is {mitigation['status']}," " not open",
+            f"mitigation {mitigation_id} is {mitigation['status']}, not open",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=500)
@@ -1164,7 +1163,7 @@ def due_checks(store: Store, *, as_of: str | None = None) -> list[Row]:
             reasons.append(f"check overdue since {sensor['check_due_on']}")
         if sensor["calibration_overdue"]:
             reasons.append(
-                "calibration overdue since" f" {sensor['next_calibration_due_on']}"
+                f"calibration overdue since {sensor['next_calibration_due_on']}"
             )
         if reasons:
             rows.append(
@@ -1277,7 +1276,7 @@ def acoustic_report(store: Store, *, as_of: str | None = None, days: int = 90) -
         "since": since,
         "sensors": int(
             store.scalar(
-                "SELECT COUNT(*) FROM acoustic_sensors" " WHERE status = 'active'"
+                "SELECT COUNT(*) FROM acoustic_sensors WHERE status = 'active'"
             )
             or 0
         ),
@@ -1287,8 +1286,7 @@ def acoustic_report(store: Store, *, as_of: str | None = None, days: int = 90) -
         ),
         "open_exceedances": int(
             store.scalar(
-                "SELECT COUNT(*) FROM acoustic_exceedances"
-                " WHERE status != 'resolved'"
+                "SELECT COUNT(*) FROM acoustic_exceedances WHERE status != 'resolved'"
             )
             or 0
         ),

@@ -124,8 +124,7 @@ def create_playbook(
     )
     if tank_code and exhibit_code:
         raise ValidationError(
-            "a playbook is scoped to a tank, an exhibit, or the whole"
-            " site -- not both",
+            "a playbook is scoped to a tank, an exhibit, or the whole site -- not both",
             code="invalid_scope",
         )
     tank = tanks_mod.get_tank(store, tank_code) if tank_code else None
@@ -507,8 +506,7 @@ def declare(
         )
         if equipment and mark_equipment_down and equipment["status"] != "down":
             conn.execute(
-                "UPDATE equipment SET status = 'down', updated_at = ?"
-                " WHERE code = ?",
+                "UPDATE equipment SET status = 'down', updated_at = ? WHERE code = ?",
                 (now, equipment["code"]),
             )
             store.audit(
@@ -681,7 +679,7 @@ def escalate(store: Store, actor: str, code: str, *, reason: str) -> Row:
     event = get_event(store, code)
     if event["status"] not in ("declared", "responding", "stabilised"):
         raise ConflictError(
-            f"emergency {event['code']} is {event['status']};" " escalation is over",
+            f"emergency {event['code']} is {event['status']}; escalation is over",
             code="invalid_transition",
         )
     if not reason.strip():
@@ -708,7 +706,7 @@ def escalate(store: Store, actor: str, code: str, *, reason: str) -> Row:
             "escalate",
             "emergency_event",
             str(event["code"]),
-            f"level {level}->{level + 1} severity {severity}:" f" {reason.strip()}",
+            f"level {level}->{level + 1} severity {severity}: {reason.strip()}",
         )
     return get_event(store, str(event["code"]))
 
@@ -748,8 +746,7 @@ def complete_step(
         )
     if skip and step["critical"]:
         raise ConflictError(
-            f"step {step['seq']} ({step['title']}) is critical;"
-            " it cannot be skipped",
+            f"step {step['seq']} ({step['title']}) is critical; it cannot be skipped",
             code="critical_step",
         )
     if skip and not reason.strip():
@@ -1114,8 +1111,7 @@ def assess_impact(
 def list_impacts(store: Store, event_code: str) -> list[Row]:
     event = get_event(store, event_code)
     return store.all(
-        "SELECT * FROM emergency_impacts WHERE event_code = ?"
-        " ORDER BY specimen_code",
+        "SELECT * FROM emergency_impacts WHERE event_code = ? ORDER BY specimen_code",
         (event["code"],),
     )
 
@@ -1150,7 +1146,7 @@ def add_review_action(
             )
     if not keeper and not owner_name.strip():
         raise ValidationError(
-            "a review action needs an owner (--owner-keeper or" " --owner-name)",
+            "a review action needs an owner (--owner-keeper or --owner-name)",
             code="owner_required",
         )
     now = now_iso()
@@ -1329,7 +1325,7 @@ def emergency_report(store: Store, *, as_of: str | None = None) -> Row:
     within = [e for e in stabilised if e.get("within_target")]
     outcomes: dict[str, int] = {}
     for row in store.all(
-        "SELECT outcome, COUNT(*) AS n FROM emergency_impacts" " GROUP BY outcome"
+        "SELECT outcome, COUNT(*) AS n FROM emergency_impacts GROUP BY outcome"
     ):
         outcomes[str(row["outcome"])] = int(row["n"])
     return {

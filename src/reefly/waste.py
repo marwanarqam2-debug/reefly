@@ -271,8 +271,7 @@ def create_contractor(
     )
     if licensed_hazardous and not licence_ref:
         raise ValidationError(
-            "a contractor licensed for hazardous waste must carry a"
-            " licence reference",
+            "a contractor licensed for hazardous waste must carry a licence reference",
             code="licence_ref_required",
         )
     if licensed_hazardous and not expires:
@@ -350,7 +349,7 @@ def set_contractor_status(
     reason = validate_text(reason, "reason", max_len=300)
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE waste_contractors SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE waste_contractors SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), contractor["code"]),
         )
         store.audit(
@@ -438,8 +437,7 @@ def create_bin(
     stream = _stream_row(store, stream_code)
     if stream["status"] != "active":
         raise ConflictError(
-            f"waste stream {stream['code']} is retired; bins cannot be"
-            " deployed for it",
+            f"waste stream {stream['code']} is retired; bins cannot be deployed for it",
             code="stream_retired",
         )
     exhibit = None
@@ -578,14 +576,13 @@ def record_collection(
     waste_bin = _bin_row(store, bin_code)
     if waste_bin["status"] != "active":
         raise ConflictError(
-            f"waste bin {waste_bin['code']} is removed and cannot be" " collected",
+            f"waste bin {waste_bin['code']} is removed and cannot be collected",
             code="bin_removed",
         )
     contractor = _contractor_row(store, contractor_code)
     if contractor["status"] != "active":
         raise ConflictError(
-            f"waste contractor {contractor['code']} is suspended and"
-            " collects nothing",
+            f"waste contractor {contractor['code']} is suspended and collects nothing",
             code="contractor_suspended",
         )
     keeper = keepers.require_active_keeper(
@@ -641,13 +638,12 @@ def record_collection(
     if waste_bin["stream_category"] in MANIFEST_CATEGORIES:
         if not manifest_ref:
             raise ValidationError(
-                f"a {waste_bin['stream_category']} load needs a manifest" " reference",
+                f"a {waste_bin['stream_category']} load needs a manifest reference",
                 code="manifest_required",
             )
         if not contractor["licensed_hazardous"]:
             raise ConflictError(
-                f"contractor {contractor['code']} is not licensed for"
-                " hazardous waste",
+                f"contractor {contractor['code']} is not licensed for hazardous waste",
                 code="contractor_not_licensed",
             )
         expires = contractor["licence_expires_on"]

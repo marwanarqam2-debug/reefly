@@ -373,8 +373,7 @@ def triage(
         final = validate_choice(classification, CLASSIFICATIONS, "classification")
         if _CLASSIFICATION_RANK[final] < _CLASSIFICATION_RANK[current]:
             raise ValidationError(
-                f"classification cannot be lowered from {current} to"
-                f" {final} at triage",
+                f"classification cannot be lowered from {current} to {final} at triage",
                 code="classification_below_floor",
             )
     notes = optional_text(notes, "notes")
@@ -525,7 +524,7 @@ def conclude(
     action_due = parse_date(action_due_on, "action_due_on") if action_due_on else None
     if (action_owner is None) != (action_due is None):
         raise ValidationError(
-            "a preventive-action task needs both --action-owner and" " --action-due-on",
+            "a preventive-action task needs both --action-owner and --action-due-on",
             code="action_task_incomplete",
         )
     if action_owner is not None and not preventive_action:
@@ -592,7 +591,7 @@ def conclude(
                 " updated_at) VALUES (?, 'health-check', ?, 'open', ?,"
                 " ?, NULL, ?, NULL, NULL, ?, ?, ?)",
                 (
-                    f"Mortality review {review['code']}:" f" {preventive_action}"[:160],
+                    f"Mortality review {review['code']}: {preventive_action}"[:160],
                     _TASK_PRIORITY[classification],
                     owner["code"],
                     review["tank_code"],

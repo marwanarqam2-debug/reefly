@@ -400,8 +400,7 @@ def record_death(
         specimen = get_specimen(store, code)
         if specimen["status"] not in LIVE_STATUSES:
             raise ConflictError(
-                f"specimen {code} is {specimen['status']}; no live animals"
-                " to record",
+                f"specimen {code} is {specimen['status']}; no live animals to record",
                 code="specimen_not_live",
             )
         if quantity > int(specimen["quantity"]):
@@ -424,7 +423,7 @@ def record_death(
             )
         else:
             conn.execute(
-                "UPDATE specimens SET quantity = ?, updated_at = ?" " WHERE code = ?",
+                "UPDATE specimens SET quantity = ?, updated_at = ? WHERE code = ?",
                 (remaining, now_iso(), specimen["code"]),
             )
         store.audit(

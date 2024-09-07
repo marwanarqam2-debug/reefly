@@ -117,8 +117,7 @@ def create_species(
         ).fetchone()
         if clash:
             raise ConflictError(
-                f"scientific name {scientific_name!r} already belongs to "
-                f"{clash[0]}",
+                f"scientific name {scientific_name!r} already belongs to {clash[0]}",
                 code="duplicate_scientific_name",
             )
         stamp = now_iso()

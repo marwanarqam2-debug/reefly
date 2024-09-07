@@ -82,12 +82,11 @@ def record_check(
         specimen = get_specimen(store, specimen_code)
         if specimen["status"] in ("deceased", "transferred-out", "released"):
             raise ConflictError(
-                f"specimen {specimen['code']} is {specimen['status']};"
-                " no health check",
+                f"specimen {specimen['code']} is {specimen['status']}; no health check",
                 code="specimen_not_resident",
             )
         last = store.scalar(
-            "SELECT MAX(checked_on) FROM health_checks" " WHERE specimen_code = ?",
+            "SELECT MAX(checked_on) FROM health_checks WHERE specimen_code = ?",
             (specimen["code"],),
         )
         if last and checked < str(last):

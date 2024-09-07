@@ -149,7 +149,7 @@ def set_vessel_status(store: Store, actor: str, code: str, status: str) -> Row:
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE culture_vessels SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE culture_vessels SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), vessel["code"]),
         )
         store.audit(
@@ -192,8 +192,7 @@ def start_batch(
         )
     if vessel["live_batch"]:
         raise ConflictError(
-            f"vessel {vessel['code']} already holds live batch"
-            f" {vessel['live_batch']}",
+            f"vessel {vessel['code']} already holds live batch {vessel['live_batch']}",
             code="vessel_occupied",
         )
     target = validate_float(target_density, "target_density", minimum=0.001)
@@ -390,7 +389,7 @@ def record_count(
     batch = get_batch(store, batch_code)
     if batch["status"] in ("crashed", "ended"):
         raise ConflictError(
-            f"batch {batch['code']} is {batch['status']};" " counts are closed",
+            f"batch {batch['code']} is {batch['status']}; counts are closed",
             code="batch_final",
         )
     density = validate_float(density_per_ml, "density_per_ml", minimum=0)
@@ -477,7 +476,7 @@ def record_count(
 def list_counts(store: Store, batch_code: str) -> list[Row]:
     batch = get_batch(store, batch_code)
     return store.all(
-        "SELECT * FROM culture_counts WHERE batch_code = ?" " ORDER BY counted_on, id",
+        "SELECT * FROM culture_counts WHERE batch_code = ? ORDER BY counted_on, id",
         (batch["code"],),
     )
 
@@ -605,7 +604,7 @@ def record_input(
 def list_inputs(store: Store, batch_code: str) -> list[Row]:
     batch = get_batch(store, batch_code)
     return store.all(
-        "SELECT * FROM culture_inputs WHERE batch_code = ?" " ORDER BY recorded_on, id",
+        "SELECT * FROM culture_inputs WHERE batch_code = ? ORDER BY recorded_on, id",
         (batch["code"],),
     )
 

@@ -315,7 +315,7 @@ def set_group_status(
                 code="invalid_transition",
             )
         conn.execute(
-            "UPDATE breeding_groups SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE breeding_groups SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), group["code"]),
         )
         store.audit(
@@ -381,8 +381,7 @@ def record_spawning(
         group = get_group(store, group_code)
         if group["status"] != "paired":
             raise ConflictError(
-                f"group {group['code']} is {group['status']}; only paired"
-                " groups spawn",
+                f"group {group['code']} is {group['status']}; only paired groups spawn",
                 code="group_not_paired",
             )
         if group["last_spawned_on"]:
@@ -671,7 +670,7 @@ def advance_cohort(
         order = ("egg", "larva", "fry", "juvenile")
         if stage not in order or order.index(stage) != order.index(current) + 1:
             raise ConflictError(
-                f"cohort stages advance in order; {current} cannot become" f" {stage}",
+                f"cohort stages advance in order; {current} cannot become {stage}",
                 code="invalid_transition",
             )
         if int(cohort["current_count"]) < 1:
@@ -755,7 +754,7 @@ def adjust_cohort_count(
                 raise ValidationError(f"{kind} quantity must be at least 1")
             if quantity > current:
                 raise ConflictError(
-                    f"cannot record {quantity} {kind} from a cohort of" f" {current}",
+                    f"cannot record {quantity} {kind} from a cohort of {current}",
                     code="count_exceeded",
                 )
             new_count = current - quantity
@@ -808,8 +807,7 @@ def graduate_cohort(
         cohort = get_cohort(store, cohort_id)
         if cohort["stage"] != "juvenile":
             raise ConflictError(
-                f"cohort {cohort_id} is at {cohort['stage']}; only"
-                " juveniles graduate",
+                f"cohort {cohort_id} is at {cohort['stage']}; only juveniles graduate",
                 code="cohort_not_juvenile",
             )
         moving = (
@@ -819,7 +817,7 @@ def graduate_cohort(
         )
         if moving > int(cohort["current_count"]):
             raise ConflictError(
-                f"cohort holds {cohort['current_count']}, cannot graduate" f" {moving}",
+                f"cohort holds {cohort['current_count']}, cannot graduate {moving}",
                 code="count_exceeded",
             )
         species = get_species(store, str(cohort["species_code"]))
@@ -949,7 +947,7 @@ def breeding_report(store: Store, *, on: str | None = None) -> Row:
         "groups_by_status": {
             str(r["status"]): int(r["n"])
             for r in store.all(
-                "SELECT status, COUNT(*) AS n FROM breeding_groups" " GROUP BY status"
+                "SELECT status, COUNT(*) AS n FROM breeding_groups GROUP BY status"
             )
         },
         "by_species": by_species,

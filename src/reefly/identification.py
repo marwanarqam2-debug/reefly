@@ -144,7 +144,7 @@ def apply_mark(
             )
         if day < str(specimen["acquired_on"]):
             raise ValidationError(
-                f"applied {day} before acquisition" f" {specimen['acquired_on']}",
+                f"applied {day} before acquisition {specimen['acquired_on']}",
                 code="applied_before_acquisition",
             )
         live = conn.execute(
@@ -154,7 +154,7 @@ def apply_mark(
         ).fetchone()
         if live:
             raise ConflictError(
-                f"mark code {code} is already live on" f" {live[1]} (mark {live[0]})",
+                f"mark code {code} is already live on {live[1]} (mark {live[0]})",
                 code="mark_code_in_use",
             )
         previous = conn.execute(
@@ -281,12 +281,12 @@ def verify_mark(
         mark = _mark_row(store, mark_id)
         if mark["status"] != "active":
             raise ConflictError(
-                f"mark {mark_id} is {mark['status']}; only an active" " mark verifies",
+                f"mark {mark_id} is {mark['status']}; only an active mark verifies",
                 code="mark_not_active",
             )
         if day < str(mark["applied_on"]):
             raise ValidationError(
-                f"verified {day} before the mark was applied" f" {mark['applied_on']}",
+                f"verified {day} before the mark was applied {mark['applied_on']}",
                 code="verified_before_applied",
             )
         matched = read_code == str(mark["code"])
@@ -314,8 +314,7 @@ def verify_mark(
                 "mark_mismatch",
                 "identification_mark",
                 str(mark_id),
-                f"expected {mark['code']} on {mark['specimen_code']},"
-                f" read {read_code}",
+                f"expected {mark['code']} on {mark['specimen_code']}, read {read_code}",
             )
     result = get_mark(store, mark_id)
     result["matched"] = matched
@@ -326,8 +325,7 @@ def verify_mark(
 def list_verifications(store: Store, mark_id: int) -> list[Row]:
     mark = _mark_row(store, mark_id)
     rows = store.all(
-        "SELECT * FROM mark_verifications WHERE mark_id = ?"
-        " ORDER BY verified_on, id",
+        "SELECT * FROM mark_verifications WHERE mark_id = ? ORDER BY verified_on, id",
         (mark["id"],),
     )
     for row in rows:
@@ -355,7 +353,7 @@ def _close_mark(
             )
         if day < str(mark["applied_on"]):
             raise ValidationError(
-                f"closed {day} before the mark was applied" f" {mark['applied_on']}",
+                f"closed {day} before the mark was applied {mark['applied_on']}",
                 code="closed_before_applied",
             )
         conn.execute(
@@ -370,7 +368,7 @@ def _close_mark(
             f"mark_{status}",
             "identification_mark",
             str(mark_id),
-            f"{mark['kind']} {mark['code']} on" f" {mark['specimen_code']}: {reason}",
+            f"{mark['kind']} {mark['code']} on {mark['specimen_code']}: {reason}",
         )
     return get_mark(store, mark_id)
 
@@ -416,8 +414,7 @@ def replace_mark(
         mark = _mark_row(store, mark_id)
         if mark["status"] != "active":
             raise ConflictError(
-                f"mark {mark_id} is {mark['status']}; only an active"
-                " mark is replaced",
+                f"mark {mark_id} is {mark['status']}; only an active mark is replaced",
                 code="mark_not_active",
             )
         if new_code == str(mark["code"]):

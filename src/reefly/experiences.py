@@ -164,8 +164,7 @@ def _seats(store: Store, session_code: str, statuses: tuple[str, ...]) -> int:
 
 def _keeper_count(store: Store, session_code: str) -> int:
     row = store.one(
-        "SELECT COUNT(*) AS n FROM experience_session_keepers"
-        " WHERE session_code = ?",
+        "SELECT COUNT(*) AS n FROM experience_session_keepers WHERE session_code = ?",
         (session_code,),
     )
     return int(row["n"]) if row else 0
@@ -259,8 +258,7 @@ def create_experience(
         )
     if kind in IN_WATER_KINDS and requirement == "none":
         raise ValidationError(
-            f"an in-water {kind} experience must require at least a"
-            " swim attestation",
+            f"an in-water {kind} experience must require at least a swim attestation",
             code="requirement_too_weak",
         )
     if store.one("SELECT code FROM experiences WHERE code = ?", (code,)):
@@ -361,8 +359,7 @@ def retire_experience(
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE experiences SET status = 'retired', updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE experiences SET status = 'retired', updated_at = ? WHERE code = ?",
             (now_iso(), experience["code"]),
         )
         store.audit(
@@ -559,7 +556,7 @@ def get_session(store: Store, code: str) -> Row:
         (session["code"],),
     )
     session["bookings"] = store.all(
-        "SELECT * FROM experience_bookings WHERE session_code = ?" " ORDER BY id",
+        "SELECT * FROM experience_bookings WHERE session_code = ? ORDER BY id",
         (session["code"],),
     )
     return session
@@ -630,8 +627,7 @@ def assign_keeper(
         (session["code"], keeper["code"]),
     ):
         raise ConflictError(
-            f"keeper {keeper['code']} is already assigned to"
-            f" session {session['code']}",
+            f"keeper {keeper['code']} is already assigned to session {session['code']}",
             code="already_exists",
         )
     if lead and store.one(
@@ -678,7 +674,7 @@ def unassign_keeper(
         (session["code"], keeper["code"]),
     ):
         raise NotFoundError(
-            f"keeper {keeper['code']} is not assigned to" f" session {session['code']}",
+            f"keeper {keeper['code']} is not assigned to session {session['code']}",
             code="keeper_not_assigned",
         )
     confirmed = _seats(store, str(session["code"]), ("confirmed",))
@@ -728,8 +724,7 @@ def book_session(
     day = date_or_today(on, "on")
     if session["status"] != "scheduled":
         raise ConflictError(
-            f"session {session['code']} is {session['status']} and"
-            " takes no bookings",
+            f"session {session['code']} is {session['status']} and takes no bookings",
             code="invalid_transition",
         )
     if day > str(session["session_date"]):
@@ -798,8 +793,7 @@ def book_session(
             "experience.booking_created",
             "experience_booking",
             code,
-            f"{guest_name} party of {party_size} {status} on"
-            f" session {session['code']}",
+            f"{guest_name} party of {party_size} {status} on session {session['code']}",
         )
     return get_booking(store, code)
 
@@ -999,8 +993,7 @@ def cancel_booking(
     day = date_or_today(on, "on")
     if booking["status"] not in ("reserved", "confirmed", "waitlisted"):
         raise ConflictError(
-            f"booking {booking['code']} is {booking['status']} and"
-            " cannot be cancelled",
+            f"booking {booking['code']} is {booking['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     if booking["status"] == "confirmed":
@@ -1086,8 +1079,7 @@ def cancel_session(
     day = date_or_today(on, "on")
     if session["status"] != "scheduled":
         raise ConflictError(
-            f"session {session['code']} is {session['status']} and"
-            " cannot be cancelled",
+            f"session {session['code']} is {session['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -1135,8 +1127,7 @@ def complete_session(
     day = date_or_today(on, "on")
     if session["status"] != "scheduled":
         raise ConflictError(
-            f"session {session['code']} is {session['status']} and"
-            " cannot be completed",
+            f"session {session['code']} is {session['status']} and cannot be completed",
             code="invalid_transition",
         )
     if day < str(session["session_date"]):

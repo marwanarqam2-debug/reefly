@@ -292,7 +292,7 @@ def _check_safeguarding(
         )
     if educator_code is not None and keeper["code"] == educator_code:
         raise ConflictError(
-            "the safeguarding lead must be a different person from the" " educator",
+            "the safeguarding lead must be a different person from the educator",
             code="safeguarding_not_independent",
         )
     return keeper
@@ -446,8 +446,7 @@ def set_programme_status(
                 (f"programme retired: {reason}", now_iso(), programme["code"], day),
             )
         conn.execute(
-            "UPDATE education_programmes SET status = ?, updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE education_programmes SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), programme["code"]),
         )
         store.audit(
@@ -704,7 +703,7 @@ def check_in_session(
             "education.session_check_in",
             "education_programme",
             str(session["programme_code"]),
-            f"session #{session['id']} checked in, party" f" {session['booked_party']}",
+            f"session #{session['id']} checked in, party {session['booked_party']}",
         )
     return get_session(store, int(session["id"]))
 
@@ -732,8 +731,7 @@ def complete_session(
     )
     if unrecorded:
         raise ConflictError(
-            f"{int(unrecorded)} checked-in booking(s) have no attendance"
-            " recorded yet",
+            f"{int(unrecorded)} checked-in booking(s) have no attendance recorded yet",
             code="attendance_missing",
         )
     attendance = require_row(
@@ -794,8 +792,7 @@ def cancel_session(
     session = _session_row(store, session_id)
     if session["status"] not in ("scheduled", "checked-in"):
         raise ConflictError(
-            f"session {session['id']} is {session['status']} and cannot"
-            " be cancelled",
+            f"session {session['id']} is {session['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=300)
@@ -1007,8 +1004,7 @@ def cancel_booking(
     booking = _booking_row(store, booking_id)
     if booking["status"] not in ("booked", "waitlisted"):
         raise ConflictError(
-            f"booking {booking['id']} is {booking['status']} and cannot"
-            " be cancelled",
+            f"booking {booking['id']} is {booking['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=300)
@@ -1027,8 +1023,7 @@ def cancel_booking(
             "education.booking_cancel",
             "education_programme",
             str(session["programme_code"]),
-            f"booking #{booking['id']} ({booking['group_name']})"
-            f" cancelled: {reason}",
+            f"booking #{booking['id']} ({booking['group_name']}) cancelled: {reason}",
         )
     return get_booking(store, int(booking["id"]))
 
@@ -1088,7 +1083,7 @@ def record_attendance(
         )
     if attended_adults > int(booking["adults"]):
         raise ValidationError(
-            f"attended adults {attended_adults} exceeds booked" f" {booking['adults']}",
+            f"attended adults {attended_adults} exceeds booked {booking['adults']}",
             code="attendance_exceeds_booked",
         )
     with store.mutate(actor) as conn:
@@ -1113,8 +1108,7 @@ def mark_no_show(store: Store, actor: str, booking_id: int) -> Row:
     booking = _booking_row(store, booking_id)
     if booking["status"] not in ("booked", "checked-in"):
         raise ConflictError(
-            f"booking {booking['id']} is {booking['status']} and cannot"
-            " be a no-show",
+            f"booking {booking['id']} is {booking['status']} and cannot be a no-show",
             code="invalid_transition",
         )
     session = _session_row(store, int(booking["session_id"]))
@@ -1233,7 +1227,7 @@ def due_education(store: Store, *, as_of: str | None = None) -> list[Row]:
                     "code": code,
                     "kind": "safeguarding-missing",
                     "session_id": session["id"],
-                    "reason": f"{label} expects minors and has no" " safeguarding lead",
+                    "reason": f"{label} expects minors and has no safeguarding lead",
                     "overdue": False,
                 }
             )

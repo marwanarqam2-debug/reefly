@@ -466,7 +466,7 @@ def add_change(
         ).fetchone()
         if existing:
             conn.execute(
-                "UPDATE stocking_changes SET quantity = quantity + ?" " WHERE id = ?",
+                "UPDATE stocking_changes SET quantity = quantity + ? WHERE id = ?",
                 (quantity, existing[0]),
             )
         else:

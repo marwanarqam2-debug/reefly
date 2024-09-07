@@ -187,8 +187,7 @@ def set_container_status(
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE transport_containers SET status = ?, updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE transport_containers SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), container["code"]),
         )
         store.audit(
@@ -374,7 +373,7 @@ def plan_shipment(
             "plan",
             "transport_shipment",
             code,
-            f"{direction} {purpose} {institution['code']}" f" {departs}..{expected}",
+            f"{direction} {purpose} {institution['code']} {departs}..{expected}",
         )
     return get_shipment(store, code)
 
@@ -459,7 +458,7 @@ def _check_travel_fit(store: Store, shipment: Row, specimen: Row) -> None:
     if shipment["direction"] == "outbound":
         if specimen["status"] == "quarantine":
             raise ConflictError(
-                f"specimen {specimen['code']} is in quarantine and" " cannot travel",
+                f"specimen {specimen['code']} is in quarantine and cannot travel",
                 code="specimen_in_quarantine",
             )
         if specimen["status"] != "resident":
@@ -591,8 +590,7 @@ def remove_animal(
         ).fetchone()
         if row is None:
             raise NotFoundError(
-                f"specimen {specimen['code']} is not on shipment"
-                f" {shipment['code']}",
+                f"specimen {specimen['code']} is not on shipment {shipment['code']}",
                 code="animal_not_on_shipment",
             )
         conn.execute(
@@ -647,8 +645,7 @@ def pack_animal(
     shipment = get_shipment(store, shipment_code)
     if shipment["status"] not in ("planned", "packed"):
         raise ConflictError(
-            f"shipment {shipment['code']} is {shipment['status']};"
-            " packing is closed",
+            f"shipment {shipment['code']} is {shipment['status']}; packing is closed",
             code="packing_closed",
         )
     specimen = specimens_mod.get_specimen(store, specimen_code)
@@ -708,8 +705,7 @@ def pack_animal(
         ).fetchone()
         if animal is None:
             raise NotFoundError(
-                f"specimen {specimen['code']} is not on shipment"
-                f" {shipment['code']}",
+                f"specimen {specimen['code']} is not on shipment {shipment['code']}",
                 code="animal_not_on_shipment",
             )
         if animal[1]:
@@ -736,8 +732,7 @@ def pack_animal(
         ).fetchone()[0]
         if other_shipments:
             raise ConflictError(
-                f"container {container['code']} is already loaded for"
-                " another shipment",
+                f"container {container['code']} is already loaded for another shipment",
                 code="container_in_use",
             )
         head_count = sum(int(o[1]) for o in occupants) + int(animal[0])
@@ -1073,8 +1068,7 @@ def record_arrival_condition(
         ).fetchone()
         if animal is None:
             raise NotFoundError(
-                f"specimen {specimen['code']} is not on shipment"
-                f" {shipment['code']}",
+                f"specimen {specimen['code']} is not on shipment {shipment['code']}",
                 code="animal_not_on_shipment",
             )
         conn.execute(
@@ -1153,8 +1147,7 @@ def record_acclimation(
         ).fetchone()
         if animal is None:
             raise NotFoundError(
-                f"specimen {specimen['code']} is not on shipment"
-                f" {shipment['code']}",
+                f"specimen {specimen['code']} is not on shipment {shipment['code']}",
                 code="animal_not_on_shipment",
             )
         cur = conn.execute(
@@ -1443,7 +1436,7 @@ def transport_report(store: Store, *, as_of: str | None = None) -> Row:
             s["animal_count"] for s in shipments if s["status"] == "in-transit"
         ),
         "containers_available": store.scalar(
-            "SELECT COUNT(*) FROM transport_containers" " WHERE status = 'available'"
+            "SELECT COUNT(*) FROM transport_containers WHERE status = 'available'"
         ),
         "containers_in_use": store.scalar(
             "SELECT COUNT(*) FROM transport_containers WHERE status = 'in-use'"

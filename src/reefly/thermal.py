@@ -123,7 +123,7 @@ def _profile_row(store: Store, profile_id: int) -> Row:
 def active_profile(store: Store, tank_code: str) -> Row | None:
     tank = get_tank(store, tank_code)
     return store.one(
-        "SELECT * FROM thermal_profiles WHERE tank_code = ?" " AND status = 'active'",
+        "SELECT * FROM thermal_profiles WHERE tank_code = ? AND status = 'active'",
         (tank["code"],),
     )
 
@@ -177,8 +177,7 @@ def set_profile(
                 code="threshold_out_of_band",
             )
         existing = conn.execute(
-            "SELECT id FROM thermal_profiles WHERE tank_code = ?"
-            " AND status = 'active'",
+            "SELECT id FROM thermal_profiles WHERE tank_code = ? AND status = 'active'",
             (tank["code"],),
         ).fetchone()
         if existing and not replace:
@@ -384,7 +383,7 @@ def record_observation(
                 code="profile_required",
             )
         latest = conn.execute(
-            "SELECT MAX(observed_on) FROM thermal_observations" " WHERE tank_code = ?",
+            "SELECT MAX(observed_on) FROM thermal_observations WHERE tank_code = ?",
             (tank["code"],),
         ).fetchone()
         if latest and latest[0] is not None and day <= str(latest[0]):
@@ -451,8 +450,7 @@ def record_observation(
             peak_dhw = float(event[2])
             if dhw > peak_dhw:
                 conn.execute(
-                    "UPDATE thermal_events SET peak_dhw = ?,"
-                    " peak_on = ? WHERE id = ?",
+                    "UPDATE thermal_events SET peak_dhw = ?, peak_on = ? WHERE id = ?",
                     (dhw, day, event_id),
                 )
                 peak_dhw = dhw
@@ -481,7 +479,7 @@ def record_observation(
                 if cool and int(cool[0]) >= RECOVERY_DAYS:
                     status = "recovering"
             conn.execute(
-                "UPDATE thermal_events SET status = ?, updated_at = ?" " WHERE id = ?",
+                "UPDATE thermal_events SET status = ?, updated_at = ? WHERE id = ?",
                 (status, now_iso(), event_id),
             )
             event_status = status
@@ -565,8 +563,7 @@ def plan_action(
         ).fetchone()
         if duplicate:
             raise ConflictError(
-                f"event {event_id} already has a planned {kind}"
-                f" action {duplicate[0]}",
+                f"event {event_id} already has a planned {kind} action {duplicate[0]}",
                 code="action_already_planned",
             )
         destination: str | None = None
@@ -643,7 +640,7 @@ def plan_action(
             "thermal_action_planned",
             "thermal_action",
             str(action_id),
-            f"event {event_id} ({event['tank_code']}): {kind}" f" due {due_on}",
+            f"event {event_id} ({event['tank_code']}): {kind} due {due_on}",
         )
     row = store.one("SELECT * FROM thermal_actions WHERE id = ?", (action_id,))
     return row or {}
@@ -851,8 +848,7 @@ def list_surveys(store: Store, *, event_id: int | None = None) -> list[Row]:
     if event_id is None:
         return store.all("SELECT * FROM bleaching_surveys ORDER BY surveyed_on, id")
     return store.all(
-        "SELECT * FROM bleaching_surveys WHERE event_id = ?"
-        " ORDER BY surveyed_on, id",
+        "SELECT * FROM bleaching_surveys WHERE event_id = ? ORDER BY surveyed_on, id",
         (validate_int(event_id, "event_id", minimum=1),),
     )
 
@@ -1008,7 +1004,7 @@ def thermal_report(store: Store, *, as_of: str | None = None) -> Row:
     durations = [
         days_between(str(row["opened_on"]), str(row["closed_on"]))
         for row in store.all(
-            "SELECT opened_on, closed_on FROM thermal_events" " WHERE status = 'closed'"
+            "SELECT opened_on, closed_on FROM thermal_events WHERE status = 'closed'"
         )
     ]
     due = thermal_due(store, as_of=day)
@@ -1016,7 +1012,7 @@ def thermal_report(store: Store, *, as_of: str | None = None) -> Row:
         "as_of": day,
         "active_profiles": int(
             store.scalar(
-                "SELECT COUNT(*) FROM thermal_profiles" " WHERE status = 'active'"
+                "SELECT COUNT(*) FROM thermal_profiles WHERE status = 'active'"
             )
             or 0
         ),

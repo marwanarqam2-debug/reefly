@@ -187,8 +187,7 @@ def suspend_approval(
     species_code = validate_code(species_code, "species code")
     reason = validate_text(reason, "reason", max_len=300)
     row = store.one(
-        "SELECT * FROM enrichment_approvals"
-        " WHERE item_code = ? AND species_code = ?",
+        "SELECT * FROM enrichment_approvals WHERE item_code = ? AND species_code = ?",
         (item_code, species_code),
     )
     if row is None:
@@ -198,7 +197,7 @@ def suspend_approval(
         )
     if row["status"] == "suspended":
         raise ConflictError(
-            f"approval of {item_code} for {species_code} is already" " suspended",
+            f"approval of {item_code} for {species_code} is already suspended",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -468,7 +467,7 @@ def set_plan_status(
                 (f"plan {status}: {reason}", now_iso(), plan["code"], day),
             )
         conn.execute(
-            "UPDATE enrichment_plans SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE enrichment_plans SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), plan["code"]),
         )
         store.audit(
@@ -693,7 +692,7 @@ def complete_slot(
     day = date_or_today(on, "on")
     if day < str(slot["scheduled_on"]):
         raise ValidationError(
-            f"session {day} is before the scheduled slot" f" {slot['scheduled_on']}",
+            f"session {day} is before the scheduled slot {slot['scheduled_on']}",
             code="date_order",
         )
     specimen = None
@@ -762,8 +761,7 @@ def skip_slot(
     slot = _slot_row(store, slot_id)
     if slot["status"] != "scheduled":
         raise ConflictError(
-            f"enrichment slot {slot['id']} is {slot['status']} and"
-            " cannot be skipped",
+            f"enrichment slot {slot['id']} is {slot['status']} and cannot be skipped",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=300)
@@ -834,8 +832,7 @@ def item_care(
         raise ValidationError(f"{kind} needs a reason", code="reason_required")
     if state["since_on"] and day < str(state["since_on"]):
         raise ValidationError(
-            f"care {day} is before the item entered {current} on"
-            f" {state['since_on']}",
+            f"care {day} is before the item entered {current} on {state['since_on']}",
             code="date_order",
         )
     with store.mutate(actor) as conn:
@@ -940,7 +937,7 @@ def due_enrichment(store: Store, *, as_of: str | None = None) -> list[Row]:
                     "kind": "plan-unscheduled",
                     "tank_code": plan["tank_code"],
                     "reason": (
-                        "no slot scheduled in the next" f" {SCHEDULE_HORIZON_DAYS} days"
+                        f"no slot scheduled in the next {SCHEDULE_HORIZON_DAYS} days"
                     ),
                     "overdue": False,
                 }

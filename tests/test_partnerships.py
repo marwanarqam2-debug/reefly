@@ -181,7 +181,7 @@ def test_obligations() -> None:
         ACTOR,
         "PS-1",
         "OB-3",
-        reason="postponed by mutual" " agreement",
+        reason="postponed by mutual agreement",
         waived_by="MAX",
         on="2023-08-01",
     )

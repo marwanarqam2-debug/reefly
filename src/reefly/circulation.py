@@ -97,8 +97,7 @@ def _target_row(store: Store, target_id: int) -> Row:
 def active_target(store: Store, tank_code: str) -> Row | None:
     tank = get_tank(store, tank_code)
     return store.one(
-        "SELECT * FROM circulation_targets WHERE tank_code = ?"
-        " AND status = 'active'",
+        "SELECT * FROM circulation_targets WHERE tank_code = ? AND status = 'active'",
         (tank["code"],),
     )
 
@@ -350,9 +349,7 @@ def record_survey(
                 f" over the {float(target[2]):g}% allowance"
             )
         if blast:
-            reasons.append(
-                f"{blast} blast-zone point(s) over" f" {BLAST_ZONE_CM_S:g} cm/s"
-            )
+            reasons.append(f"{blast} blast-zone point(s) over {BLAST_ZONE_CM_S:g} cm/s")
         verdict = "fail" if reasons else "pass"
         cursor = conn.execute(
             "INSERT INTO flow_surveys (tank_code, target_id,"
@@ -608,7 +605,7 @@ def circulation_report(store: Store, *, as_of: str | None = None) -> Row:
         "tanks_surveyed": int(totals.get("tanks_surveyed") or 0),
         "active_targets": int(
             store.scalar(
-                "SELECT COUNT(*) FROM circulation_targets" " WHERE status = 'active'"
+                "SELECT COUNT(*) FROM circulation_targets WHERE status = 'active'"
             )
             or 0
         ),

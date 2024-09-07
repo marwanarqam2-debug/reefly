@@ -194,7 +194,7 @@ def test_reviews_and_inaccurate_outcome():
     assert overdue["review_overdue"] is True
     # Profile changes under the printed sign: accurate is refused.
     store.conn.execute(
-        "UPDATE species SET conservation_status = 'vulnerable'" " WHERE code = 'CLOWN'"
+        "UPDATE species SET conservation_status = 'vulnerable' WHERE code = 'CLOWN'"
     )
     with pytest.raises(ConflictError) as exc:
         signage.review_sign(

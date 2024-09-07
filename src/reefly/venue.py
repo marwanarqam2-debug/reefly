@@ -249,8 +249,7 @@ def retire_space(
     reason = optional_text(reason, "reason", max_len=300)
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE hire_spaces SET status = 'retired', updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE hire_spaces SET status = 'retired', updated_at = ? WHERE code = ?",
             (now_iso(), space["code"]),
         )
         store.audit(
@@ -593,8 +592,7 @@ def add_addon(
     if kind in PER_HEAD_ADDONS:
         if quantity > int(booking["guests"]):
             raise ConflictError(
-                f"{kind} for {quantity} exceeds the {booking['guests']}"
-                " booked guests",
+                f"{kind} for {quantity} exceeds the {booking['guests']} booked guests",
                 code="addon_exceeds_guests",
             )
     elif quantity != 1:
@@ -697,8 +695,7 @@ def set_duty_manager(
             code="duty_manager_role_required",
         )
     escort = store.scalar(
-        "SELECT COUNT(*) FROM hire_addons WHERE booking_code = ?"
-        " AND keeper_code = ?",
+        "SELECT COUNT(*) FROM hire_addons WHERE booking_code = ? AND keeper_code = ?",
         (booking["code"], keeper["code"]),
     )
     if escort:
@@ -917,8 +914,7 @@ def cancel_booking(
     booking = _booking_row(store, code)
     if booking["status"] not in ("enquiry", "provisional", "confirmed"):
         raise ConflictError(
-            f"booking {booking['code']} is {booking['status']} and cannot"
-            " be cancelled",
+            f"booking {booking['code']} is {booking['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     day = date_or_today(on, "on")
@@ -1011,7 +1007,7 @@ def expire_holds(store: Store, actor: str, *, as_of: str | None = None) -> list[
                 "hire.hold_expired",
                 "hire_booking",
                 str(booking["code"]),
-                f"hold expired {booking['hold_expires_on']};" f" refunded {paid} cents",
+                f"hold expired {booking['hold_expires_on']}; refunded {paid} cents",
             )
         results.append(get_booking(store, str(booking["code"]), as_of=day))
     return results
@@ -1060,7 +1056,7 @@ def due_hire(store: Store, *, as_of: str | None = None) -> list[Row]:
                     "code": booking["code"],
                     "kind": "event-soon-unconfirmed",
                     "space_code": booking["space_code"],
-                    "reason": f"event {booking['event_on']} is still" " provisional",
+                    "reason": f"event {booking['event_on']} is still provisional",
                     "overdue": False,
                 }
             )

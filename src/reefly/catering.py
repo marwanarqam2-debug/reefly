@@ -1227,8 +1227,7 @@ def set_cleaning_status(store: Store, actor: str, code: str, *, status: str) -> 
                 code="status_unchanged",
             )
         conn.execute(
-            "UPDATE cleaning_schedules SET status = ?, updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE cleaning_schedules SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), schedule["code"]),
         )
         store.audit(

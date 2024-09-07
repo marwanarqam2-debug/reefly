@@ -273,7 +273,7 @@ def set_status(
             },
         )
         conn.execute(
-            "UPDATE ozone_systems SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE ozone_systems SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), system["code"]),
         )
         store.audit(
@@ -298,7 +298,7 @@ def _trip(
     reading_id: int | None,
 ) -> int:
     conn.execute(
-        "UPDATE ozone_systems SET status = 'tripped', updated_at = ?" " WHERE code = ?",
+        "UPDATE ozone_systems SET status = 'tripped', updated_at = ? WHERE code = ?",
         (now_iso(), system["code"]),
     )
     cursor = conn.execute(
@@ -433,8 +433,7 @@ def record_reading(
             "ozone_reading",
             "ozone_system",
             str(system["code"]),
-            f"ORP {orp:g} mV, residual {residual:g} mg/L,"
-            f" dose {dose:g} g/h: {verdict}",
+            f"ORP {orp:g} mV, residual {residual:g} mg/L, dose {dose:g} g/h: {verdict}",
         )
     row = store.one("SELECT * FROM ozone_readings WHERE id = ?", (reading_id,))
     result = dict(row or {})
@@ -579,7 +578,7 @@ def restart_system(
         system = _system_row(store, system_code)
         if system["status"] != "tripped":
             raise ConflictError(
-                f"system {system['code']} is {system['status']}," " not tripped",
+                f"system {system['code']} is {system['status']}, not tripped",
                 code="system_not_tripped",
             )
         incident = conn.execute(
@@ -663,7 +662,7 @@ def restart_system(
             "ozone_restarted",
             "ozone_system",
             str(system["code"]),
-            f"incident {incident[0]} closed, approved by" f" {keeper[0]}: {cause}",
+            f"incident {incident[0]} closed, approved by {keeper[0]}: {cause}",
         )
     return get_system(store, system_code)
 
@@ -756,8 +755,7 @@ def ozone_due(store: Store, *, as_of: str | None = None) -> Row:
     systems = [
         _decorate(store, row)
         for row in store.all(
-            "SELECT * FROM ozone_systems"
-            " WHERE status != 'decommissioned' ORDER BY code"
+            "SELECT * FROM ozone_systems WHERE status != 'decommissioned' ORDER BY code"
         )
     ]
     overdue_tests = []

@@ -238,7 +238,7 @@ def get_partnership(store: Store, code: str, *, as_of: str | None = None) -> Row
         (partnership["code"],),
     )
     partnership["reviews"] = store.all(
-        "SELECT * FROM partnership_reviews" " WHERE partnership_code = ? ORDER BY seq",
+        "SELECT * FROM partnership_reviews WHERE partnership_code = ? ORDER BY seq",
         (partnership["code"],),
     )
     return partnership
@@ -335,7 +335,7 @@ def activate_partnership(
     our_contact = our_contact_code or partnership["our_contact_code"]
     if not our_contact:
         raise ConflictError(
-            f"partnership {partnership['code']} has no contact on" " our side",
+            f"partnership {partnership['code']} has no contact on our side",
             code="contact_required",
         )
     keepers.require_active_keeper(store, str(our_contact), "be a partnership contact")
@@ -451,7 +451,7 @@ def add_obligation(
             "partnership.obligation_add",
             "partnership",
             str(partnership["code"]),
-            f"obligation {obligation_code} ({owner}) due {due}:" f" {title}",
+            f"obligation {obligation_code} ({owner}) due {due}: {title}",
         )
     return get_partnership(store, str(partnership["code"]), as_of=day)
 
@@ -459,8 +459,7 @@ def add_obligation(
 def _obligation_row(store: Store, partnership_code: str, obligation_code: str) -> Row:
     obligation_code = validate_code(obligation_code, "obligation code")
     row = store.one(
-        "SELECT * FROM partnership_obligations"
-        " WHERE partnership_code = ? AND code = ?",
+        "SELECT * FROM partnership_obligations WHERE partnership_code = ? AND code = ?",
         (partnership_code, obligation_code),
     )
     if row is None:
@@ -487,7 +486,7 @@ def complete_obligation(
     day = date_or_today(on, "on")
     if obligation["status"] != "pending":
         raise ConflictError(
-            f"obligation {obligation['code']} is already" f" {obligation['status']}",
+            f"obligation {obligation['code']} is already {obligation['status']}",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -503,7 +502,7 @@ def complete_obligation(
             "partnership.obligation_complete",
             "partnership",
             str(partnership["code"]),
-            f"obligation {obligation['code']} complete on {day}:" f" {evidence}",
+            f"obligation {obligation['code']} complete on {day}: {evidence}",
         )
     return get_partnership(store, str(partnership["code"]), as_of=day)
 
@@ -532,7 +531,7 @@ def waive_obligation(
         )
     if obligation["status"] != "pending":
         raise ConflictError(
-            f"obligation {obligation['code']} is already" f" {obligation['status']}",
+            f"obligation {obligation['code']} is already {obligation['status']}",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -554,8 +553,7 @@ def waive_obligation(
             "partnership.obligation_waive",
             "partnership",
             str(partnership["code"]),
-            f"obligation {obligation['code']} waived by"
-            f" {approver['code']}: {reason}",
+            f"obligation {obligation['code']} waived by {approver['code']}: {reason}",
         )
     return get_partnership(store, str(partnership["code"]), as_of=day)
 
@@ -711,7 +709,7 @@ def complete_review(
     action_plan = optional_text(action_plan, "action_plan", max_len=500)
     day = date_or_today(on, "on")
     review = store.one(
-        "SELECT * FROM partnership_reviews" " WHERE partnership_code = ? AND seq = ?",
+        "SELECT * FROM partnership_reviews WHERE partnership_code = ? AND seq = ?",
         (partnership["code"], seq),
     )
     if review is None:
@@ -732,7 +730,7 @@ def complete_review(
     )
     if earlier:
         raise ConflictError(
-            f"review {earlier['seq']} is still pending; reviews" " complete in order",
+            f"review {earlier['seq']} is still pending; reviews complete in order",
             code="review_order",
         )
     with store.mutate(actor) as conn:
@@ -835,7 +833,7 @@ def terminate_partnership(
     day = date_or_today(on, "on")
     if partnership["status"] not in ("active", "suspended", "draft"):
         raise ConflictError(
-            f"partnership {partnership['code']} is already" f" {partnership['status']}",
+            f"partnership {partnership['code']} is already {partnership['status']}",
             code="invalid_transition",
         )
     notice_days = int(partnership["notice_days"])
@@ -1003,8 +1001,7 @@ def renew_partnership(
             "partnership.renewed",
             "partnership",
             str(partnership["code"]),
-            f"renewed as {new_code} {starts}..{ends}, signed by"
-            f" {signatory['code']}",
+            f"renewed as {new_code} {starts}..{ends}, signed by {signatory['code']}",
         )
     return get_partnership(store, new_code, as_of=day)
 

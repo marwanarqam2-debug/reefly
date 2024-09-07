@@ -290,7 +290,7 @@ def range_digest(store: Store, *, end: str | None = None, days: int = 7) -> Row:
             "SELECT COUNT(*) FROM water_tests WHERE tested_at BETWEEN ? AND ?"
         ),
         "tasks_completed": count(
-            "SELECT COUNT(*) FROM keeper_tasks" " WHERE completed_on BETWEEN ? AND ?"
+            "SELECT COUNT(*) FROM keeper_tasks WHERE completed_on BETWEEN ? AND ?"
         ),
         "tasks_overdue_at_end": len(overdue_at_end),
         "visitors_admitted": count(
@@ -323,14 +323,13 @@ def range_digest(store: Store, *, end: str | None = None, days: int = 7) -> Row:
             " WHERE died_on BETWEEN ? AND ?"
         ),
         "quarantine_intakes": count(
-            "SELECT COUNT(*) FROM quarantine_cases" " WHERE intake_on BETWEEN ? AND ?"
+            "SELECT COUNT(*) FROM quarantine_cases WHERE intake_on BETWEEN ? AND ?"
         ),
         "quarantine_releases": count(
-            "SELECT COUNT(*) FROM quarantine_cases" " WHERE released_on BETWEEN ? AND ?"
+            "SELECT COUNT(*) FROM quarantine_cases WHERE released_on BETWEEN ? AND ?"
         ),
         "findings_opened": count(
-            "SELECT COUNT(*) FROM inspection_findings"
-            " WHERE raised_on BETWEEN ? AND ?"
+            "SELECT COUNT(*) FROM inspection_findings WHERE raised_on BETWEEN ? AND ?"
         ),
         "findings_corrected": count(
             "SELECT COUNT(*) FROM inspection_findings"
@@ -393,9 +392,7 @@ def render_daily(digest: Row) -> str:
 
 
 def render_range(digest: Row) -> str:
-    lines = [
-        f"Reefly digest {digest['from']}..{digest['to']}" f" ({digest['days']} days)"
-    ]
+    lines = [f"Reefly digest {digest['from']}..{digest['to']} ({digest['days']} days)"]
     for key, value in digest.items():
         if key in ("from", "to", "days") or isinstance(value, dict):
             continue

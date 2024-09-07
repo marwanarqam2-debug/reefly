@@ -131,7 +131,7 @@ def claim_mismatches(store: Store, sign: Row) -> list[str]:
     claimed_diet = sign["claimed_diet"]
     if claimed_diet and claimed_diet != profile["diet"]:
         mismatches.append(
-            f"diet printed as {claimed_diet} but profile says" f" {profile['diet']}"
+            f"diet printed as {claimed_diet} but profile says {profile['diet']}"
         )
     claimed_size = sign["claimed_adult_size_cm"]
     if claimed_size is not None:
@@ -148,8 +148,7 @@ def _enrich_sign(store: Store, sign: Row, as_of: str) -> Row:
     sign["languages"] = [
         row["language"]
         for row in store.all(
-            "SELECT language FROM sign_languages WHERE sign_code = ?"
-            " ORDER BY language",
+            "SELECT language FROM sign_languages WHERE sign_code = ? ORDER BY language",
             (sign["code"],),
         )
     ]
@@ -411,13 +410,13 @@ def add_language(
     language = language.strip().lower()
     if not LANGUAGE_RE.match(language):
         raise ValidationError(
-            f"language must be a code like 'en' or 'ar-eg'; got" f" {language!r}",
+            f"language must be a code like 'en' or 'ar-eg'; got {language!r}",
             code="invalid_language",
         )
     translator = optional_text(translator, "translator", max_len=100)
     reviewed = parse_date(reviewed_on, "reviewed_on") if reviewed_on else None
     if store.one(
-        "SELECT language FROM sign_languages WHERE sign_code = ?" " AND language = ?",
+        "SELECT language FROM sign_languages WHERE sign_code = ? AND language = ?",
         (sign["code"], language),
     ):
         raise ConflictError(
@@ -455,12 +454,12 @@ def remove_language(store: Store, actor: str, code: str, *, language: str) -> Ro
         )
     if sign["status"] in ("approved", "installed", "damaged") and len(editions) == 1:
         raise ConflictError(
-            "an approved or installed sign must keep at least one" " language edition",
+            "an approved or installed sign must keep at least one language edition",
             code="last_language",
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "DELETE FROM sign_languages WHERE sign_code = ?" " AND language = ?",
+            "DELETE FROM sign_languages WHERE sign_code = ? AND language = ?",
             (sign["code"], language),
         )
         store.audit(
@@ -518,7 +517,7 @@ def set_sign_status(
         )
         if not editions:
             raise ConflictError(
-                "a sign needs at least one language edition before" " approval",
+                "a sign needs at least one language edition before approval",
                 code="language_required",
             )
         mismatches = claim_mismatches(store, sign)
@@ -736,8 +735,7 @@ def report_issue(
         )
         if open_qr is not None:
             raise ConflictError(
-                f"sign {sign['code']} already has an open QR issue"
-                f" ({open_qr['id']})",
+                f"sign {sign['code']} already has an open QR issue ({open_qr['id']})",
                 code="already_reported",
             )
     with store.mutate(actor) as conn:
@@ -1052,7 +1050,7 @@ def signage_report(store: Store, *, as_of: str | None = None) -> Row:
         row
         for row in occupied_tanks
         if not store.one(
-            "SELECT code FROM signs WHERE tank_code = ?" " AND status = 'installed'",
+            "SELECT code FROM signs WHERE tank_code = ? AND status = 'installed'",
             (row["tank_code"],),
         )
     ]
@@ -1082,9 +1080,7 @@ def signage_report(store: Store, *, as_of: str | None = None) -> Row:
             or 0
         ),
         "open_issues": int(
-            store.scalar(
-                "SELECT COUNT(*) FROM sign_issues" " WHERE status != 'resolved'"
-            )
+            store.scalar("SELECT COUNT(*) FROM sign_issues WHERE status != 'resolved'")
             or 0
         ),
         "high_severity_issues": int(

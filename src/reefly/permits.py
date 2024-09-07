@@ -211,13 +211,12 @@ def create_permit(
     crew = validate_int(crew_size, "crew_size", minimum=1, maximum=200)
     if kind in RESCUE_PLAN_KINDS and not rescue_plan.strip():
         raise ValidationError(
-            f"a {kind} permit needs a written rescue plan before it"
-            " can be requested",
+            f"a {kind} permit needs a written rescue plan before it can be requested",
             code="rescue_plan_required",
         )
     if kind == "confined-space" and crew < 2:
         raise ValidationError(
-            "confined-space entry needs at least two people:" " entrant and attendant",
+            "confined-space entry needs at least two people: entrant and attendant",
             code="crew_too_small",
         )
     watch = None
@@ -266,7 +265,7 @@ def create_permit(
                 )
             if exhibit is not None and tank_row[1] != exhibit:
                 raise ValidationError(
-                    f"tank {tank} is in exhibit {tank_row[1]}," f" not {exhibit}",
+                    f"tank {tank} is in exhibit {tank_row[1]}, not {exhibit}",
                     code="tank_exhibit_mismatch",
                 )
             exhibit = exhibit or str(tank_row[1])
@@ -304,7 +303,7 @@ def create_permit(
             "permit_requested",
             "permit",
             code,
-            f"{kind} permit '{title}' {start}..{end}" f" requested by {requested_by}",
+            f"{kind} permit '{title}' {start}..{end} requested by {requested_by}",
         )
     return get_permit(store, code)
 
@@ -356,8 +355,7 @@ def _transition(
         current = str(permit["status"])
         if current not in from_statuses:
             raise ConflictError(
-                f"permit {permit['code']} is {current};"
-                f" it cannot move to {to_status}",
+                f"permit {permit['code']} is {current}; it cannot move to {to_status}",
                 code="permit_move_refused",
             )
         conn.execute(
@@ -578,7 +576,7 @@ def extend_permit(
                 code="permit_span_too_long",
             )
         conn.execute(
-            "UPDATE work_permits SET valid_to = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE work_permits SET valid_to = ?, updated_at = ? WHERE code = ?",
             (new_end, now_iso(), permit["code"]),
         )
         _event(store, conn, actor, str(permit["code"]), "extended", day, reason)
@@ -630,8 +628,7 @@ def close_permit(
         permit = _permit_row(store, code)
         if permit["status"] not in ("approved", "active", "suspended"):
             raise ConflictError(
-                f"permit {permit['code']} is {permit['status']};"
-                " it cannot be closed",
+                f"permit {permit['code']} is {permit['status']}; it cannot be closed",
                 code="permit_move_refused",
             )
         if not area_restored:
@@ -718,7 +715,7 @@ def add_isolation(
         ).fetchone()
         if clash:
             raise ConflictError(
-                f"lock {lock_number} is already applied under" f" permit {clash[0]}",
+                f"lock {lock_number} is already applied under permit {clash[0]}",
                 code="lock_in_use",
             )
         cursor = conn.execute(
@@ -764,8 +761,7 @@ def remove_isolation(
         # sqlite3.Row supports name access.
         if row["removed_on"] is not None:
             raise ConflictError(
-                f"lock {row['lock_number']} was already removed"
-                f" on {row['removed_on']}",
+                f"lock {row['lock_number']} was already removed on {row['removed_on']}",
                 code="lock_already_removed",
             )
         if day < str(row["isolated_on"]):
@@ -790,8 +786,7 @@ def remove_isolation(
                     code="last_isolation_locked",
                 )
         conn.execute(
-            "UPDATE permit_isolations SET removed_by = ?,"
-            " removed_on = ? WHERE id = ?",
+            "UPDATE permit_isolations SET removed_by = ?, removed_on = ? WHERE id = ?",
             (removed_by, day, isolation_id),
         )
         store.audit(
@@ -809,7 +804,7 @@ def remove_isolation(
 def list_isolations(store: Store, permit_code: str) -> list[Row]:
     permit = _permit_row(store, permit_code)
     return store.all(
-        "SELECT * FROM permit_isolations WHERE permit_code = ?" " ORDER BY id",
+        "SELECT * FROM permit_isolations WHERE permit_code = ? ORDER BY id",
         (permit["code"],),
     )
 
@@ -894,8 +889,7 @@ def record_gas_test(
 def list_gas_tests(store: Store, permit_code: str) -> list[Row]:
     permit = _permit_row(store, permit_code)
     return store.all(
-        "SELECT * FROM permit_gas_tests WHERE permit_code = ?"
-        " ORDER BY tested_on, id",
+        "SELECT * FROM permit_gas_tests WHERE permit_code = ? ORDER BY tested_on, id",
         (permit["code"],),
     )
 
@@ -962,7 +956,7 @@ def permits_report(store: Store, *, as_of: str | None = None) -> Row:
     by_status = {
         str(row["status"]): int(row["n"])
         for row in store.all(
-            "SELECT status, COUNT(*) AS n FROM work_permits" " GROUP BY status"
+            "SELECT status, COUNT(*) AS n FROM work_permits GROUP BY status"
         )
     }
     by_kind = {
@@ -990,7 +984,7 @@ def permits_report(store: Store, *, as_of: str | None = None) -> Row:
         "gas_test_failures": int(gas["failures"]) if gas else 0,
         "open_isolations": int(
             store.scalar(
-                "SELECT COUNT(*) FROM permit_isolations" " WHERE removed_on IS NULL"
+                "SELECT COUNT(*) FROM permit_isolations WHERE removed_on IS NULL"
             )
             or 0
         ),

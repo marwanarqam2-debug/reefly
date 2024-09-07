@@ -261,8 +261,7 @@ def create_grant(
             "grant.create",
             "grant",
             code,
-            f"{purpose} application to {funder} for"
-            f" {requested_cents} cents: {title}",
+            f"{purpose} application to {funder} for {requested_cents} cents: {title}",
         )
     return get_grant(store, code, as_of=day)
 
@@ -275,7 +274,7 @@ def get_grant(store: Store, code: str, *, as_of: str | None = None) -> Row:
         (grant["code"],),
     )
     grant["milestones"] = store.all(
-        "SELECT * FROM grant_milestones WHERE grant_code = ?" " ORDER BY due_on, code",
+        "SELECT * FROM grant_milestones WHERE grant_code = ? ORDER BY due_on, code",
         (grant["code"],),
     )
     grant["reports"] = store.all(
@@ -324,8 +323,7 @@ def _transition(
 ) -> None:
     if grant["status"] not in allowed:
         raise ConflictError(
-            f"grant {grant['code']} is {grant['status']};"
-            f" cannot become {new_status}",
+            f"grant {grant['code']} is {grant['status']}; cannot become {new_status}",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -512,7 +510,7 @@ def activate_grant(
         )
     if not grant["lead_code"]:
         raise ConflictError(
-            f"grant {grant['code']} has no lead keeper; name one" " before activation",
+            f"grant {grant['code']} has no lead keeper; name one before activation",
             code="lead_required",
         )
     keepers.require_active_keeper(store, str(grant["lead_code"]), "lead a grant")
@@ -551,7 +549,7 @@ def activate_grant(
             "grant.active",
             "grant",
             str(grant["code"]),
-            f"activated on {day}; {len(reports)} funder report(s)" " scheduled",
+            f"activated on {day}; {len(reports)} funder report(s) scheduled",
         )
     return get_grant(store, str(grant["code"]), as_of=day)
 
@@ -584,11 +582,11 @@ def add_milestone(
             code="date_range",
         )
     if store.one(
-        "SELECT code FROM grant_milestones WHERE grant_code = ?" " AND code = ?",
+        "SELECT code FROM grant_milestones WHERE grant_code = ? AND code = ?",
         (grant["code"], milestone_code),
     ):
         raise ConflictError(
-            f"milestone {milestone_code} already exists on grant" f" {grant['code']}",
+            f"milestone {milestone_code} already exists on grant {grant['code']}",
             code="already_exists",
         )
     with store.mutate(actor) as conn:
@@ -616,7 +614,7 @@ def _milestone_row(store: Store, grant_code: str, milestone_code: str) -> Row:
     )
     if row is None:
         raise NotFoundError(
-            f"milestone {milestone_code} does not exist on grant" f" {grant_code}",
+            f"milestone {milestone_code} does not exist on grant {grant_code}",
             code="milestone_not_found",
         )
     return row
@@ -637,7 +635,7 @@ def complete_milestone(
     day = date_or_today(on, "on")
     if milestone["status"] != "pending":
         raise ConflictError(
-            f"milestone {milestone['code']} is already" f" {milestone['status']}",
+            f"milestone {milestone['code']} is already {milestone['status']}",
             code="invalid_transition",
         )
     if day < str(grant["starts_on"]):
@@ -659,7 +657,7 @@ def complete_milestone(
             "grant.milestone_complete",
             "grant",
             str(grant["code"]),
-            f"milestone {milestone['code']} complete on {day}:" f" {evidence}",
+            f"milestone {milestone['code']} complete on {day}: {evidence}",
         )
     return get_grant(store, str(grant["code"]), as_of=day)
 
@@ -687,7 +685,7 @@ def waive_milestone(
         )
     if milestone["status"] != "pending":
         raise ConflictError(
-            f"milestone {milestone['code']} is already" f" {milestone['status']}",
+            f"milestone {milestone['code']} is already {milestone['status']}",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -709,7 +707,7 @@ def waive_milestone(
             "grant.milestone_waive",
             "grant",
             str(grant["code"]),
-            f"milestone {milestone['code']} waived by" f" {approver['code']}: {reason}",
+            f"milestone {milestone['code']} waived by {approver['code']}: {reason}",
         )
     return get_grant(store, str(grant["code"]), as_of=day)
 
@@ -738,7 +736,7 @@ def gate_tranche(
         )
     if int(tranche["received_cents"]) > 0:
         raise ConflictError(
-            f"tranche {seq} already has receipts; it cannot be" " gated now",
+            f"tranche {seq} already has receipts; it cannot be gated now",
             code="tranche_started",
         )
     if milestone["due_on"] > tranche["due_on"]:
@@ -1010,8 +1008,7 @@ def submit_report(
     )
     if earlier:
         raise ConflictError(
-            f"report {earlier['seq']} is still pending; reports are"
-            " submitted in order",
+            f"report {earlier['seq']} is still pending; reports are submitted in order",
             code="report_order",
         )
     with store.mutate(actor) as conn:
@@ -1027,7 +1024,7 @@ def submit_report(
             "grant.report_submit",
             "grant",
             str(grant["code"]),
-            f"funder report {seq} submitted on {day}" f" (due {report['due_on']})",
+            f"funder report {seq} submitted on {day} (due {report['due_on']})",
         )
     return get_grant(store, str(grant["code"]), as_of=day)
 
@@ -1075,7 +1072,7 @@ def close_grant(
     unspent = int(enriched["unspent_received_cents"])
     if returned_cents > max(unspent, 0):
         raise ValidationError(
-            f"returned {returned_cents} exceeds unspent received" f" money {unspent}",
+            f"returned {returned_cents} exceeds unspent received money {unspent}",
             code="money_range",
         )
     if unspent > returned_cents:
@@ -1188,7 +1185,7 @@ def due_grants(store: Store, *, as_of: str | None = None) -> list[Row]:
             "report",
             "report-overdue",
             str(report["due_on"]),
-            f"funder report {report['seq']} was due" f" {report['due_on']}",
+            f"funder report {report['seq']} was due {report['due_on']}",
         )
     for grant in list_grants(store, status="active", as_of=day):
         if (
@@ -1214,8 +1211,7 @@ def due_grants(store: Store, *, as_of: str | None = None) -> list[Row]:
                 "grant",
                 "match-shortfall",
                 str(grant["ends_on"]),
-                f"{grant['match_remaining_cents']} cents of match"
-                " funding still owed",
+                f"{grant['match_remaining_cents']} cents of match funding still owed",
             )
     rows.sort(key=lambda r: (str(r["due_on"]), str(r["code"])))
     return rows

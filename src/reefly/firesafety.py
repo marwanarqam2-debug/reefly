@@ -596,8 +596,7 @@ def impair_asset(
         )
         impairment_id = int(cursor.lastrowid or 0)
         conn.execute(
-            "UPDATE fire_assets SET status = 'impaired',"
-            " updated_at = ? WHERE code = ?",
+            "UPDATE fire_assets SET status = 'impaired', updated_at = ? WHERE code = ?",
             (now_iso(), asset["code"]),
         )
         store.audit(
@@ -669,7 +668,7 @@ def restore_asset(
             else "in-service"
         )
         conn.execute(
-            "UPDATE fire_assets SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE fire_assets SET status = ?, updated_at = ? WHERE code = ?",
             (new_status, now_iso(), asset["code"]),
         )
         store.audit(
@@ -737,8 +736,7 @@ def fire_due(store: Store, *, as_of: str | None = None) -> Row:
     assets = [
         _decorate(store, row, as_of=day)
         for row in store.all(
-            "SELECT * FROM fire_assets WHERE status != 'decommissioned'"
-            " ORDER BY code"
+            "SELECT * FROM fire_assets WHERE status != 'decommissioned' ORDER BY code"
         )
     ]
     overdue = [a for a in assets if int(a["inspection_overdue_days"]) > 0]
@@ -789,7 +787,7 @@ def fire_report(store: Store, *, as_of: str | None = None) -> Row:
         " FROM fire_inspections"
     )
     rectified = store.all(
-        "SELECT opened_on, rectified_on FROM fire_defects" " WHERE status = 'rectified'"
+        "SELECT opened_on, rectified_on FROM fire_defects WHERE status = 'rectified'"
     )
     mean_days = (
         round(

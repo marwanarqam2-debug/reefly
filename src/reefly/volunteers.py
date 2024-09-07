@@ -312,7 +312,7 @@ def set_volunteer_status(
             )
             if problems:
                 raise ConflictError(
-                    f"volunteer {code} cannot be activated:" f" {'; '.join(problems)}",
+                    f"volunteer {code} cannot be activated: {'; '.join(problems)}",
                     code="checks_incomplete",
                 )
         conn.execute(
@@ -351,7 +351,7 @@ def _check_problems(store: Store, volunteer_code: str, role: str, on: str) -> li
             problems.append(f"no passed {kind} check")
         elif str(latest["completed_on"]) > on:
             problems.append(
-                f"{kind} check is dated {latest['completed_on']}," f" after {on}"
+                f"{kind} check is dated {latest['completed_on']}, after {on}"
             )
         elif latest["expires_on"] and str(latest["expires_on"]) < on:
             problems.append(f"{kind} check expired on {latest['expires_on']}")
@@ -901,8 +901,7 @@ def roster_shift(
                 mismatches.append(f"event {need['event_code']}")
             if mismatches:
                 raise ConflictError(
-                    f"shift does not match need {need_code}:"
-                    f" {'; '.join(mismatches)}",
+                    f"shift does not match need {need_code}: {'; '.join(mismatches)}",
                     code="need_mismatch",
                 )
             if int(need["unfilled"]) < 1:
@@ -1017,7 +1016,7 @@ def complete_shift(
         shift = get_shift(store, shift_id)
         if shift["status"] != "rostered":
             raise ConflictError(
-                f"shift {shift_id} is {shift['status']} and cannot" " be completed",
+                f"shift {shift_id} is {shift['status']} and cannot be completed",
                 code="invalid_shift_transition",
             )
         scheduled = float(shift["scheduled_hours"])
@@ -1045,7 +1044,7 @@ def complete_shift(
             "shift-completed",
             "volunteer",
             str(shift["volunteer_code"]),
-            f"shift {shift_id} on {shift['shift_date']}:" f" {logged:g} hours",
+            f"shift {shift_id} on {shift['shift_date']}: {logged:g} hours",
         )
     result = get_shift(store, shift_id)
     volunteer = get_volunteer(store, str(shift["volunteer_code"]))
@@ -1071,7 +1070,7 @@ def _close_shift(
         shift = get_shift(store, shift_id)
         if shift["status"] != "rostered":
             raise ConflictError(
-                f"shift {shift_id} is {shift['status']} and cannot" f" become {status}",
+                f"shift {shift_id} is {shift['status']} and cannot become {status}",
                 code="invalid_shift_transition",
             )
         conn.execute(
@@ -1114,8 +1113,7 @@ def award_recognition(
     milestone = validate_int(milestone_hours, "milestone_hours", minimum=1)
     if milestone not in MILESTONES:
         raise ValidationError(
-            "milestone_hours must be one of"
-            f" {', '.join(str(m) for m in MILESTONES)}",
+            f"milestone_hours must be one of {', '.join(str(m) for m in MILESTONES)}",
             code="invalid_milestone",
         )
     day = date_or_today(on, "on")

@@ -520,8 +520,7 @@ def close_incident(
             )
         if row["regulatory_required"] and not row["regulatory_reported_on"]:
             raise ConflictError(
-                f"incident {row['code']} needs a regulatory report before "
-                "it can close",
+                f"incident {row['code']} needs a regulatory report before it can close",
                 code="regulatory_report_missing",
             )
         if not row["root_cause"]:
@@ -605,7 +604,7 @@ def add_action(
         incident = _incident_row(store, incident_id)
         if incident["status"] == "closed":
             raise ConflictError(
-                f"incident {incident['code']} is closed; actions cannot " "be added",
+                f"incident {incident['code']} is closed; actions cannot be added",
                 code="incident_closed",
             )
         require_not_before(due, str(incident["occurred_on"]), "due_on", "occurred_on")
@@ -806,7 +805,7 @@ def schedule_drill(
         )
         if clash:
             raise ConflictError(
-                f"a {kind} drill is already scheduled on {scheduled} " "for that scope",
+                f"a {kind} drill is already scheduled on {scheduled} for that scope",
                 code="drill_clash",
             )
         stamp = now_iso()
@@ -911,7 +910,7 @@ def cancel_drill(store: Store, actor: str, drill_id: int, *, reason: str) -> Row
         drill = get_drill(store, drill_id)
         if drill["status"] != "scheduled":
             raise ConflictError(
-                f"drill {drill_id} is {drill['status']} and cannot be " "cancelled",
+                f"drill {drill_id} is {drill['status']} and cannot be cancelled",
                 code="invalid_transition",
             )
         conn.execute(

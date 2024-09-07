@@ -275,7 +275,7 @@ def restock_product(
         product = get_product(store, sku)
         if expires is not None:
             conn.execute(
-                "UPDATE products SET expires_on = ?, perishable = 1" " WHERE sku = ?",
+                "UPDATE products SET expires_on = ?, perishable = 1 WHERE sku = ?",
                 (expires, product["sku"]),
             )
         _adjust_stock(
@@ -580,8 +580,7 @@ def create_sale(
                 ),
             )
             conn.execute(
-                "UPDATE products SET stock = stock - ?, updated_at = ?"
-                " WHERE sku = ?",
+                "UPDATE products SET stock = stock - ?, updated_at = ? WHERE sku = ?",
                 (quantity, stamp, product["sku"]),
             )
         store.audit(
@@ -740,8 +739,7 @@ def refund_sale(
             "refund",
             "retail_sale",
             str(sale["receipt_number"]),
-            f"{units} units {format_money(amount)}"
-            f" ({restocked} restocked): {reason}",
+            f"{units} units {format_money(amount)} ({restocked} restocked): {reason}",
         )
         record_payment(
             store,
@@ -895,19 +893,16 @@ def sales_report(
             key=lambda e: (-int(e["units"]), -int(e["revenue_cents"]), str(e["sku"])),
         )
     )
-    refunds = (
-        store.one(
-            "SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n"  # noqa: S608
-            " FROM retail_refunds"
-            + (
-                " WHERE refunded_on >= ? AND refunded_on <= ?"
-                if date_from and date_to
-                else ""
-            ),
-            (date_from, date_to) if date_from and date_to else (),
-        )
-        or {"total": 0, "n": 0}
-    )
+    refunds = store.one(
+        "SELECT COALESCE(SUM(amount_cents), 0) AS total, COUNT(*) AS n"  # noqa: S608
+        " FROM retail_refunds"
+        + (
+            " WHERE refunded_on >= ? AND refunded_on <= ?"
+            if date_from and date_to
+            else ""
+        ),
+        (date_from, date_to) if date_from and date_to else (),
+    ) or {"total": 0, "n": 0}
     margin = totals["revenue_cents"] - totals["cogs_cents"]
     return {
         "from": date_from,

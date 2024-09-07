@@ -227,8 +227,7 @@ def retire_analyte(store: Store, actor: str, code: str, *, reason: str) -> Row:
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE lab_analytes SET status = 'retired', updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE lab_analytes SET status = 'retired', updated_at = ? WHERE code = ?",
             (now_iso(), analyte["code"]),
         )
         store.audit(
@@ -279,8 +278,7 @@ def set_reference_range(
         critical_low = validate_float(critical_low, "critical_low")
         if critical_low >= low:
             raise ValidationError(
-                f"critical_low {critical_low} must sit below the"
-                f" reference low {low}",
+                f"critical_low {critical_low} must sit below the reference low {low}",
                 code="invalid_range",
             )
     if critical_high is not None:
@@ -555,8 +553,7 @@ def cancel_order(
     order = _order_row(store, code)
     if order["status"] != "open":
         raise ConflictError(
-            f"lab order {order['code']} is {order['status']} and cannot"
-            " be cancelled",
+            f"lab order {order['code']} is {order['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=300)
@@ -699,8 +696,7 @@ def add_sample(
     order = _order_row(store, order_code)
     if order["status"] != "open":
         raise ConflictError(
-            f"lab order {order['code']} is {order['status']}; samples"
-            " cannot be added",
+            f"lab order {order['code']} is {order['status']}; samples cannot be added",
             code="order_not_open",
         )
     code = validate_code(code, "sample code")
@@ -754,8 +750,7 @@ def add_sample(
 def get_sample(store: Store, code: str) -> Row:
     sample = _enrich_sample(store, _sample_row(store, code))
     sample["custody"] = store.all(
-        "SELECT * FROM lab_custody_events WHERE sample_code = ?"
-        " ORDER BY event_on, id",
+        "SELECT * FROM lab_custody_events WHERE sample_code = ? ORDER BY event_on, id",
         (sample["code"],),
     )
     return sample
@@ -904,8 +899,7 @@ def reject_sample(
     sample = _sample_row(store, code)
     if sample["status"] not in ("collected", "received", "in_analysis"):
         raise ConflictError(
-            f"lab sample {sample['code']} is {sample['status']} and"
-            " cannot be rejected",
+            f"lab sample {sample['code']} is {sample['status']} and cannot be rejected",
             code="invalid_transition",
         )
     keeper = keepers.require_active_keeper(store, keeper_code, "reject lab samples")
@@ -960,7 +954,7 @@ def recollect_sample(
     )
     if existing:
         raise ConflictError(
-            f"lab sample {sample['code']} was already recollected as" f" {existing}",
+            f"lab sample {sample['code']} was already recollected as {existing}",
             code="already_recollected",
         )
     new_code = validate_code(new_code, "sample code")
@@ -1145,8 +1139,7 @@ def list_results(
         params.append(validate_choice(flag, FLAGS, "flag"))
     if unacknowledged_critical:
         clauses.append(
-            "r.flag IN ('critical-low', 'critical-high')"
-            " AND r.acknowledged_by IS NULL"
+            "r.flag IN ('critical-low', 'critical-high') AND r.acknowledged_by IS NULL"
         )
     sql = (
         "SELECT r.*, s.analyte_code, s.order_code, o.specimen_code,"

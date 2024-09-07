@@ -306,7 +306,7 @@ def create_schedule(
     pct = validate_float(percent_change, "percent", minimum=0.1, maximum=100.0)
     if pct > ROUTINE_MAX_PERCENT:
         raise ValidationError(
-            f"a routine schedule cannot exceed {ROUTINE_MAX_PERCENT:g}% " "per change",
+            f"a routine schedule cannot exceed {ROUTINE_MAX_PERCENT:g}% per change",
             code="percent_too_large",
         )
     interval_days = validate_int(interval_days, "interval_days", minimum=1, maximum=365)
@@ -422,8 +422,7 @@ def set_schedule_active(
                 code="no_change",
             )
         conn.execute(
-            "UPDATE water_change_schedules SET active = ?, updated_at = ?"
-            " WHERE id = ?",
+            "UPDATE water_change_schedules SET active = ?, updated_at = ? WHERE id = ?",
             (1 if active else 0, now_iso(), schedule_id),
         )
         store.audit(
@@ -504,7 +503,7 @@ def record_water_change(
             volume = validate_float(volume_litres, "volume_litres", minimum=0.1)
             if volume > tank_volume:
                 raise ValidationError(
-                    f"volume {volume:g} L exceeds tank volume " f"{tank_volume:g} L",
+                    f"volume {volume:g} L exceeds tank volume {tank_volume:g} L",
                     code="volume_exceeds_tank",
                 )
             pct = volume / tank_volume * 100.0
@@ -1015,7 +1014,7 @@ def record_dose(
             )
         if product["expires_on"] and product["expires_on"] < dosed:
             raise ConflictError(
-                f"product {product['code']} expired on " f"{product['expires_on']}",
+                f"product {product['code']} expired on {product['expires_on']}",
                 code="product_expired",
             )
         if float(product["stock_amount"]) < amount:

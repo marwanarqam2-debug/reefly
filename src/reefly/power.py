@@ -388,7 +388,7 @@ def set_status(
             },
         )
         conn.execute(
-            "UPDATE generators SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE generators SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), generator["code"]),
         )
         store.audit(
@@ -531,7 +531,7 @@ def _open_incident(
     test_id: int | None,
 ) -> None:
     conn.execute(
-        "UPDATE generators SET status = 'degraded', updated_at = ?" " WHERE code = ?",
+        "UPDATE generators SET status = 'degraded', updated_at = ? WHERE code = ?",
         (now_iso(), generator["code"]),
     )
     cursor = conn.execute(
@@ -605,8 +605,7 @@ def record_test(
             )
         if day < str(generator["installed_on"]):
             raise ValidationError(
-                f"tested_on {day} predates installation"
-                f" on {generator['installed_on']}",
+                f"tested_on {day} predates installation on {generator['installed_on']}",
                 code="date_before_installed",
             )
         capacity = derated_capacity_kw(
@@ -625,7 +624,7 @@ def record_test(
         failures: list[str] = []
         if start > START_FAIL_SECONDS:
             failures.append(
-                f"started in {start:g}s, over the" f" {START_FAIL_SECONDS:g}s limit"
+                f"started in {start:g}s, over the {START_FAIL_SECONDS:g}s limit"
             )
         if abs(voltage - nominal_v) > nominal_v * VOLTAGE_BAND_PERCENT / 100:
             failures.append(
@@ -641,11 +640,11 @@ def record_test(
             failures.append(f"coolant {coolant:g} C over {COOLANT_MAX_C:g} C")
         if oil is not None and oil < OIL_PRESSURE_MIN_BAR:
             failures.append(
-                f"oil pressure {oil:g} bar under" f" {OIL_PRESSURE_MIN_BAR:g} bar"
+                f"oil pressure {oil:g} bar under {OIL_PRESSURE_MIN_BAR:g} bar"
             )
         if load > capacity:
             failures.append(
-                f"test load {load:g} kW over derated capacity" f" {capacity:g} kW"
+                f"test load {load:g} kW over derated capacity {capacity:g} kW"
             )
         if failures:
             verdict = "fail"
@@ -746,7 +745,7 @@ def _try_recover(
     test_id: int,
 ) -> None:
     incident = store.one(
-        "SELECT * FROM power_incidents WHERE generator_code = ?" " AND status = 'open'",
+        "SELECT * FROM power_incidents WHERE generator_code = ? AND status = 'open'",
         (generator["code"],),
     )
     if incident is None:
@@ -763,14 +762,14 @@ def _try_recover(
         "UPDATE power_incidents SET status = 'closed', resolution = ?,"
         " resolved_on = ?, updated_at = ? WHERE id = ?",
         (
-            f"service event {evidence['id']} followed by passing" f" test {test_id}",
+            f"service event {evidence['id']} followed by passing test {test_id}",
             on,
             now_iso(),
             incident["id"],
         ),
     )
     conn.execute(
-        "UPDATE generators SET status = 'standby', updated_at = ?" " WHERE code = ?",
+        "UPDATE generators SET status = 'standby', updated_at = ? WHERE code = ?",
         (now_iso(), generator["code"]),
     )
     store.audit(
@@ -795,7 +794,7 @@ def list_tests(
             (validate_code(generator_code, "generator code"), limit),
         )
     return store.all(
-        "SELECT * FROM generator_tests" " ORDER BY tested_on DESC, id DESC LIMIT ?",
+        "SELECT * FROM generator_tests ORDER BY tested_on DESC, id DESC LIMIT ?",
         (limit,),
     )
 
@@ -948,7 +947,7 @@ def list_outages(
             (validate_code(generator_code, "generator code"), limit),
         )
     return store.all(
-        "SELECT * FROM power_outages" " ORDER BY started_on DESC, id DESC LIMIT ?",
+        "SELECT * FROM power_outages ORDER BY started_on DESC, id DESC LIMIT ?",
         (limit,),
     )
 
@@ -993,8 +992,7 @@ def _record_event(
             )
         if day < str(generator["installed_on"]):
             raise ValidationError(
-                f"event_on {day} predates installation"
-                f" on {generator['installed_on']}",
+                f"event_on {day} predates installation on {generator['installed_on']}",
                 code="date_before_installed",
             )
         level_before = generator["fuel_level_litres"]
@@ -1252,8 +1250,7 @@ def power_due(store: Store, *, as_of: str | None = None) -> Row:
                 {
                     "generator_code": code,
                     "kind": "degraded",
-                    "detail": "open incident needs service and a passing"
-                    " exercise test",
+                    "detail": "open incident needs service and a passing exercise test",
                 }
             )
         if str(generator["next_exercise_due_on"]) < day:
@@ -1281,7 +1278,7 @@ def power_due(store: Store, *, as_of: str | None = None) -> Row:
                 {
                     "generator_code": code,
                     "kind": "headroom-thin",
-                    "detail": f"headroom {float(headroom):.0f}% of derated" " capacity",
+                    "detail": f"headroom {float(headroom):.0f}% of derated capacity",
                 }
             )
         if float(generator["service_hours_left"]) <= 0:

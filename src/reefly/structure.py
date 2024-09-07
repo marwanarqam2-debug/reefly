@@ -422,7 +422,7 @@ def record_inspection(
                 code="inspected_before_installed",
             )
         latest = conn.execute(
-            "SELECT MAX(inspected_on) FROM panel_inspections" " WHERE panel_code = ?",
+            "SELECT MAX(inspected_on) FROM panel_inspections WHERE panel_code = ?",
             (panel["code"],),
         ).fetchone()
         if latest and latest[0] is not None and day < str(latest[0]):
@@ -622,7 +622,7 @@ def note_action(store: Store, actor: str, action_id: int, *, note: str) -> Row:
     action_id = validate_int(action_id, "action_id", minimum=1)
     with store.mutate(actor) as conn:
         row = conn.execute(
-            "SELECT panel_code, status, work_notes FROM panel_actions" " WHERE id = ?",
+            "SELECT panel_code, status, work_notes FROM panel_actions WHERE id = ?",
             (action_id,),
         ).fetchone()
         if row is None:
@@ -637,7 +637,7 @@ def note_action(store: Store, actor: str, action_id: int, *, note: str) -> Row:
             )
         combined = f"{row[2]}\n{note}".strip() if row[2] else note
         conn.execute(
-            "UPDATE panel_actions SET work_notes = ?, updated_at = ?" " WHERE id = ?",
+            "UPDATE panel_actions SET work_notes = ?, updated_at = ? WHERE id = ?",
             (combined, now_iso(), action_id),
         )
         store.audit(
@@ -675,8 +675,7 @@ def structure_due(store: Store, *, as_of: str | None = None) -> Row:
     panels = [
         _decorate_panel(store, row, as_of=day)
         for row in store.all(
-            "SELECT * FROM structural_panels"
-            " WHERE status = 'in-service' ORDER BY code"
+            "SELECT * FROM structural_panels WHERE status = 'in-service' ORDER BY code"
         )
     ]
     overdue_inspections = []
@@ -755,7 +754,7 @@ def structure_report(store: Store, *, as_of: str | None = None) -> Row:
         "panels_in_service": len(panels),
         "panels_replaced": int(
             store.scalar(
-                "SELECT COUNT(*) FROM structural_panels" " WHERE status = 'replaced'"
+                "SELECT COUNT(*) FROM structural_panels WHERE status = 'replaced'"
             )
             or 0
         ),

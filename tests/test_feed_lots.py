@@ -69,8 +69,7 @@ def plan(store: Store, tank: str = "REEF-1", feed: str = "PELLET", ration: float
 def assert_invariant(store: Store, code: str = "PELLET") -> None:
     feed = feeding.get_feed(store, code)
     total = store.scalar(
-        "SELECT COALESCE(SUM(remaining_grams), 0) FROM feed_lots"
-        " WHERE feed_code = ?",
+        "SELECT COALESCE(SUM(remaining_grams), 0) FROM feed_lots WHERE feed_code = ?",
         (code,),
     )
     assert float(feed["stock_grams"]) == pytest.approx(float(total))

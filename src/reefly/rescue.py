@@ -154,14 +154,14 @@ def release_blockers(
         total = int(latest["total"])
         if total < RELEASE_MIN_TOTAL:
             blockers.append(
-                f"latest assessment totals {total}/20, below" f" {RELEASE_MIN_TOTAL}"
+                f"latest assessment totals {total}/20, below {RELEASE_MIN_TOTAL}"
             )
         weak = [
             field for field in SCORE_FIELDS if int(latest[field]) < RELEASE_MIN_CATEGORY
         ]
         if weak:
             blockers.append(
-                "categories below " f"{RELEASE_MIN_CATEGORY}: {', '.join(weak)}"
+                f"categories below {RELEASE_MIN_CATEGORY}: {', '.join(weak)}"
             )
         if days_between(str(latest["assessed_on"]), as_of) > 14:
             blockers.append(
@@ -173,7 +173,7 @@ def release_blockers(
         minimum = MIN_REHAB_DAYS[kind]
         if stayed < minimum:
             blockers.append(
-                f"only {stayed} day(s) in rehab; a {kind} needs at" f" least {minimum}"
+                f"only {stayed} day(s) in rehab; a {kind} needs at least {minimum}"
             )
     return blockers
 
@@ -311,7 +311,7 @@ def report_case(
             "rescue.report",
             "rescue_case",
             code,
-            f"{kind} found {found} at {location}, {condition}," f" cause {cause}",
+            f"{kind} found {found} at {location}, {condition}, cause {cause}",
         )
     return get_case(store, code, as_of=day)
 
@@ -320,12 +320,11 @@ def get_case(store: Store, code: str, *, as_of: str | None = None) -> Row:
     day = date_or_today(as_of, "as_of")
     case = _enrich_case(store, _case_row(store, code), day)
     case["assessments"] = store.all(
-        "SELECT * FROM rescue_assessments WHERE case_code = ?"
-        " ORDER BY assessed_on, id",
+        "SELECT * FROM rescue_assessments WHERE case_code = ? ORDER BY assessed_on, id",
         (case["code"],),
     )
     case["sightings"] = store.all(
-        "SELECT * FROM rescue_sightings WHERE case_code = ?" " ORDER BY sighted_on, id",
+        "SELECT * FROM rescue_sightings WHERE case_code = ? ORDER BY sighted_on, id",
         (case["code"],),
     )
     return case
@@ -379,8 +378,7 @@ def admit_case(
         )
     if day < str(case["found_on"]):
         raise ConflictError(
-            f"cannot admit on {day}, before the animal was found"
-            f" {case['found_on']}",
+            f"cannot admit on {day}, before the animal was found {case['found_on']}",
             code="date_order",
         )
     tank = tanks_mod.get_tank(store, tank_code)
@@ -430,7 +428,7 @@ def admit_case(
             "rescue.admit",
             "rescue_case",
             str(case["code"]),
-            f"admitted to tank {tank['code']} under {lead['code']}" f" on {day}",
+            f"admitted to tank {tank['code']} under {lead['code']} on {day}",
         )
     return get_case(store, str(case["code"]), as_of=day)
 
@@ -473,7 +471,7 @@ def assess_case(
         )
     if day < str(case["admitted_on"]):
         raise ConflictError(
-            f"assessment date {day} is before admission" f" {case['admitted_on']}",
+            f"assessment date {day} is before admission {case['admitted_on']}",
             code="date_order",
         )
     assessor = keepers.require_active_keeper(
@@ -574,8 +572,7 @@ def mark_release_ready(
     )
     if blockers:
         raise ConflictError(
-            f"rescue case {case['code']} is not release-ready:"
-            f" {'; '.join(blockers)}",
+            f"rescue case {case['code']} is not release-ready: {'; '.join(blockers)}",
             code="release_blocked",
         )
     with store.mutate(actor) as conn:
@@ -623,7 +620,7 @@ def release_case(
         )
     if case["kind"] in PROTECTED_KINDS and not permit_reference:
         raise ConflictError(
-            f"a {case['kind']} is protected; release needs a permit" " reference",
+            f"a {case['kind']} is protected; release needs a permit reference",
             code="permit_required",
         )
     if day < str(case["status_changed_on"]):
@@ -687,7 +684,7 @@ def record_sighting(
         )
     if sighted < str(case["closed_on"]):
         raise ConflictError(
-            f"sighting {sighted} is before release" f" {case['closed_on']}",
+            f"sighting {sighted} is before release {case['closed_on']}",
             code="date_order",
         )
     if sighted > day:
@@ -729,7 +726,7 @@ def _close_case(
 ) -> Row:
     if case["status"] in TERMINAL_STATUSES:
         raise ConflictError(
-            f"rescue case {case['code']} is already" f" {case['status']}",
+            f"rescue case {case['code']} is already {case['status']}",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -825,7 +822,7 @@ def mark_non_releasable(
         case,
         "non-releasable",
         day,
-        f"declared non-releasable by {decider['code']} on {day}:" f" {reason}",
+        f"declared non-releasable by {decider['code']} on {day}: {reason}",
         outcome_reason=reason,
     )
 
@@ -880,7 +877,7 @@ def euthanise_case(
         case,
         "euthanised",
         day,
-        f"euthanised on {day} approved by {approver['code']}:" f" {reason}",
+        f"euthanised on {day} approved by {approver['code']}: {reason}",
         outcome_reason=reason,
         necropsy_done=True,
     )
@@ -931,7 +928,7 @@ def due_rescue(store: Store, *, as_of: str | None = None) -> list[Row]:
                 case,
                 "long-stay",
                 str(case["admitted_on"]),
-                f"{case['days_in_care']} days in care; review" " releasability",
+                f"{case['days_in_care']} days in care; review releasability",
             )
         if (
             status == "release-ready"

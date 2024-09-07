@@ -349,7 +349,7 @@ def close_zone(store: Store, actor: str, code: str, *, reason: str) -> Row:
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE pest_zones SET status = 'closed', updated_at = ?" " WHERE code = ?",
+            "UPDATE pest_zones SET status = 'closed', updated_at = ? WHERE code = ?",
             (now_iso(), zone["code"]),
         )
         store.audit(
@@ -424,7 +424,7 @@ def create_monitor(
     zone = _zone_row(store, zone_code)
     if zone["status"] != "active":
         raise ConflictError(
-            f"pest zone {zone['code']} is closed; monitors cannot be" " deployed there",
+            f"pest zone {zone['code']} is closed; monitors cannot be deployed there",
             code="zone_closed",
         )
     if store.one("SELECT code FROM pest_monitors WHERE code = ?", (code,)):
@@ -548,7 +548,7 @@ def record_inspection(
     monitor = _monitor_row(store, monitor_code)
     if monitor["status"] != "active":
         raise ConflictError(
-            f"pest monitor {monitor['code']} is removed and cannot be" " inspected",
+            f"pest monitor {monitor['code']} is removed and cannot be inspected",
             code="monitor_removed",
         )
     keeper = keepers.require_active_keeper(store, keeper_code, "inspect pest monitors")
@@ -703,8 +703,7 @@ def report_sighting(
     zone = _zone_row(store, zone_code)
     if zone["status"] != "active":
         raise ConflictError(
-            f"pest zone {zone['code']} is closed; sightings belong to an"
-            " active zone",
+            f"pest zone {zone['code']} is closed; sightings belong to an active zone",
             code="zone_closed",
         )
     keeper = keepers.require_active_keeper(store, reported_by, "report pest sightings")
@@ -873,7 +872,7 @@ def record_treatment(
             )
         if row["status"] != "active":
             raise ConflictError(
-                f"chemical {code} is retired and cannot be used for pest" " control",
+                f"chemical {code} is retired and cannot be used for pest control",
                 code="chemical_retired",
             )
         if row["hazard_class"] not in PESTICIDE_HAZARDS:

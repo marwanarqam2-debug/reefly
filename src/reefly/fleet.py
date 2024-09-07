@@ -277,7 +277,7 @@ def create_vehicle(
             "vehicle_registered",
             "vehicle",
             code,
-            f"{kind} {registration or code} meter {meter:g}" f" {METER_UNITS[kind]}",
+            f"{kind} {registration or code} meter {meter:g} {METER_UNITS[kind]}",
         )
     return get_vehicle(store, code)
 
@@ -345,7 +345,7 @@ def set_vehicle_status(
                 code="vehicle_out",
             )
         conn.execute(
-            "UPDATE vehicles SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE vehicles SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), vehicle["code"]),
         )
         store.audit(
@@ -419,7 +419,7 @@ def create_driver(
             "driver_registered",
             "driver",
             code,
-            f"{name} licensed {','.join(sorted(set(categories)))}" f" until {expires}",
+            f"{name} licensed {','.join(sorted(set(categories)))} until {expires}",
         )
     return get_driver(store, code)
 
@@ -462,7 +462,7 @@ def set_driver_status(
                 code="status_unchanged",
             )
         conn.execute(
-            "UPDATE drivers SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE drivers SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), driver["code"]),
         )
         store.audit(
@@ -501,8 +501,7 @@ def start_trip(
         driver = _driver_row(store, driver_code)
         if vehicle["status"] != "in-service":
             raise ConflictError(
-                f"vehicle {vehicle['code']} is {vehicle['status']};"
-                " it cannot go out",
+                f"vehicle {vehicle['code']} is {vehicle['status']}; it cannot go out",
                 code="vehicle_not_in_service",
             )
         if driver["status"] != "active":
@@ -549,11 +548,11 @@ def start_trip(
             )
         if passenger_count > int(vehicle["seats"]):
             raise ValidationError(
-                f"{passenger_count} passengers exceed" f" {vehicle['seats']} seats",
+                f"{passenger_count} passengers exceed {vehicle['seats']} seats",
                 code="passengers_over_seats",
             )
         if conn.execute(
-            "SELECT id FROM vehicle_trips WHERE vehicle_code = ?" " AND status = 'out'",
+            "SELECT id FROM vehicle_trips WHERE vehicle_code = ? AND status = 'out'",
             (vehicle["code"],),
         ).fetchone():
             raise ConflictError(
@@ -561,7 +560,7 @@ def start_trip(
                 code="vehicle_out",
             )
         if conn.execute(
-            "SELECT id FROM vehicle_trips WHERE driver_code = ?" " AND status = 'out'",
+            "SELECT id FROM vehicle_trips WHERE driver_code = ? AND status = 'out'",
             (driver["code"],),
         ).fetchone():
             raise ConflictError(
@@ -675,7 +674,7 @@ def return_trip(
         trip = get_trip(store, trip_id)
         if trip["status"] != "out":
             raise ConflictError(
-                f"trip {trip_id} is {trip['status']};" " it cannot be returned",
+                f"trip {trip_id} is {trip['status']}; it cannot be returned",
                 code="trip_not_out",
             )
         if day < str(trip["departed_on"]):
@@ -684,7 +683,7 @@ def return_trip(
             )
         if end < float(trip["start_meter"]):
             raise ValidationError(
-                f"end meter {end:g} is behind start" f" {float(trip['start_meter']):g}",
+                f"end meter {end:g} is behind start {float(trip['start_meter']):g}",
                 code="meter_went_backwards",
             )
         vehicle = _vehicle_row(store, str(trip["vehicle_code"]))
@@ -716,7 +715,7 @@ def return_trip(
             ),
         )
         conn.execute(
-            "UPDATE vehicles SET meter_value = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE vehicles SET meter_value = ?, updated_at = ? WHERE code = ?",
             (end, now_iso(), vehicle["code"]),
         )
         store.audit(
@@ -925,7 +924,7 @@ def rectify_defect(
             "vehicle_defect_rectified",
             "vehicle",
             str(row["vehicle_code"]),
-            f"defect {defect_id} ({row['item']}) rectified:" f" {rectification}",
+            f"defect {defect_id} ({row['item']}) rectified: {rectification}",
         )
     result = store.one("SELECT * FROM vehicle_defects WHERE id = ?", (defect_id,))
     return dict(result) if result else {}
@@ -1011,7 +1010,7 @@ def record_event(
             )
         else:
             conn.execute(
-                "UPDATE vehicles SET meter_value = ?, updated_at = ?" " WHERE code = ?",
+                "UPDATE vehicles SET meter_value = ?, updated_at = ? WHERE code = ?",
                 (effective_meter, now_iso(), vehicle["code"]),
             )
         store.audit(
@@ -1020,7 +1019,7 @@ def record_event(
             "vehicle_event",
             "vehicle",
             str(vehicle["code"]),
-            f"{kind} on {day} at meter {effective_meter:g}" f" cost {cost_cents} cents",
+            f"{kind} on {day} at meter {effective_meter:g} cost {cost_cents} cents",
         )
     row = store.one("SELECT * FROM vehicle_events WHERE id = ?", (event_id,))
     return dict(row) if row else {}
@@ -1029,7 +1028,7 @@ def record_event(
 def list_events(store: Store, vehicle_code: str) -> list[Row]:
     vehicle = _vehicle_row(store, vehicle_code)
     return store.all(
-        "SELECT * FROM vehicle_events WHERE vehicle_code = ?" " ORDER BY event_on, id",
+        "SELECT * FROM vehicle_events WHERE vehicle_code = ? ORDER BY event_on, id",
         (vehicle["code"],),
     )
 
@@ -1039,7 +1038,7 @@ def fleet_due(store: Store, *, as_of: str | None = None) -> Row:
     vehicles = [
         _decorate_vehicle(store, row, as_of=day)
         for row in store.all(
-            "SELECT * FROM vehicles WHERE status != 'decommissioned'" " ORDER BY code"
+            "SELECT * FROM vehicles WHERE status != 'decommissioned' ORDER BY code"
         )
     ]
     documents = []

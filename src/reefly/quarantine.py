@@ -230,8 +230,7 @@ def clearance_blockers(
             blockers.append(
                 (
                     "screening_incomplete",
-                    f"required screening {kind} has no result on or"
-                    f" before {reference}",
+                    f"required screening {kind} has no result on or before {reference}",
                 )
             )
         elif latest["result"] == "positive":
@@ -435,7 +434,7 @@ def extend_observation(
             "extend",
             "quarantine",
             str(specimen["code"]),
-            f"observation extended by {days} day(s) by {keeper['code']}:" f" {reason}",
+            f"observation extended by {days} day(s) by {keeper['code']}: {reason}",
         )
         case_id = int(case["id"])
     return _case_row(store, case_id)

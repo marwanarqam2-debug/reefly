@@ -224,7 +224,7 @@ def update_ticket_price(
         if int(row["price_cents"]) == price_cents:
             raise ConflictError("price is unchanged", code="no_change")
         conn.execute(
-            "UPDATE ticket_types SET price_cents = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE ticket_types SET price_cents = ?, updated_at = ? WHERE code = ?",
             (price_cents, now_iso(), row["code"]),
         )
         store.audit(
@@ -322,7 +322,7 @@ def plan_summary(store: Store, code: str) -> Row:
     row["price"] = format_money(int(row["price_cents"]))
     row["active_members"] = int(
         store.scalar(
-            "SELECT COUNT(*) FROM members WHERE plan_code = ?" " AND status = 'active'",
+            "SELECT COUNT(*) FROM members WHERE plan_code = ? AND status = 'active'",
             (row["code"],),
         )
         or 0
@@ -497,8 +497,7 @@ def member_summary(store: Store, code: str, *, on: str | None = None) -> Row:
     ).days
     row["admissions"] = int(
         store.scalar(
-            "SELECT COALESCE(SUM(party_size), 0) FROM admissions"
-            " WHERE member_code = ?",
+            "SELECT COALESCE(SUM(party_size), 0) FROM admissions WHERE member_code = ?",
             (row["code"],),
         )
         or 0
@@ -920,8 +919,7 @@ def daily_capacity(store: Store) -> int:
 def admitted_on(store: Store, on: str) -> int:
     return int(
         store.scalar(
-            "SELECT COALESCE(SUM(party_size), 0) FROM admissions"
-            " WHERE admitted_on = ?",
+            "SELECT COALESCE(SUM(party_size), 0) FROM admissions WHERE admitted_on = ?",
             (on,),
         )
         or 0

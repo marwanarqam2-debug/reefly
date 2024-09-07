@@ -188,13 +188,12 @@ def set_pool_status(store: Store, actor: str, code: str, *, status: str) -> Row:
         if (
             status != "open"
             and conn.execute(
-                "SELECT id FROM touch_sessions WHERE pool_code = ?"
-                " AND status = 'open'",
+                "SELECT id FROM touch_sessions WHERE pool_code = ? AND status = 'open'",
                 (pool["code"],),
             ).fetchone()
         ):
             raise ConflictError(
-                f"touch pool {pool['code']} has a session open;" " it closes empty",
+                f"touch pool {pool['code']} has a session open; it closes empty",
                 code="session_open",
             )
         conn.execute(
@@ -296,8 +295,7 @@ def unstock_species(
                 code="sessions_booked",
             )
         cursor = conn.execute(
-            "DELETE FROM touch_pool_species"
-            " WHERE pool_code = ? AND species_code = ?",
+            "DELETE FROM touch_pool_species WHERE pool_code = ? AND species_code = ?",
             (pool["code"], species_code),
         )
         if cursor.rowcount == 0:
@@ -375,7 +373,7 @@ def schedule_session(
             )
         if visitor_count > int(pool["capacity"]):
             raise ValidationError(
-                f"{visitor_count} visitors exceed pool capacity" f" {pool['capacity']}",
+                f"{visitor_count} visitors exceed pool capacity {pool['capacity']}",
                 code="over_capacity",
             )
         if duration_minutes > int(pool["max_session_minutes"]):
@@ -708,8 +706,7 @@ def log_incident(
             "touch_incident_logged",
             "touch_incident",
             str(incident_id),
-            f"{severity} {kind} in session {session_id},"
-            f" first aid by {first_aid_by}",
+            f"{severity} {kind} in session {session_id}, first aid by {first_aid_by}",
         )
     return get_incident(store, incident_id)
 

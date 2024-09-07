@@ -134,7 +134,7 @@ def _decorate_tree(store: Store, row: Row, *, as_of: str | None = None) -> Row:
     )
     row["open_work"] = int(
         store.scalar(
-            "SELECT COUNT(*) FROM tree_work WHERE tree_code = ?" " AND status = 'open'",
+            "SELECT COUNT(*) FROM tree_work WHERE tree_code = ? AND status = 'open'",
             (row["code"],),
         )
         or 0
@@ -252,7 +252,7 @@ def inspect_tree(
         tree = _tree_row(store, tree_code)
         if tree["status"] != "standing":
             raise ConflictError(
-                f"tree {tree['code']} is {tree['status']};" " it is not inspected",
+                f"tree {tree['code']} is {tree['status']}; it is not inspected",
                 code="tree_not_standing",
             )
         cursor = conn.execute(
@@ -337,7 +337,7 @@ def record_nesting_check(
 def list_work(store: Store, *, open_only: bool = False) -> list[Row]:
     if open_only:
         return store.all(
-            "SELECT * FROM tree_work WHERE status = 'open'" " ORDER BY deadline_on, id"
+            "SELECT * FROM tree_work WHERE status = 'open' ORDER BY deadline_on, id"
         )
     return store.all("SELECT * FROM tree_work ORDER BY raised_on, id")
 
@@ -704,7 +704,7 @@ def complete_task(
 def list_tasks(store: Store, *, open_only: bool = False) -> list[Row]:
     if open_only:
         return store.all(
-            "SELECT * FROM grounds_tasks WHERE status = 'open'" " ORDER BY due_on, id"
+            "SELECT * FROM grounds_tasks WHERE status = 'open' ORDER BY due_on, id"
         )
     return store.all("SELECT * FROM grounds_tasks ORDER BY due_on, id")
 

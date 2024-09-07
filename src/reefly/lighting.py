@@ -388,7 +388,7 @@ def list_lamp_replacements(
             (validate_code(fixture_code, "fixture code"), limit),
         )
     return store.all(
-        "SELECT * FROM lamp_replacements ORDER BY replaced_on DESC, id DESC" " LIMIT ?",
+        "SELECT * FROM lamp_replacements ORDER BY replaced_on DESC, id DESC LIMIT ?",
         (limit,),
     )
 
@@ -529,8 +529,7 @@ def set_schedule_active(
     schedule = get_schedule(store, schedule_id)
     if bool(schedule["active"]) == active:
         raise ConflictError(
-            f"schedule {schedule_id} is already "
-            f"{'active' if active else 'inactive'}",
+            f"schedule {schedule_id} is already {'active' if active else 'inactive'}",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:

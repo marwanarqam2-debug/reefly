@@ -97,7 +97,7 @@ def _profile_row(store: Store, profile_id: int) -> Row:
 
 def active_profile(store: Store, species_code: str) -> Row | None:
     return store.one(
-        "SELECT * FROM growth_profiles WHERE species_code = ?" " AND status = 'active'",
+        "SELECT * FROM growth_profiles WHERE species_code = ? AND status = 'active'",
         (species_code,),
     )
 
@@ -240,8 +240,7 @@ def set_age_basis(
         specimen = get_specimen(store, specimen_code)
         if hatch_on > str(specimen["acquired_on"]):
             raise ValidationError(
-                f"hatch date {hatch_on} is after acquisition"
-                f" {specimen['acquired_on']}",
+                f"hatch date {hatch_on} is after acquisition {specimen['acquired_on']}",
                 code="hatch_after_acquisition",
             )
         existing = store.one(
@@ -325,7 +324,7 @@ def record_measurement(
             )
         if day < str(specimen["acquired_on"]):
             raise ValidationError(
-                f"measurement {day} predates acquisition" f" {specimen['acquired_on']}",
+                f"measurement {day} predates acquisition {specimen['acquired_on']}",
                 code="measured_before_acquisition",
             )
         cursor = conn.execute(

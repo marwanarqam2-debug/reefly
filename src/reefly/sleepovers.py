@@ -433,7 +433,7 @@ def book(
         night = _night_row(store, night_code)
         if night["status"] not in ("open", "confirmed"):
             raise ConflictError(
-                f"night {night['code']} is {night['status']};" " it takes no bookings",
+                f"night {night['code']} is {night['status']}; it takes no bookings",
                 code="night_not_bookable",
             )
         if day > str(night["night_date"]):
@@ -443,7 +443,7 @@ def book(
             )
         if guests > int(night["capacity"]):
             raise ValidationError(
-                f"group of {guests} can never fit capacity" f" {night['capacity']}",
+                f"group of {guests} can never fit capacity {night['capacity']}",
                 code="group_too_large",
             )
         committed = _booking_guests(store, str(night["code"]), ("booked", "checked-in"))
@@ -501,7 +501,7 @@ def record_payment(
         booking = _booking_row(store, booking_id)
         if booking["status"] not in ("booked", "waitlisted"):
             raise ConflictError(
-                f"booking {booking_id} is {booking['status']};" " it takes no payments",
+                f"booking {booking_id} is {booking['status']}; it takes no payments",
                 code="booking_not_payable",
             )
         paid = int(booking["paid_cents"]) + amount_cents
@@ -513,8 +513,7 @@ def record_payment(
                 code="overpayment",
             )
         conn.execute(
-            "UPDATE sleepover_bookings SET paid_cents = ?, updated_at = ?"
-            " WHERE id = ?",
+            "UPDATE sleepover_bookings SET paid_cents = ?, updated_at = ? WHERE id = ?",
             (paid, now_iso(), booking_id),
         )
         store.audit(
@@ -642,7 +641,7 @@ def _staff_problems(store: Store, night: Row) -> list[str]:
     needed = required_staff(committed)
     if len(staff) < needed:
         problems.append(
-            f"{len(staff)} staff rostered for {committed} guests;" f" {needed} required"
+            f"{len(staff)} staff rostered for {committed} guests; {needed} required"
         )
     leads = [s for s in staff if s["role"] == "lead"]
     if not leads:
@@ -726,7 +725,7 @@ def add_staff(
         night = _night_row(store, night_code)
         if night["status"] not in ("open", "confirmed"):
             raise ConflictError(
-                f"night {night['code']} is {night['status']};" " its roster is closed",
+                f"night {night['code']} is {night['status']}; its roster is closed",
                 code="night_not_staffable",
             )
         person_column = "keeper_code" if keeper_code else "volunteer_code"
@@ -842,7 +841,7 @@ def remove_staff(store: Store, actor: str, staff_id: int) -> Row:
         night = _night_row(store, str(entry["night_code"]))
         if night["status"] not in ("open", "confirmed"):
             raise ConflictError(
-                f"night {night['code']} is {night['status']};" " its roster is closed",
+                f"night {night['code']} is {night['status']}; its roster is closed",
                 code="night_not_staffable",
             )
         person = entry["keeper_code"] or entry["volunteer_code"]
@@ -882,8 +881,7 @@ def confirm_night(
         problems: list[str] = []
         if committed < int(night["min_guests"]):
             problems.append(
-                f"{committed} guests booked, below the minimum"
-                f" {night['min_guests']}"
+                f"{committed} guests booked, below the minimum {night['min_guests']}"
             )
         problems.extend(_staff_problems(store, night))
         if problems:
@@ -902,7 +900,7 @@ def confirm_night(
             "sleepover_night_confirmed",
             "sleepover_night",
             str(night["code"]),
-            f"go decision on {day}: {committed} guests for" f" {night['night_date']}",
+            f"go decision on {day}: {committed} guests for {night['night_date']}",
         )
     return get_night(store, night_code)
 
@@ -979,8 +977,7 @@ def check_in(
             )
         if day != str(night["night_date"]):
             raise ValidationError(
-                f"check-in is on the night itself, {night['night_date']};"
-                f" got {day}",
+                f"check-in is on the night itself, {night['night_date']}; got {day}",
                 code="date_order",
             )
         if int(booking["paid_cents"]) < int(booking["total_cents"]):

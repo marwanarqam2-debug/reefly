@@ -435,7 +435,7 @@ def set_status(
             },
         )
         conn.execute(
-            "UPDATE skimmer_units SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE skimmer_units SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), unit["code"]),
         )
         store.audit(
@@ -461,8 +461,7 @@ def _open_incident(
     reading_id: int,
 ) -> int:
     conn.execute(
-        "UPDATE skimmer_units SET status = 'degraded', updated_at = ?"
-        " WHERE code = ?",
+        "UPDATE skimmer_units SET status = 'degraded', updated_at = ? WHERE code = ?",
         (now_iso(), unit["code"]),
     )
     cursor = conn.execute(
@@ -525,7 +524,7 @@ def record_reading(
             )
         if day < str(unit["installed_on"]):
             raise ValidationError(
-                f"read_on {day} predates installation" f" on {unit['installed_on']}",
+                f"read_on {day} predates installation on {unit['installed_on']}",
                 code="date_before_installed",
             )
         tank = _tank_row(store, str(unit["tank_code"]))
@@ -691,7 +690,7 @@ def _try_recover(
     reading_id: int,
 ) -> None:
     incident = store.one(
-        "SELECT * FROM skimmer_incidents WHERE unit_code = ?" " AND status = 'open'",
+        "SELECT * FROM skimmer_incidents WHERE unit_code = ? AND status = 'open'",
         (unit["code"],),
     )
     if incident is None:
@@ -710,15 +709,14 @@ def _try_recover(
         "UPDATE skimmer_incidents SET status = 'closed',"
         " resolution = ?, resolved_on = ?, updated_at = ? WHERE id = ?",
         (
-            f"corrective event {evidence['id']} followed by fit"
-            f" reading {reading_id}",
+            f"corrective event {evidence['id']} followed by fit reading {reading_id}",
             on,
             now_iso(),
             incident["id"],
         ),
     )
     conn.execute(
-        "UPDATE skimmer_units SET status = 'running', updated_at = ?" " WHERE code = ?",
+        "UPDATE skimmer_units SET status = 'running', updated_at = ? WHERE code = ?",
         (now_iso(), unit["code"]),
     )
     store.audit(
@@ -744,7 +742,7 @@ def list_readings(
             (validate_code(unit_code, "unit code"), limit),
         )
     return store.all(
-        "SELECT * FROM skimmer_readings" " ORDER BY read_on DESC, id DESC LIMIT ?",
+        "SELECT * FROM skimmer_readings ORDER BY read_on DESC, id DESC LIMIT ?",
         (limit,),
     )
 
@@ -787,7 +785,7 @@ def _record_event(
             )
         if day < str(unit["installed_on"]):
             raise ValidationError(
-                f"event_on {day} predates installation" f" on {unit['installed_on']}",
+                f"event_on {day} predates installation on {unit['installed_on']}",
                 code="date_before_installed",
             )
         cup_before = float(unit["cup_level_litres"])
@@ -1094,9 +1092,7 @@ def skimmer_report(store: Store, *, as_of: str | None = None) -> Row:
         ),
         "verdicts_30d": {str(v["verdict"]): int(v["n"]) for v in verdicts},
         "open_incidents": int(
-            store.scalar(
-                "SELECT COUNT(*) FROM skimmer_incidents" " WHERE status = 'open'"
-            )
+            store.scalar("SELECT COUNT(*) FROM skimmer_incidents WHERE status = 'open'")
             or 0
         ),
     }

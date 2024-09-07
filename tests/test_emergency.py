@@ -95,7 +95,7 @@ def seeded():
 
 def step_id(store, seq):
     return store.scalar(
-        "SELECT id FROM playbook_steps WHERE playbook_code = 'PB-PUMP'" " AND seq = ?",
+        "SELECT id FROM playbook_steps WHERE playbook_code = 'PB-PUMP' AND seq = ?",
         (seq,),
     )
 

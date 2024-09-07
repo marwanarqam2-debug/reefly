@@ -179,8 +179,7 @@ def create_slot(
             "create",
             "entry_slot",
             code,
-            f"{day} {format_minutes(start)}-{format_minutes(end)}"
-            f" capacity {capacity}",
+            f"{day} {format_minutes(start)}-{format_minutes(end)} capacity {capacity}",
         )
     return get_slot(store, code)
 
@@ -494,8 +493,7 @@ def _check_kind_reference(
             )
         if str(group["visit_on"]) != slot_date:
             raise ConflictError(
-                f"group {group['code']} visits on {group['visit_on']},"
-                f" not {slot_date}",
+                f"group {group['code']} visits on {group['visit_on']}, not {slot_date}",
                 code="wrong_day",
             )
         booked = int(group["adults"]) + int(group["children"])

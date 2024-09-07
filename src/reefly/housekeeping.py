@@ -276,7 +276,7 @@ def set_zone_status(store: Store, actor: str, code: str, status: str) -> Row:
                 f"cleaning zone {code} is already {status}", code="no_change"
             )
         conn.execute(
-            "UPDATE cleaning_zones SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE cleaning_zones SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), zone["code"]),
         )
         store.audit(
@@ -537,7 +537,7 @@ def complete_action(
             "cleaning_action_completed",
             "cleaning_zone",
             str(action["zone_code"]),
-            f"reclean action {action_id} closed by cleaning" f" {cleaning_id} on {day}",
+            f"reclean action {action_id} closed by cleaning {cleaning_id} on {day}",
         )
     row = store.one("SELECT * FROM cleaning_actions WHERE id = ?", (action_id,))
     return dict(row) if row else {}
@@ -659,7 +659,7 @@ def list_reports(store: Store, *, open_only: bool = False) -> list[Row]:
             " ORDER BY reported_on, reported_minutes, id"
         )
     return store.all(
-        "SELECT * FROM spill_reports" " ORDER BY reported_on, reported_minutes, id"
+        "SELECT * FROM spill_reports ORDER BY reported_on, reported_minutes, id"
     )
 
 

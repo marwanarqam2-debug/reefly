@@ -245,8 +245,7 @@ def create_project(
         ).fetchone()
         if live:
             raise ConflictError(
-                f"tank {tank['code']} already has live renovation"
-                f" project {live[0]}",
+                f"tank {tank['code']} already has live renovation project {live[0]}",
                 code="project_exists_for_tank",
             )
         stamp = now_iso()
@@ -352,7 +351,7 @@ def list_phases(store: Store, project_code: str) -> list[Row]:
     return [
         _phase_extras(store, row)
         for row in store.all(
-            "SELECT * FROM renovation_phases WHERE project_code = ?" " ORDER BY seq",
+            "SELECT * FROM renovation_phases WHERE project_code = ? ORDER BY seq",
             (project["code"],),
         )
     ]
@@ -405,8 +404,7 @@ def add_phase(
         dependency_id = None
         if depends_on_seq is not None:
             dependency = conn.execute(
-                "SELECT id FROM renovation_phases WHERE project_code = ?"
-                " AND seq = ?",
+                "SELECT id FROM renovation_phases WHERE project_code = ? AND seq = ?",
                 (project["code"], depends_on_seq),
             ).fetchone()
             if dependency is None:
@@ -417,7 +415,7 @@ def add_phase(
                 )
             dependency_id = int(dependency[0])
         if conn.execute(
-            "SELECT 1 FROM renovation_phases WHERE project_code = ?" " AND seq = ?",
+            "SELECT 1 FROM renovation_phases WHERE project_code = ? AND seq = ?",
             (project["code"], seq),
         ).fetchone():
             raise ConflictError(
@@ -477,7 +475,7 @@ def add_phase(
 def _require_live(project: Row, what: str) -> None:
     if project["status"] not in LIVE_STATUSES:
         raise ConflictError(
-            f"project {project['code']} is {project['status']} and" f" cannot {what}",
+            f"project {project['code']} is {project['status']} and cannot {what}",
             code="project_closed",
         )
 
@@ -508,7 +506,7 @@ def _set_phase_status(
         }[new_status]
         if current not in allowed:
             raise ConflictError(
-                f"phase {phase['seq']} is {current} and cannot become" f" {new_status}",
+                f"phase {phase['seq']} is {current} and cannot become {new_status}",
                 code="invalid_phase_transition",
             )
         stage = _PHASE_STAGE.get(str(phase["kind"]))
@@ -950,7 +948,7 @@ def return_decant(
             )
         if move["status"] != "moved":
             raise ConflictError(
-                f"decant move {move_id} is {move['status']} and" " cannot be returned",
+                f"decant move {move_id} is {move['status']} and cannot be returned",
                 code="invalid_move_transition",
             )
         specimen = get_specimen(store, str(move["specimen_code"]))
@@ -1293,7 +1291,7 @@ def _guard_transition(
         if remaining:
             names = ", ".join(str(r["code"]) for r in remaining)
             raise ConflictError(
-                f"works cannot start while animals remain in" f" {tank_code}: {names}",
+                f"works cannot start while animals remain in {tank_code}: {names}",
                 code="tank_not_empty",
             )
         open_moves = store.all(
@@ -1351,7 +1349,7 @@ def _guard_transition(
         )
         if latest is None or latest["outcome"] != "pass":
             raise ConflictError(
-                "restocking needs a passing recommissioning check" " first",
+                "restocking needs a passing recommissioning check first",
                 code="recommissioning_not_passed",
             )
         age = days_between(str(latest["checked_on"]), day)
@@ -1365,7 +1363,7 @@ def _guard_transition(
         tank = tanks_mod.get_tank(store, tank_code)
         if tank["status"] == "maintenance":
             conn.execute(
-                "UPDATE tanks SET status = 'active', updated_at = ?" " WHERE code = ?",
+                "UPDATE tanks SET status = 'active', updated_at = ? WHERE code = ?",
                 (now_iso(), tank_code),
             )
             store.audit(
@@ -1466,18 +1464,17 @@ def evaluate_water_gate(
     )
     if test is None:
         return None, [
-            f"no water test for {tank_code} since recommissioning" f" began on {since}"
+            f"no water test for {tank_code} since recommissioning began on {since}"
         ]
     failures: list[str] = []
     age = days_between(str(test["tested_at"]), on)
     if age < 0:
         failures.append(
-            f"latest water test is dated {test['tested_at']}, after"
-            f" the check date {on}"
+            f"latest water test is dated {test['tested_at']}, after the check date {on}"
         )
     elif age > CHECK_FRESH_DAYS:
         failures.append(
-            f"latest water test is {age} days old" f" ({test['tested_at']}); test again"
+            f"latest water test is {age} days old ({test['tested_at']}); test again"
         )
     for column, (label, low, high) in _GATE_BANDS.items():
         value = test[column]

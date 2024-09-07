@@ -85,8 +85,7 @@ def _require_trainer(store: Store, code: str) -> Row:
     keeper = keepers.get_keeper(store, code)
     if keeper["status"] != "active":
         raise ConflictError(
-            f"keeper {keeper['code']} is {keeper['status']} and cannot"
-            " train animals",
+            f"keeper {keeper['code']} is {keeper['status']} and cannot train animals",
             code="keeper_not_active",
         )
     if keeper["role"] not in TRAINER_ROLES:
@@ -487,8 +486,7 @@ def set_plan_status(
         )
     if new_status == "mastered":
         raise ValidationError(
-            "a plan is mastered by passing its final step, not by"
-            " setting the status",
+            "a plan is mastered by passing its final step, not by setting the status",
             code="invalid_transition",
         )
     with store.mutate(actor) as conn:
@@ -532,14 +530,12 @@ def assign_trainer(
         plan = _raw_plan(store, code)
         if plan["status"] not in ("active", "paused"):
             raise ConflictError(
-                f"training plan {code} is {plan['status']}; its trainer"
-                " cannot change",
+                f"training plan {code} is {plan['status']}; its trainer cannot change",
                 code="invalid_transition",
             )
         trainer = _require_trainer(store, trainer_code)
         conn.execute(
-            "UPDATE training_plans SET trainer_code = ?, updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE training_plans SET trainer_code = ?, updated_at = ? WHERE code = ?",
             (trainer["code"], now_iso(), plan["code"]),
         )
         store.audit(
@@ -798,7 +794,7 @@ def record_session(
                     (day, now_iso(), step["id"]),
                 )
                 following = store.one(
-                    "SELECT * FROM training_steps WHERE plan_code = ?" " AND seq = ?",
+                    "SELECT * FROM training_steps WHERE plan_code = ? AND seq = ?",
                     (plan["code"], int(step["seq"]) + 1),
                 )
                 if following:
@@ -1023,7 +1019,7 @@ def training_report(store: Store, *, as_of: str | None = None, days: int = 30) -
     )
     mastered_window = int(
         store.scalar(
-            "SELECT COUNT(*) FROM training_plans" " WHERE mastered_on BETWEEN ? AND ?",
+            "SELECT COUNT(*) FROM training_plans WHERE mastered_on BETWEEN ? AND ?",
             (start, day),
         )
         or 0

@@ -597,7 +597,7 @@ def complete(store: Store, actor: str, booking_id: int, *, departed_at: str) -> 
             ).fetchone()
         ):
             raise ConflictError(
-                f"{booking['cargo_kind']} cargo does not leave the" " dock uninspected",
+                f"{booking['cargo_kind']} cargo does not leave the dock uninspected",
                 code="inspection_missing",
             )
         overstay = max(0, departed_minutes - int(booking["planned_end_minutes"]))
@@ -660,8 +660,7 @@ def mark_no_show(store: Store, actor: str, booking_id: int, *, as_of: str) -> Ro
                 code="date_order",
             )
         conn.execute(
-            "UPDATE dock_bookings SET status = 'no-show',"
-            " updated_at = ? WHERE id = ?",
+            "UPDATE dock_bookings SET status = 'no-show', updated_at = ? WHERE id = ?",
             (now_iso(), booking_id),
         )
         store.audit(
@@ -670,7 +669,7 @@ def mark_no_show(store: Store, actor: str, booking_id: int, *, as_of: str) -> Ro
             "dock_no_show",
             "dock_booking",
             str(booking_id),
-            f"{booking['supplier']} did not arrive on" f" {booking['booked_on']}",
+            f"{booking['supplier']} did not arrive on {booking['booked_on']}",
         )
     return get_booking(store, booking_id)
 
@@ -728,7 +727,7 @@ def dock_due(store: Store, *, as_of: str | None = None, at: str | None = None) -
 def dock_report(store: Store, *, as_of: str | None = None) -> Row:
     day = date_or_today(as_of, "as_of")
     bookings = store.all(
-        "SELECT * FROM dock_bookings WHERE booked_on <= ?" " AND status != 'cancelled'",
+        "SELECT * FROM dock_bookings WHERE booked_on <= ? AND status != 'cancelled'",
         (day,),
     )
     completed = [b for b in bookings if b["status"] == "completed"]

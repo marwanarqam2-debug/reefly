@@ -186,8 +186,7 @@ def create_colony(
             (specimen["code"],),
         ).fetchone():
             raise ConflictError(
-                f"specimen {specimen['code']} is already enrolled as a"
-                " mother colony",
+                f"specimen {specimen['code']} is already enrolled as a mother colony",
                 code="colony_exists",
             )
         stamp = now_iso()
@@ -279,7 +278,7 @@ def set_colony_health(
         colony = _colony_row(store, code)
         keeper = keepers.require_active_keeper(store, assessed_by, "assess colonies")
         conn.execute(
-            "UPDATE coral_colonies SET health = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE coral_colonies SET health = ?, updated_at = ? WHERE code = ?",
             (health, now_iso(), colony["code"]),
         )
         store.audit(
@@ -583,7 +582,7 @@ def _frag_row(store: Store, frag_id: int) -> Row:
 
 def _enrich_frag(store: Store, frag: Row, as_of: str) -> Row:
     observations = store.all(
-        "SELECT * FROM frag_observations WHERE frag_id = ?" " ORDER BY observed_on, id",
+        "SELECT * FROM frag_observations WHERE frag_id = ? ORDER BY observed_on, id",
         (frag["id"],),
     )
     frag["observations"] = len(observations)
@@ -682,7 +681,7 @@ def get_frag(store: Store, frag_id: int, *, as_of: str | None = None) -> Row:
     day = date_or_today(as_of, "as_of")
     frag = _enrich_frag(store, _frag_row(store, frag_id), day)
     frag["observation_history"] = store.all(
-        "SELECT * FROM frag_observations WHERE frag_id = ?" " ORDER BY observed_on, id",
+        "SELECT * FROM frag_observations WHERE frag_id = ? ORDER BY observed_on, id",
         (frag_id,),
     )
     return frag

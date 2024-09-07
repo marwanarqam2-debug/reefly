@@ -402,8 +402,7 @@ def assign_escort(
     day = date_or_today(on, "on")
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE media_requests SET escort_code = ?, updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE media_requests SET escort_code = ?, updated_at = ? WHERE code = ?",
             (keeper["code"], now_iso(), request["code"]),
         )
         store.audit(
@@ -512,8 +511,7 @@ def waive_fee(
             "media.waive",
             "media_request",
             str(request["code"]),
-            f"fee {request['fee_cents']} cents waived by"
-            f" {approver['code']}: {reason}",
+            f"fee {request['fee_cents']} cents waived by {approver['code']}: {reason}",
         )
     return get_request(store, str(request["code"]), as_of=day)
 
@@ -797,8 +795,7 @@ def cancel_request(
     request = _request_row(store, code)
     if request["status"] not in ("requested", "under-review", "approved", "scheduled"):
         raise ConflictError(
-            f"permit {request['code']} is {request['status']} and cannot"
-            " be cancelled",
+            f"permit {request['code']} is {request['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     day = date_or_today(on, "on")
@@ -874,7 +871,7 @@ def record_publication(
         )
     if request["published_on"]:
         raise ConflictError(
-            f"permit {request['code']} already published" f" {request['published_on']}",
+            f"permit {request['code']} already published {request['published_on']}",
             code="already_published",
         )
     url = optional_text(url, "url", max_len=500)
@@ -929,7 +926,7 @@ def due_media(store: Store, *, as_of: str | None = None) -> list[Row]:
                         "code": request["code"],
                         "kind": "shoot-soon-unapproved",
                         "outlet": request["outlet"],
-                        "reason": f"shoot {request['shoot_on']} is still" f" {status}",
+                        "reason": f"shoot {request['shoot_on']} is still {status}",
                         "overdue": False,
                     }
                 )

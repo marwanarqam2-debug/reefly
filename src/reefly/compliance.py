@@ -115,7 +115,7 @@ def create_permit(
         if conn.execute("SELECT 1 FROM permits WHERE code = ?", (code,)).fetchone():
             raise ConflictError(f"permit {code} already exists", code="duplicate")
         clash = conn.execute(
-            "SELECT code FROM permits WHERE authority = ?" " AND reference_number = ?",
+            "SELECT code FROM permits WHERE authority = ? AND reference_number = ?",
             (authority, reference_number),
         ).fetchone()
         if clash:
@@ -277,8 +277,7 @@ def expire_lapsed_permits(store: Store, actor: str, *, as_of: str | None = None)
         ).fetchall()
         for row in rows:
             conn.execute(
-                "UPDATE permits SET status = 'expired', updated_at = ?"
-                " WHERE code = ?",
+                "UPDATE permits SET status = 'expired', updated_at = ? WHERE code = ?",
                 (now_iso(), row["code"]),
             )
             store.audit(
@@ -398,8 +397,7 @@ def start_inspection(store: Store, actor: str, inspection_id: int) -> Row:
         inspection = get_inspection(store, inspection_id)
         if inspection["status"] != "scheduled":
             raise ConflictError(
-                f"inspection {inspection_id} is {inspection['status']}, "
-                "not scheduled",
+                f"inspection {inspection_id} is {inspection['status']}, not scheduled",
                 code="invalid_transition",
             )
         conn.execute(
@@ -419,7 +417,7 @@ def cancel_inspection(
         inspection = get_inspection(store, inspection_id)
         if inspection["status"] in ("completed", "cancelled"):
             raise ConflictError(
-                f"inspection {inspection_id} is already " f"{inspection['status']}",
+                f"inspection {inspection_id} is already {inspection['status']}",
                 code="invalid_transition",
             )
         conn.execute(
@@ -746,7 +744,7 @@ def extend_finding(
             date.fromisoformat(str(finding["due_on"])) + timedelta(days=days)
         ).isoformat()
         conn.execute(
-            "UPDATE inspection_findings SET due_on = ?, updated_at = ?" " WHERE id = ?",
+            "UPDATE inspection_findings SET due_on = ?, updated_at = ? WHERE id = ?",
             (new_due, now_iso(), finding_id),
         )
         _finding_event(
@@ -787,7 +785,7 @@ def accept_finding_risk(
             )
         if finding["severity"] == "critical":
             raise ConflictError(
-                "a critical finding cannot be accepted as a risk; " "correct it",
+                "a critical finding cannot be accepted as a risk; correct it",
                 code="critical_risk_acceptance",
             )
         conn.execute(

@@ -56,7 +56,7 @@ def export_data(store: Store, *, table: str | None = None) -> Row:
             )
         if table not in tables:
             raise ValidationError(
-                f"unknown table {table!r}; known tables:" f" {', '.join(tables)}",
+                f"unknown table {table!r}; known tables: {', '.join(tables)}",
                 code="unknown_table",
             )
         tables = [table]
@@ -180,7 +180,7 @@ def _validate_import_payload(store: Store, payload: Any) -> dict[str, list[Row]]
         )
     if payload.get("format_version") != EXPORT_FORMAT_VERSION:
         raise ValidationError(
-            f"unsupported export format version" f" {payload.get('format_version')!r}",
+            f"unsupported export format version {payload.get('format_version')!r}",
             code="import_invalid",
         )
     schema_version = payload.get("schema_version")
@@ -346,7 +346,7 @@ def import_data(
             violations = conn.execute("PRAGMA foreign_key_check").fetchall()
             if violations:
                 raise ValidationError(
-                    f"import would leave {len(violations)} foreign-key" " violation(s)",
+                    f"import would leave {len(violations)} foreign-key violation(s)",
                     code="import_invalid",
                 )
             domain = _domain_violations(conn)

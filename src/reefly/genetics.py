@@ -510,14 +510,14 @@ def assess_pair(store: Store, male_code: str, female_code: str) -> Row:
         problems.append(f"{female['code']} is recorded as {female['sex']}, not female")
     if male["species_code"] != female["species_code"]:
         problems.append(
-            f"different species ({male['species_code']} x" f" {female['species_code']})"
+            f"different species ({male['species_code']} x {female['species_code']})"
         )
     for animal in (male, female):
         if animal["status"] not in specimens_mod.LIVE_STATUSES:
             problems.append(f"{animal['code']} is {animal['status']}")
         if animal["life_stage"] not in BREEDING_STAGES:
             problems.append(
-                f"{animal['code']} is a {animal['life_stage']}," " not of breeding age"
+                f"{animal['code']} is a {animal['life_stage']}, not of breeding age"
             )
         if animal["status"] == "quarantine":
             problems.append(f"{animal['code']} is still in quarantine")
@@ -677,7 +677,7 @@ def set_pairing_status(
             )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE breeding_pairings SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE breeding_pairings SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), pairing["code"]),
         )
         store.audit(

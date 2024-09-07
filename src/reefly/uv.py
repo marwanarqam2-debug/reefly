@@ -254,8 +254,7 @@ def _decorate(store: Store, row: Row, *, as_of: str | None = None) -> Row:
     row["last_verdict"] = latest["verdict"] if latest else None
     row["open_incidents"] = int(
         store.scalar(
-            "SELECT COUNT(*) FROM uv_incidents"
-            " WHERE unit_code = ? AND status = 'open'",
+            "SELECT COUNT(*) FROM uv_incidents WHERE unit_code = ? AND status = 'open'",
             (row["code"],),
         )
         or 0
@@ -334,7 +333,7 @@ def create_unit(
             )
     if cleaned < installed:
         raise ValidationError(
-            "the sleeve cannot have been cleaned before the unit" " was installed",
+            "the sleeve cannot have been cleaned before the unit was installed",
             code="cleaned_before_installed",
         )
     if lamp_hours > days_between(lamp_installed, today_iso()) * 24 + 24:
@@ -671,7 +670,7 @@ def record_reading(
         )
         reading_id = int(cursor.lastrowid or 0)
         conn.execute(
-            "UPDATE uv_units SET lamp_hours = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE uv_units SET lamp_hours = ?, updated_at = ? WHERE code = ?",
             (hours, now_iso(), unit["code"]),
         )
         incident_id: int | None = None
@@ -769,14 +768,14 @@ def _try_recover(
         "UPDATE uv_incidents SET status = 'closed', resolution = ?,"
         " resolved_on = ?, updated_at = ? WHERE id = ?",
         (
-            f"corrective action ({action}) followed by a" " meets-target reading",
+            f"corrective action ({action}) followed by a meets-target reading",
             on,
             now_iso(),
             incident[0],
         ),
     )
     conn.execute(
-        "UPDATE uv_units SET status = 'running', updated_at = ?" " WHERE code = ?",
+        "UPDATE uv_units SET status = 'running', updated_at = ? WHERE code = ?",
         (now_iso(), unit["code"]),
     )
     store.audit(
@@ -785,7 +784,7 @@ def _try_recover(
         "uv_recovered",
         "uv_unit",
         str(unit["code"]),
-        f"incident {incident[0]} closed after {action} and a" " meets-target reading",
+        f"incident {incident[0]} closed after {action} and a meets-target reading",
     )
     return True
 
@@ -1065,7 +1064,7 @@ def restart_unit(
             (cause, day, keeper[0], now_iso(), incident[0]),
         )
         conn.execute(
-            "UPDATE uv_units SET status = 'running', updated_at = ?" " WHERE code = ?",
+            "UPDATE uv_units SET status = 'running', updated_at = ? WHERE code = ?",
             (now_iso(), unit["code"]),
         )
         store.audit(
@@ -1074,7 +1073,7 @@ def restart_unit(
             "uv_restarted",
             "uv_unit",
             str(unit["code"]),
-            f"incident {incident[0]} closed, approved by" f" {keeper[0]}: {cause}",
+            f"incident {incident[0]} closed, approved by {keeper[0]}: {cause}",
         )
     return get_unit(store, unit_code)
 
@@ -1226,7 +1225,7 @@ def uv_due(store: Store, *, as_of: str | None = None) -> Row:
     units = [
         _decorate(store, row, as_of=day)
         for row in store.all(
-            "SELECT * FROM uv_units" " WHERE status != 'decommissioned' ORDER BY code"
+            "SELECT * FROM uv_units WHERE status != 'decommissioned' ORDER BY code"
         )
     ]
     lamps_near: list[Row] = []

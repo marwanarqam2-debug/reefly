@@ -304,8 +304,7 @@ def trace_outbreak(
             "exposure_trace",
             "exposure_trace",
             code,
-            f"outbreak {outbreak['code']} window {window}d:"
-            f" {len(contacts)} contacts",
+            f"outbreak {outbreak['code']} window {window}d: {len(contacts)} contacts",
         )
     return get_trace(store, code)
 
@@ -423,19 +422,18 @@ def set_contact_status(
             raise ConflictError(f"trace {trace_code} is closed", code="trace_closed")
         specimen_code = validate_code(specimen_code, "specimen code")
         contact = store.one(
-            "SELECT * FROM exposure_contacts WHERE trace_id = ?"
-            " AND specimen_code = ?",
+            "SELECT * FROM exposure_contacts WHERE trace_id = ? AND specimen_code = ?",
             (trace["id"], specimen_code),
         )
         if contact is None:
             raise NotFoundError(
-                f"specimen {specimen_code} is not a contact in trace" f" {trace_code}",
+                f"specimen {specimen_code} is not a contact in trace {trace_code}",
                 code="contact_not_found",
             )
         current = str(contact["status"])
         if status not in CONTACT_TRANSITIONS[current]:
             raise ConflictError(
-                f"contact {specimen_code} is {current} and cannot" f" become {status}",
+                f"contact {specimen_code} is {current} and cannot become {status}",
                 code="invalid_transition",
             )
         if status == "cleared" and day < str(contact["watch_until"]):
@@ -554,8 +552,7 @@ def _confirm_contact(
         "create",
         "outbreak",
         code,
-        f"{outbreak['threat_code']} suspected in {tank_code}"
-        f" via trace {trace['code']}",
+        f"{outbreak['threat_code']} suspected in {tank_code} via trace {trace['code']}",
     )
     return code
 

@@ -722,7 +722,7 @@ def complete_action(
             "hygiene_action_completed",
             "water_outlet",
             str(row["outlet_code"]),
-            f"{row['kind']} completed by {completed_by}:" f" {evidence}",
+            f"{row['kind']} completed by {completed_by}: {evidence}",
         )
     rows = list_actions(store)
     return next(r for r in rows if int(r["id"]) == action_id)
@@ -837,7 +837,7 @@ def record_risk_assessment(
             "hygiene_assessment",
             "hygiene_area",
             area,
-            f"{risk_rating} risk assessed by {assessor};" f" review by {next_review}",
+            f"{risk_rating} risk assessed by {assessor}; review by {next_review}",
         )
     row = store.one("SELECT * FROM hygiene_assessments WHERE code = ?", (code,))
     return dict(row) if row else {}
@@ -854,7 +854,7 @@ def list_assessments(
         )
     else:
         rows = store.all(
-            "SELECT * FROM hygiene_assessments" " ORDER BY next_review_on, code"
+            "SELECT * FROM hygiene_assessments ORDER BY next_review_on, code"
         )
     day = as_of or today_iso()
     result: list[Row] = []

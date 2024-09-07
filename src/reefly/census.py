@@ -179,7 +179,7 @@ def create_session(
         tank = tanks.get_tank(store, tank_code)
         if tank["status"] == "decommissioned":
             raise ConflictError(
-                f"tank {tank['code']} is decommissioned; there is nothing" " to count",
+                f"tank {tank['code']} is decommissioned; there is nothing to count",
                 code="tank_decommissioned",
             )
         counter = keepers.require_active_keeper(store, counter_code, "count animals")
@@ -301,8 +301,7 @@ def _line_for(
         )
     elif specimen_code is not None:
         row = store.one(
-            "SELECT * FROM census_lines WHERE session_code = ?"
-            " AND specimen_code = ?",
+            "SELECT * FROM census_lines WHERE session_code = ? AND specimen_code = ?",
             (session_code, validate_code(specimen_code, "specimen code")),
         )
     else:
@@ -607,7 +606,7 @@ def resolve_line(
         line = _line_for(store, str(session["code"]), specimen_code, line_id)
         if line["status"] != "variance":
             raise ConflictError(
-                f"line is {line['status']}; only a variance needs" " resolution",
+                f"line is {line['status']}; only a variance needs resolution",
                 code="line_not_variance",
             )
         enriched = next(
@@ -650,7 +649,7 @@ def resolve_line(
             )
         if resolution == "unrecorded-birth" and variance <= 0:
             raise ConflictError(
-                "an unrecorded birth explains extra animals, not" " missing ones",
+                "an unrecorded birth explains extra animals, not missing ones",
                 code="resolution_mismatch",
             )
         if resolution in ("escape", "theft-suspected") and variance >= 0:
@@ -853,7 +852,7 @@ def _apply_adjustment(
                 (specimen["code"], expected - counted, day, note, actor, stamp),
             )
         conn.execute(
-            "UPDATE specimens SET quantity = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE specimens SET quantity = ?, updated_at = ? WHERE code = ?",
             (counted, stamp, specimen["code"]),
         )
     store.audit(
@@ -862,7 +861,7 @@ def _apply_adjustment(
         "adjust",
         "specimen",
         str(specimen["code"]),
-        f"census {session['code']}: {expected} -> {counted}" f" ({resolution})",
+        f"census {session['code']}: {expected} -> {counted} ({resolution})",
     )
     return 1, ""
 

@@ -395,8 +395,7 @@ def create_permit(
         ).fetchone()
         if clash:
             raise ConflictError(
-                f"{registration} already holds permit {clash['code']}"
-                " over that span",
+                f"{registration} already holds permit {clash['code']} over that span",
                 code="permit_overlap",
             )
         if conn.execute(
@@ -547,8 +546,7 @@ def park(
                 f"bay {bay['code']} is out of service", code="bay_out_of_service"
             )
         if conn.execute(
-            "SELECT id FROM parking_sessions WHERE bay_code = ?"
-            " AND status = 'parked'",
+            "SELECT id FROM parking_sessions WHERE bay_code = ? AND status = 'parked'",
             (bay["code"],),
         ).fetchone():
             raise ConflictError(
@@ -688,7 +686,7 @@ def list_sessions(
         )
     else:
         rows = store.all(
-            "SELECT * FROM parking_sessions" " ORDER BY parked_on, parked_minutes, id"
+            "SELECT * FROM parking_sessions ORDER BY parked_on, parked_minutes, id"
         )
     return [_decorate_session(row, as_of=as_of, at=at) for row in rows]
 
@@ -923,7 +921,7 @@ def create_coach_booking(
         ).fetchone()
         if booked and int(booked["n"]) >= capacity:
             raise ConflictError(
-                f"coach capacity for {day} is {capacity} and already" " fully booked",
+                f"coach capacity for {day} is {capacity} and already fully booked",
                 code="coach_capacity_full",
             )
         if conn.execute(
@@ -1017,7 +1015,7 @@ def set_coach_booking_status(
             bay = _bay_row(store, str(session["bay_code"]))
             if bay["kind"] != "coach" or session["vehicle_kind"] != "coach":
                 raise ConflictError(
-                    "an arriving coach links to a coach session in a" " coach bay",
+                    "an arriving coach links to a coach session in a coach bay",
                     code="coach_session_required",
                 )
         conn.execute(
@@ -1065,7 +1063,7 @@ def record_incident(
         }.get(kind)
         if expected and bay["kind"] != expected:
             raise ValidationError(
-                f"{kind} happens on a {expected} bay, not a" f" {bay['kind']} bay",
+                f"{kind} happens on a {expected} bay, not a {bay['kind']} bay",
                 code="incident_bay_mismatch",
             )
         # Repeat misuse by the same vehicle escalates the count.
@@ -1120,8 +1118,7 @@ def get_incident(store: Store, incident_id: int) -> Row:
 def list_incidents(store: Store, *, status: str | None = None) -> list[Row]:
     if status is not None:
         rows = store.all(
-            "SELECT * FROM parking_incidents WHERE status = ?"
-            " ORDER BY observed_on, id",
+            "SELECT * FROM parking_incidents WHERE status = ? ORDER BY observed_on, id",
             (validate_choice(status, INCIDENT_STATUSES, "status"),),
         )
     else:

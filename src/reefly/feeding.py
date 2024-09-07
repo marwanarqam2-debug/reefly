@@ -98,8 +98,7 @@ def _parse_fasting(value: str | None) -> str:
         name = part.strip().lower()
         if name not in WEEKDAY_NAMES:
             raise ValidationError(
-                f"fasting weekday {part!r} is not one of"
-                f" {', '.join(WEEKDAY_NAMES)}",
+                f"fasting weekday {part!r} is not one of {', '.join(WEEKDAY_NAMES)}",
                 code="invalid_fasting_weekday",
             )
         days.add(WEEKDAY_NAMES.index(name))
@@ -227,10 +226,10 @@ def _lot_rows(
     conn: sqlite3.Connection, feed_code: str, *, usable_on: str | None
 ) -> list[Row]:
     """Lots in consumption order: earliest expiry first, no-expiry last."""
-    sql = "SELECT * FROM feed_lots WHERE feed_code = ?" " AND remaining_grams > 0"
+    sql = "SELECT * FROM feed_lots WHERE feed_code = ? AND remaining_grams > 0"
     params: list[object] = [feed_code]
     if usable_on is not None:
-        sql += " AND status = 'active'" " AND (expires_on IS NULL OR expires_on >= ?)"
+        sql += " AND status = 'active' AND (expires_on IS NULL OR expires_on >= ?)"
         params.append(usable_on)
     sql += " ORDER BY expires_on IS NULL, expires_on, received_on, id"
     return [dict(r) for r in conn.execute(sql, tuple(params)).fetchall()]
@@ -411,7 +410,7 @@ def restock_feed(
             # Deterministic generated code: first free suffix that day.
             n = 1
             while conn.execute(
-                "SELECT 1 FROM feed_lots WHERE feed_code = ?" " AND lot_code = ?",
+                "SELECT 1 FROM feed_lots WHERE feed_code = ? AND lot_code = ?",
                 (feed["code"], f"LOT-{received}-{n}"),
             ).fetchone():
                 n += 1
@@ -543,7 +542,7 @@ def create_plan(
             specimen = get_specimen(store, specimen_code)
             if specimen["tank_code"] != tank["code"]:
                 raise ConflictError(
-                    f"specimen {specimen['code']} does not live in" f" {tank['code']}",
+                    f"specimen {specimen['code']} does not live in {tank['code']}",
                     code="specimen_not_in_tank",
                 )
             if specimen["status"] not in ("resident", "quarantine"):
@@ -593,8 +592,7 @@ def create_plan(
             "plan_create",
             "tank",
             str(tank["code"]),
-            f"plan #{plan_id}: {ration_grams:g}g {feed['code']}"
-            f" every {interval_days}d",
+            f"plan #{plan_id}: {ration_grams:g}g {feed['code']} every {interval_days}d",
         )
     return _plan_row(store, plan_id)
 

@@ -686,8 +686,7 @@ def start_fallow(
         ).fetchone():
             raise ConflictError(f"fallow {code} already exists", code="fallow_exists")
         active = conn.execute(
-            "SELECT code FROM fallow_periods WHERE tank_code = ?"
-            " AND status = 'active'",
+            "SELECT code FROM fallow_periods WHERE tank_code = ? AND status = 'active'",
             (tank["code"],),
         ).fetchone()
         if active:

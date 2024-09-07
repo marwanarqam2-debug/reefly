@@ -158,8 +158,7 @@ def _disturbance_blockers(store: Store, tank_code: str) -> list[str]:
     """Why aquascape disturbance in this tank is currently unsafe."""
     blockers: list[str] = []
     quarantined = store.scalar(
-        "SELECT COUNT(*) FROM specimens"
-        " WHERE tank_code = ? AND status = 'quarantine'",
+        "SELECT COUNT(*) FROM specimens WHERE tank_code = ? AND status = 'quarantine'",
         (tank_code,),
     )
     observing = store.scalar(
@@ -511,7 +510,7 @@ def remove_feature(
         )
         if day < str(feature["installed_on"]):
             raise ValidationError(
-                f"removal {day} is before installation" f" {feature['installed_on']}",
+                f"removal {day} is before installation {feature['installed_on']}",
                 code="date_order",
             )
     with store.mutate(actor) as conn:
@@ -581,7 +580,7 @@ def inspect_feature(
     day = date_or_today(on, "on")
     if day < str(feature["installed_on"]):
         raise ValidationError(
-            f"inspection {day} is before installation" f" {feature['installed_on']}",
+            f"inspection {day} is before installation {feature['installed_on']}",
             code="date_order",
         )
     derived = _derived_action(stability, condition, algae, cover)
@@ -726,7 +725,7 @@ def schedule_work(
         )
     if kind == "gravel-vacuum" and feature["kind"] != "substrate-bed":
         raise ConflictError(
-            "gravel-vacuum applies to a substrate bed, not" f" {feature['kind']}",
+            f"gravel-vacuum applies to a substrate bed, not {feature['kind']}",
             code="work_kind_mismatch",
         )
     _require_disturbance_clear(
@@ -916,7 +915,7 @@ def cancel_work(
     work = get_work(store, work_id)
     if work["status"] != "scheduled":
         raise ConflictError(
-            f"habitat work {work['id']} is {work['status']} and cannot" " be cancelled",
+            f"habitat work {work['id']} is {work['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=300)

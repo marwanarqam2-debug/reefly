@@ -419,8 +419,7 @@ def record_reading(
         else:
             if day <= str(previous["read_on"]):
                 raise ValidationError(
-                    f"read_on {day} must follow the last reading"
-                    f" {previous['read_on']}",
+                    f"read_on {day} must follow the last reading {previous['read_on']}",
                     code="date_order",
                 )
             period_start = str(previous["read_on"])
@@ -502,7 +501,7 @@ def record_reading(
 def list_readings(store: Store, array_code: str) -> list[Row]:
     array = _array_row(store, array_code)
     return store.all(
-        "SELECT * FROM solar_readings WHERE array_code = ?" " ORDER BY read_on, id",
+        "SELECT * FROM solar_readings WHERE array_code = ? ORDER BY read_on, id",
         (array["code"],),
     )
 

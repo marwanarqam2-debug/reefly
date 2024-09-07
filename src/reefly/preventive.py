@@ -240,7 +240,7 @@ def set_protocol_status(
             )
         if status not in PROTOCOL_TRANSITIONS[current]:
             raise ConflictError(
-                f"protocol cannot go from {current} to {status};" " retired is final",
+                f"protocol cannot go from {current} to {status}; retired is final",
                 code="invalid_transition",
             )
         cancelled = 0
@@ -258,8 +258,7 @@ def set_protocol_status(
             )
             cancelled = cursor.rowcount
         conn.execute(
-            "UPDATE preventive_protocols SET status = ?, updated_at = ?"
-            " WHERE id = ?",
+            "UPDATE preventive_protocols SET status = ?, updated_at = ? WHERE id = ?",
             (status, now_iso(), protocol["id"]),
         )
         store.audit(
@@ -498,12 +497,12 @@ def complete_task(
         health_check_id: int | None = None
         if condition is not None:
             last = store.scalar(
-                "SELECT MAX(checked_on) FROM health_checks" " WHERE specimen_code = ?",
+                "SELECT MAX(checked_on) FROM health_checks WHERE specimen_code = ?",
                 (specimen["code"],),
             )
             if last and day < str(last):
                 raise ValidationError(
-                    f"completion {day} is before the last health check" f" {last}",
+                    f"completion {day} is before the last health check {last}",
                     code="date_before_last",
                 )
             cursor = conn.execute(
@@ -596,8 +595,7 @@ def defer_task(
             "preventive_defer",
             "preventive_task",
             str(task_id),
-            f"{task['protocol_code']} for {task['specimen_code']}"
-            f" to {until}: {reason}",
+            f"{task['protocol_code']} for {task['specimen_code']} to {until}: {reason}",
         )
     return _task_row(store, task_id)
 
@@ -616,8 +614,7 @@ def skip_task(
         task = _task_row(store, task_id)
         if task["status"] not in OPEN_TASK_STATUSES:
             raise ConflictError(
-                f"task {task_id} is {task['status']}; only an open task"
-                " can be skipped",
+                f"task {task_id} is {task['status']}; only an open task can be skipped",
                 code="task_not_open",
             )
         conn.execute(

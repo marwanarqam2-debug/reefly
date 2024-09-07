@@ -251,8 +251,7 @@ def get_equipment(store: Store, code: str, *, as_of: str | None = None) -> Row:
     day = date_or_today(as_of, "as_of")
     equipment = _enrich_equipment(store, _equipment_row(store, code), day)
     equipment["loans"] = store.all(
-        "SELECT * FROM access_loans WHERE equipment_code = ?"
-        " ORDER BY loaned_on, code",
+        "SELECT * FROM access_loans WHERE equipment_code = ? ORDER BY loaned_on, code",
         (equipment["code"],),
     )
     return equipment
@@ -311,7 +310,7 @@ def set_equipment_status(
         )
     if current in ("lost", "retired"):
         raise ConflictError(
-            f"equipment {equipment['code']} is {current} and cannot" " change status",
+            f"equipment {equipment['code']} is {current} and cannot change status",
             code="invalid_transition",
         )
     if status == current:
@@ -504,7 +503,7 @@ def return_loan(
     day = date_or_today(on, "on")
     if loan["status"] != "active":
         raise ConflictError(
-            f"loan {loan['code']} is {loan['status']} and cannot be" " returned again",
+            f"loan {loan['code']} is {loan['status']} and cannot be returned again",
             code="invalid_transition",
         )
     if day < str(loan["loaned_on"]):

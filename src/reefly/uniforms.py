@@ -292,7 +292,7 @@ def issue_garment(
         garment = _garment_row(store, garment_code)
         if garment["status"] != "in-stock":
             raise ConflictError(
-                f"garment {garment['code']} is {garment['status']}," " not in stock",
+                f"garment {garment['code']} is {garment['status']}, not in stock",
                 code="garment_not_in_stock",
             )
         keeper_code = validate_code(keeper_code, "keeper code")
@@ -342,7 +342,7 @@ def issue_garment(
         )
         issue_id = int(cursor.lastrowid or 0)
         conn.execute(
-            "UPDATE garments SET status = 'issued', updated_at = ?" " WHERE code = ?",
+            "UPDATE garments SET status = 'issued', updated_at = ? WHERE code = ?",
             (now_iso(), garment["code"]),
         )
         store.audit(
@@ -498,7 +498,7 @@ def launder(
         garment = _garment_row(store, garment_code)
         if garment["status"] != "laundry":
             raise ConflictError(
-                f"garment {garment['code']} is {garment['status']}," " not in laundry",
+                f"garment {garment['code']} is {garment['status']}, not in laundry",
                 code="garment_not_in_laundry",
             )
         garment_type = _type_row(store, str(garment["type_code"]))

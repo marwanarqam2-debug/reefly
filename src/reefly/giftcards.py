@@ -332,8 +332,7 @@ def reload_card(
             )
         if card["status"] not in ("active", "exhausted"):
             raise ConflictError(
-                f"gift card {card['code']} is {card['status']};"
-                " it cannot be reloaded",
+                f"gift card {card['code']} is {card['status']}; it cannot be reloaded",
                 code="card_not_active",
             )
         if day > str(card["expires_on"]):
@@ -343,8 +342,7 @@ def reload_card(
             )
         if int(card["balance_cents"]) + amount_cents > MAX_BALANCE_CENTS:
             raise ValidationError(
-                f"reload would take the balance past"
-                f" {format_money(MAX_BALANCE_CENTS)}",
+                f"reload would take the balance past {format_money(MAX_BALANCE_CENTS)}",
                 code="balance_cap",
             )
         _set_status(conn, str(card["code"]), "active")
@@ -473,7 +471,7 @@ def return_credit(
         card = _card_row(store, code)
         if card["status"] not in ("active", "exhausted"):
             raise ConflictError(
-                f"gift card {card['code']} is {card['status']};" " it takes no credit",
+                f"gift card {card['code']} is {card['status']}; it takes no credit",
                 code="card_not_active",
             )
         if day > str(card["expires_on"]):
@@ -533,7 +531,7 @@ def refund_to_purchaser(
             )
         if card["status"] != "active":
             raise ConflictError(
-                f"gift card {card['code']} is {card['status']};" " it cannot refund",
+                f"gift card {card['code']} is {card['status']}; it cannot refund",
                 code="card_not_active",
             )
         if not card["purchaser_email"]:
@@ -643,8 +641,7 @@ def replace_card(
         card = _card_row(store, code)
         if card["status"] not in ("active", "frozen"):
             raise ConflictError(
-                f"gift card {card['code']} is {card['status']};"
-                " it cannot be replaced",
+                f"gift card {card['code']} is {card['status']}; it cannot be replaced",
                 code="card_not_replaceable",
             )
         if conn.execute(
@@ -751,8 +748,7 @@ def reactivate_card(
         grace_end = add_days(str(card["expires_on"]), REACTIVATION_GRACE_DAYS)
         if day > grace_end:
             raise ConflictError(
-                f"the {REACTIVATION_GRACE_DAYS}-day grace window closed"
-                f" on {grace_end}",
+                f"the {REACTIVATION_GRACE_DAYS}-day grace window closed on {grace_end}",
                 code="grace_closed",
             )
         swept = -int(

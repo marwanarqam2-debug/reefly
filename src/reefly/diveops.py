@@ -251,7 +251,7 @@ def set_cylinder_status(
             )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE dive_cylinders SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE dive_cylinders SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), cylinder["code"]),
         )
         store.audit(
@@ -281,8 +281,7 @@ def record_inspection(
     column = "last_visual_on" if kind == "visual" else "last_hydro_on"
     if day < str(cylinder[column]):
         raise ValidationError(
-            f"{kind} inspection {day} is before the last recorded"
-            f" {cylinder[column]}",
+            f"{kind} inspection {day} is before the last recorded {cylinder[column]}",
             code="date_order",
         )
     with store.mutate(actor) as conn:
@@ -346,7 +345,7 @@ def _enrich_plan(store: Store, plan: Row) -> Row:
     plan["checklist_complete"] = done >= set(CHECKLIST)
     plan["checklist_missing"] = [item for item in CHECKLIST if item not in done]
     plan["cylinders"] = store.all(
-        "SELECT * FROM dive_cylinder_use WHERE plan_code = ?" " ORDER BY keeper_code",
+        "SELECT * FROM dive_cylinder_use WHERE plan_code = ? ORDER BY keeper_code",
         (plan["code"],),
     )
     plan["start_time"] = format_minutes(int(plan["start_minute"]))
@@ -481,8 +480,7 @@ def _check_member_eligible(keeper: Row, role: str, planned_on: str) -> None:
         return
     if keeper["dive_cert_level"] == "none":
         raise ConflictError(
-            f"keeper {keeper['code']} holds no dive certification"
-            f" and cannot be {role}",
+            f"keeper {keeper['code']} holds no dive certification and cannot be {role}",
             code="no_dive_cert",
         )
     expires = keeper["dive_cert_expires_on"]
@@ -568,11 +566,11 @@ def remove_team_member(
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "DELETE FROM dive_cylinder_use WHERE plan_code = ?" " AND keeper_code = ?",
+            "DELETE FROM dive_cylinder_use WHERE plan_code = ? AND keeper_code = ?",
             (plan["code"], keeper_code),
         )
         conn.execute(
-            "DELETE FROM dive_team_members WHERE plan_code = ?" " AND keeper_code = ?",
+            "DELETE FROM dive_team_members WHERE plan_code = ? AND keeper_code = ?",
             (plan["code"], keeper_code),
         )
         store.audit(
@@ -618,8 +616,7 @@ def record_check(
     day = date_or_today(on, "on")
     if day > str(plan["planned_on"]):
         raise ValidationError(
-            f"checklist item signed {day}, after the planned dive"
-            f" {plan['planned_on']}",
+            f"checklist item signed {day}, after the planned dive {plan['planned_on']}",
             code="date_order",
         )
     notes = optional_text(notes, "notes", max_len=300)
@@ -676,7 +673,7 @@ def assign_cylinder(
         )
     keeper_code = validate_code(keeper_code, "keeper code")
     member = store.one(
-        "SELECT role FROM dive_team_members WHERE plan_code = ?" " AND keeper_code = ?",
+        "SELECT role FROM dive_team_members WHERE plan_code = ? AND keeper_code = ?",
         (plan["code"], keeper_code),
     )
     if member is None or member["role"] not in IN_WATER_ROLES:
@@ -756,7 +753,7 @@ def record_end_pressure(
         )
     keeper_code = validate_code(keeper_code, "keeper code")
     use = store.one(
-        "SELECT * FROM dive_cylinder_use WHERE plan_code = ?" " AND keeper_code = ?",
+        "SELECT * FROM dive_cylinder_use WHERE plan_code = ? AND keeper_code = ?",
         (plan["code"], keeper_code),
     )
     if use is None:
@@ -834,7 +831,7 @@ def approve_plan(
         keeper = keepers.get_keeper(store, str(member["keeper_code"]))
         if keeper["status"] != "active":
             raise ConflictError(
-                f"keeper {keeper['code']} is {keeper['status']} and" " cannot dive",
+                f"keeper {keeper['code']} is {keeper['status']} and cannot dive",
                 code="keeper_not_active",
             )
         _check_member_eligible(keeper, str(member["role"]), str(plan["planned_on"]))
@@ -999,7 +996,7 @@ def complete_plan(
         and not findings
     ):
         raise ValidationError(
-            "the dive ran more than 30 minutes over plan;" " findings must explain why",
+            "the dive ran more than 30 minutes over plan; findings must explain why",
             code="findings_required",
         )
     with store.mutate(actor) as conn:
@@ -1063,7 +1060,7 @@ def cancel_plan(store: Store, actor: str, plan_code: str, *, reason: str) -> Row
     plan = _plan_row(store, plan_code)
     if plan["status"] not in ("draft", "approved"):
         raise ConflictError(
-            f"dive plan {plan['code']} is {plan['status']} and cannot" " be cancelled",
+            f"dive plan {plan['code']} is {plan['status']} and cannot be cancelled",
             code="invalid_transition",
         )
     reason = validate_text(reason, "reason", max_len=300)

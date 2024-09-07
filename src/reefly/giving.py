@@ -196,8 +196,7 @@ def donor_summary(store: Store, code: str) -> Row:
     donor["recognition_name"] = recognition_name(donor)
     donor["active_pledges"] = int(
         store.scalar(
-            "SELECT COUNT(*) FROM pledges WHERE donor_code = ?"
-            " AND status = 'active'",
+            "SELECT COUNT(*) FROM pledges WHERE donor_code = ? AND status = 'active'",
             (donor["code"],),
         )
     )
@@ -411,8 +410,7 @@ def _insert_donation(
         "donation",
         "donation",
         receipt,
-        f"{kind} {format_money(amount_cents)} from "
-        f"{donor_code or 'anonymous walk-up'}",
+        f"{kind} {format_money(amount_cents)} from {donor_code or 'anonymous walk-up'}",
     )
     return donation_id
 
@@ -681,8 +679,7 @@ def create_pledge(
             "create",
             "pledge",
             str(pledge_id),
-            f"{donor['code']} {format_money(total_cents)} "
-            f"{frequency} from {starts}",
+            f"{donor['code']} {format_money(total_cents)} {frequency} from {starts}",
         )
     result = get_pledge(store, pledge_id)
     result["schedule"] = pledge_schedule(result)
@@ -740,8 +737,7 @@ def pay_pledge_instalment(
         )
         if amount_cents == remaining:
             conn.execute(
-                "UPDATE pledges SET status = 'completed', updated_at = ?"
-                " WHERE id = ?",
+                "UPDATE pledges SET status = 'completed', updated_at = ? WHERE id = ?",
                 (now_iso(), pledge_id),
             )
             store.audit(
@@ -962,7 +958,7 @@ def create_sponsorship(
             "create",
             "sponsorship",
             str(sponsorship_id),
-            f"{donor['code']} {format_money(monthly_cents)}/month " f"{starts}..{ends}",
+            f"{donor['code']} {format_money(monthly_cents)}/month {starts}..{ends}",
         )
     return get_sponsorship(store, sponsorship_id)
 
@@ -983,8 +979,7 @@ def pay_sponsorship(
         sponsorship = get_sponsorship(store, sponsorship_id)
         if sponsorship["status"] != "active":
             raise ConflictError(
-                f"sponsorship {sponsorship_id} is {sponsorship['status']}, "
-                "not active",
+                f"sponsorship {sponsorship_id} is {sponsorship['status']}, not active",
                 code="invalid_transition",
             )
         next_due = add_months(str(sponsorship["next_due_on"]), months)
@@ -1094,12 +1089,11 @@ def cancel_sponsorship(
         sponsorship = get_sponsorship(store, sponsorship_id)
         if sponsorship["status"] in ("cancelled", "completed"):
             raise ConflictError(
-                f"sponsorship {sponsorship_id} is already " f"{sponsorship['status']}",
+                f"sponsorship {sponsorship_id} is already {sponsorship['status']}",
                 code="invalid_transition",
             )
         conn.execute(
-            "UPDATE sponsorships SET status = 'cancelled', updated_at = ?"
-            " WHERE id = ?",
+            "UPDATE sponsorships SET status = 'cancelled', updated_at = ? WHERE id = ?",
             (now_iso(), sponsorship_id),
         )
         store.audit(conn, actor, "cancel", "sponsorship", str(sponsorship_id), reason)

@@ -207,7 +207,7 @@ def set_source_status(
                 f"water source {code} is already {status}", code="no_change"
             )
         conn.execute(
-            "UPDATE water_sources SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE water_sources SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), source["code"]),
         )
         store.audit(
@@ -315,7 +315,7 @@ def set_storage_status(
                 code="storage_occupied",
             )
         conn.execute(
-            "UPDATE seawater_storage SET status = ?, updated_at = ?" " WHERE code = ?",
+            "UPDATE seawater_storage SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), storage["code"]),
         )
         store.audit(
@@ -545,12 +545,12 @@ def adjust_batch(
         batch = _raw_batch(store, code)
         if batch["status"] not in ("mixing", "qc-pending", "quarantined"):
             raise ConflictError(
-                f"batch {code} is {batch['status']} and can no longer" " be adjusted",
+                f"batch {code} is {batch['status']} and can no longer be adjusted",
                 code="batch_not_adjustable",
             )
         if kind == "salt" and batch["kind"] not in _SALTED_KINDS:
             raise ConflictError(
-                f"adding salt to a {batch['kind']} batch defeats its" " purpose",
+                f"adding salt to a {batch['kind']} batch defeats its purpose",
                 code="adjustment_not_applicable",
             )
         if kind == "water":
@@ -593,7 +593,7 @@ def adjust_batch(
             f"adjust-{kind}",
             "seawater_batch",
             code,
-            f"+{amount:g} {'kg salt' if kind == 'salt' else 'L water'}:" f" {reason}",
+            f"+{amount:g} {'kg salt' if kind == 'salt' else 'L water'}: {reason}",
         )
     return get_batch(store, code)
 
@@ -601,8 +601,7 @@ def adjust_batch(
 def list_adjustments(store: Store, code: str) -> list[Row]:
     batch = _raw_batch(store, code)
     return store.all(
-        "SELECT * FROM batch_adjustments WHERE batch_code = ?"
-        " ORDER BY adjusted_on, id",
+        "SELECT * FROM batch_adjustments WHERE batch_code = ? ORDER BY adjusted_on, id",
         (batch["code"],),
     )
 
@@ -666,8 +665,7 @@ def evaluate_qc(batch: Row, readings: dict[str, float]) -> list[str]:
             )
         if "calcium" in readings and not 380.0 <= readings["calcium"] <= 480.0:
             failures.append(
-                f"calcium {readings['calcium']:g} mg/L is outside the"
-                " 380-480 reef band"
+                f"calcium {readings['calcium']:g} mg/L is outside the 380-480 reef band"
             )
     return failures
 
@@ -754,7 +752,7 @@ def record_qc(
 def list_qc(store: Store, code: str) -> list[Row]:
     batch = _raw_batch(store, code)
     return store.all(
-        "SELECT * FROM batch_qc_tests WHERE batch_code = ?" " ORDER BY tested_on, id",
+        "SELECT * FROM batch_qc_tests WHERE batch_code = ? ORDER BY tested_on, id",
         (batch["code"],),
     )
 
@@ -765,7 +763,7 @@ def release_batch(store: Store, actor: str, code: str, *, on: str | None = None)
         batch = _raw_batch(store, code)
         if batch["status"] not in ("qc-pending", "quarantined"):
             raise ConflictError(
-                f"batch {code} is {batch['status']} and cannot be" " released",
+                f"batch {code} is {batch['status']} and cannot be released",
                 code="batch_not_releasable",
             )
         if day > str(batch["expires_on"]):
@@ -788,7 +786,7 @@ def release_batch(store: Store, actor: str, code: str, *, on: str | None = None)
             )
         if latest["outcome"] != "pass":
             raise ConflictError(
-                f"batch {code}'s latest QC failed:" f" {latest['failures']}",
+                f"batch {code}'s latest QC failed: {latest['failures']}",
                 code="qc_failed",
             )
         age = days_between(str(latest["tested_on"]), day)
@@ -823,7 +821,7 @@ def quarantine_batch(store: Store, actor: str, code: str, *, reason: str) -> Row
         batch = _raw_batch(store, code)
         if batch["status"] not in ("mixing", "qc-pending", "released"):
             raise ConflictError(
-                f"batch {code} is {batch['status']} and cannot be" " quarantined",
+                f"batch {code} is {batch['status']} and cannot be quarantined",
                 code="invalid_batch_transition",
             )
         conn.execute(
@@ -1060,7 +1058,7 @@ def recall_batch(
         batch = _raw_batch(store, code)
         if batch["status"] in ("recalled", "discarded", "exhausted"):
             raise ConflictError(
-                f"batch {code} is {batch['status']} and cannot be" " recalled",
+                f"batch {code} is {batch['status']} and cannot be recalled",
                 code="invalid_batch_transition",
             )
         conn.execute(
@@ -1069,7 +1067,7 @@ def recall_batch(
             (reason, now_iso(), code),
         )
         cursor = conn.execute(
-            "UPDATE batch_allocations SET recall_flagged = 1" " WHERE batch_code = ?",
+            "UPDATE batch_allocations SET recall_flagged = 1 WHERE batch_code = ?",
             (code,),
         )
         flagged = cursor.rowcount

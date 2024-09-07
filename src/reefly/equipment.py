@@ -150,7 +150,7 @@ def _close_outage(conn: object, store: Store, actor: str, unit: Row, on: str) ->
         return
     restored = max(on, str(outage["went_down_on"]))
     conn.execute(  # type: ignore[attr-defined]
-        "UPDATE equipment_outages SET restored_on = ?, updated_at = ?" " WHERE id = ?",
+        "UPDATE equipment_outages SET restored_on = ?, updated_at = ? WHERE id = ?",
         (restored, now_iso(), outage["id"]),
     )
     days = (

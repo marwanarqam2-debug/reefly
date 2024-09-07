@@ -696,7 +696,7 @@ def escalate_overdue(
                 conn,
                 actor,
                 alert,
-                reason=f"{breach} deadline {due} breached" f" ({alert['severity']})",
+                reason=f"{breach} deadline {due} breached ({alert['severity']})",
                 on=reference,
             ):
                 escalated.append(_get_alert(store, int(alert["id"])))

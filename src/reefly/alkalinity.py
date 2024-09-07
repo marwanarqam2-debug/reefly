@@ -451,8 +451,7 @@ def set_status(
             },
         )
         conn.execute(
-            "UPDATE alkalinity_systems SET status = ?, updated_at = ?"
-            " WHERE code = ?",
+            "UPDATE alkalinity_systems SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), system["code"]),
         )
         store.audit(
@@ -573,7 +572,7 @@ def record_reading(
             )
         if day < str(system["installed_on"]):
             raise ValidationError(
-                f"read_on {day} predates installation" f" on {system['installed_on']}",
+                f"read_on {day} predates installation on {system['installed_on']}",
                 code="date_before_installed",
             )
         tank = _tank_row(store, str(system["tank_code"]))
@@ -806,8 +805,7 @@ def _try_recover(
     reading_id: int,
 ) -> None:
     incident = store.one(
-        "SELECT * FROM alkalinity_incidents WHERE system_code = ?"
-        " AND status = 'open'",
+        "SELECT * FROM alkalinity_incidents WHERE system_code = ? AND status = 'open'",
         (system["code"],),
     )
     if incident is None:
@@ -826,8 +824,7 @@ def _try_recover(
         "UPDATE alkalinity_incidents SET status = 'closed',"
         " resolution = ?, resolved_on = ?, updated_at = ? WHERE id = ?",
         (
-            f"corrective event {evidence['id']} followed by fit"
-            f" reading {reading_id}",
+            f"corrective event {evidence['id']} followed by fit reading {reading_id}",
             on,
             now_iso(),
             incident["id"],
@@ -861,7 +858,7 @@ def list_readings(
             (validate_code(system_code, "system code"), limit),
         )
     return store.all(
-        "SELECT * FROM alkalinity_readings" " ORDER BY read_on DESC, id DESC LIMIT ?",
+        "SELECT * FROM alkalinity_readings ORDER BY read_on DESC, id DESC LIMIT ?",
         (limit,),
     )
 
@@ -919,7 +916,7 @@ def _record_event(
             )
         if day < str(system["installed_on"]):
             raise ValidationError(
-                f"event_on {day} predates installation" f" on {system['installed_on']}",
+                f"event_on {day} predates installation on {system['installed_on']}",
                 code="date_before_installed",
             )
         level_before = float(system["consumable_level"])
@@ -1310,7 +1307,7 @@ def alkalinity_report(store: Store, *, as_of: str | None = None) -> Row:
         "verdicts_30d": {str(v["verdict"]): int(v["n"]) for v in verdicts},
         "open_incidents": int(
             store.scalar(
-                "SELECT COUNT(*) FROM alkalinity_incidents" " WHERE status = 'open'"
+                "SELECT COUNT(*) FROM alkalinity_incidents WHERE status = 'open'"
             )
             or 0
         ),

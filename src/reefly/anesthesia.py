@@ -304,7 +304,7 @@ def plan_event(
             "anesthesia_plan",
             "anesthesia_event",
             str(event_id),
-            f"{agent} {total_dose_mg:g} mg for {specimen['code']}" f" ({purpose})",
+            f"{agent} {total_dose_mg:g} mg for {specimen['code']} ({purpose})",
         )
     return get_event(store, event_id)
 
@@ -677,7 +677,7 @@ def complete_event(
             )
         if event["started_on"] and day < str(event["started_on"]):
             raise ValidationError(
-                f"completed {day} before induction" f" {event['started_on']}",
+                f"completed {day} before induction {event['started_on']}",
                 code="completed_before_started",
             )
         conn.execute(

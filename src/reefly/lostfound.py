@@ -381,7 +381,7 @@ def get_report(store: Store, code: str) -> Row:
 def list_reports(store: Store, *, status: str | None = None) -> list[Row]:
     if status is not None:
         rows = store.all(
-            "SELECT * FROM lost_reports WHERE status = ?" " ORDER BY lost_on, code",
+            "SELECT * FROM lost_reports WHERE status = ? ORDER BY lost_on, code",
             (validate_choice(status, REPORT_STATUSES, "status"),),
         )
     else:
@@ -424,8 +424,7 @@ def link_match(store: Store, actor: str, report_code: str, *, item_code: str) ->
             )
         if item["category"] != report["category"]:
             raise ValidationError(
-                f"a {report['category']} report cannot match a"
-                f" {item['category']} item",
+                f"a {report['category']} report cannot match a {item['category']} item",
                 code="category_mismatch",
             )
         if str(item["found_on"]) < str(report["lost_on"]):
@@ -440,7 +439,7 @@ def link_match(store: Store, actor: str, report_code: str, *, item_code: str) ->
         ).fetchone()
         if other:
             raise ConflictError(
-                f"item {item['code']} is already matched to report" f" {other['code']}",
+                f"item {item['code']} is already matched to report {other['code']}",
                 code="item_already_matched",
             )
         conn.execute(
@@ -454,7 +453,7 @@ def link_match(store: Store, actor: str, report_code: str, *, item_code: str) ->
             "lost_matched",
             "lost_report",
             str(report["code"]),
-            f"matched to item {item['code']}" f" (score {match_score(report, item)})",
+            f"matched to item {item['code']} (score {match_score(report, item)})",
         )
     return get_report(store, report_code)
 
@@ -533,7 +532,7 @@ def claim_item(
         item = _item_row(store, item_code)
         if item["status"] != "stored":
             raise ConflictError(
-                f"item {item['code']} is {item['status']}; it cannot" " be claimed",
+                f"item {item['code']} is {item['status']}; it cannot be claimed",
                 code="item_not_stored",
             )
         if day < str(item["found_on"]):
@@ -606,7 +605,7 @@ def claim_item(
             f"item_claim_{outcome}",
             "found_item",
             str(item["code"]),
-            f"claim by {claimant_name} {outcome}" f" (proof: {proof_kind})",
+            f"claim by {claimant_name} {outcome} (proof: {proof_kind})",
         )
     row = store.one("SELECT * FROM item_claims WHERE id = ?", (claim_id,))
     result = dict(row) if row else {}
@@ -617,7 +616,7 @@ def claim_item(
 def list_claims(store: Store, *, item_code: str | None = None) -> list[Row]:
     if item_code is not None:
         return store.all(
-            "SELECT * FROM item_claims WHERE item_code = ?" " ORDER BY claimed_on, id",
+            "SELECT * FROM item_claims WHERE item_code = ? ORDER BY claimed_on, id",
             (validate_code(item_code, "item code"),),
         )
     return store.all("SELECT * FROM item_claims ORDER BY claimed_on DESC, id DESC")
@@ -787,9 +786,7 @@ def lostfound_report(store: Store, *, as_of: str | None = None) -> Row:
         "median_days_to_claim": median(claim_days),
         "stored_value_cents": held_value,
         "claims_refused": int(
-            store.scalar(
-                "SELECT COUNT(*) FROM item_claims" " WHERE outcome = 'refused'"
-            )
+            store.scalar("SELECT COUNT(*) FROM item_claims WHERE outcome = 'refused'")
             or 0
         ),
     }

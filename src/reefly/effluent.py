@@ -693,8 +693,7 @@ def advance_batch(
     manifest = manifest_ref if manifest_ref is not None else batch["manifest_ref"]
     if next_status == "collected" and batch["kind"] in MANIFEST_KINDS and not manifest:
         raise ValidationError(
-            f"{batch['kind']} waste cannot be collected without a manifest"
-            " reference",
+            f"{batch['kind']} waste cannot be collected without a manifest reference",
             code="manifest_required",
         )
     contractor_name = contractor if contractor is not None else batch["contractor"]

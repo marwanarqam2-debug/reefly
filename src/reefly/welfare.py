@@ -603,8 +603,7 @@ def assess_welfare(
                 (
                     assessment_id,
                     specimen["code"],
-                    f"Improve {domain.replace('_', ' ')}"
-                    f" (scored {scores[domain]}/5)",
+                    f"Improve {domain.replace('_', ' ')} (scored {scores[domain]}/5)",
                     action_owner.strip(),
                     add_days(assessed_on, ACTION_DUE_DAYS),
                     now_iso(),
@@ -1018,8 +1017,7 @@ def _enrich_profile(store: Store, profile: Row) -> Row:
     }
     profile["assessments"] = int(
         store.scalar(
-            "SELECT COUNT(*) FROM welfare_indicator_assessments"
-            " WHERE profile_code = ?",
+            "SELECT COUNT(*) FROM welfare_indicator_assessments WHERE profile_code = ?",
             (profile["code"],),
         )
         or 0
@@ -1251,7 +1249,7 @@ def _enrich_assessment(store: Store, row: Row) -> Row:
         indicator: int(row[_INDICATOR_COLUMNS[indicator]]) for indicator in INDICATORS
     }
     superseder = store.one(
-        "SELECT code FROM welfare_indicator_assessments" " WHERE supersedes_code = ?",
+        "SELECT code FROM welfare_indicator_assessments WHERE supersedes_code = ?",
         (row["code"],),
     )
     row["superseded_by_code"] = superseder["code"] if superseder else None
@@ -1431,8 +1429,7 @@ def record_indicator_assessment(
             supersedes["profile_code"] != profile["code"]
         ):
             raise ConflictError(
-                "a superseding assessment must keep the original"
-                " subject and profile",
+                "a superseding assessment must keep the original subject and profile",
                 code="supersede_mismatch",
             )
         if assessed_on < str(supersedes["assessed_on"]):
@@ -1441,8 +1438,7 @@ def record_indicator_assessment(
                 code="date_order",
             )
         already = store.one(
-            "SELECT code FROM welfare_indicator_assessments"
-            " WHERE supersedes_code = ?",
+            "SELECT code FROM welfare_indicator_assessments WHERE supersedes_code = ?",
             (supersedes["code"],),
         )
         if already is not None:

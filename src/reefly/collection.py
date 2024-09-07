@@ -716,8 +716,7 @@ def receive_acquisition(
         tank = tanks_mod.get_tank(store, str(tank_code))
         if tank["status"] != "quarantine":
             raise ConflictError(
-                f"arrivals go to a quarantine tank; {tank['code']} is "
-                f"{tank['status']}",
+                f"arrivals go to a quarantine tank; {tank['code']} is {tank['status']}",
                 code="tank_not_quarantine",
             )
         if conn.execute(
@@ -1237,7 +1236,7 @@ def depart_deaccession(
             )
         else:
             conn.execute(
-                "UPDATE specimens SET quantity = ?, updated_at = ?" " WHERE code = ?",
+                "UPDATE specimens SET quantity = ?, updated_at = ? WHERE code = ?",
                 (remaining, stamp, specimen["code"]),
             )
         conn.execute(
@@ -1509,12 +1508,11 @@ def collection_report(
         " WHERE status IN ('approved', 'ordered', 'in-transit')"
     ) or {"cases": 0, "committed_cents": 0}
     residents = count(
-        "SELECT COALESCE(SUM(quantity), 0) FROM specimens" " WHERE status = 'resident'",
+        "SELECT COALESCE(SUM(quantity), 0) FROM specimens WHERE status = 'resident'",
         (),
     )
     in_quarantine = count(
-        "SELECT COALESCE(SUM(quantity), 0) FROM specimens"
-        " WHERE status = 'quarantine'",
+        "SELECT COALESCE(SUM(quantity), 0) FROM specimens WHERE status = 'quarantine'",
         (),
     )
     species_held = count(

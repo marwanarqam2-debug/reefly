@@ -301,7 +301,7 @@ def retire_chemical(store: Store, actor: str, code: str, *, reason: str) -> Row:
         )
     with store.mutate(actor) as conn:
         conn.execute(
-            "UPDATE chemicals SET status = 'retired', updated_at = ?" " WHERE code = ?",
+            "UPDATE chemicals SET status = 'retired', updated_at = ? WHERE code = ?",
             (now_iso(), chemical["code"]),
         )
         store.audit(
@@ -429,7 +429,7 @@ def close_area(store: Store, actor: str, code: str, *, reason: str) -> Row:
     )
     if present:
         raise ConflictError(
-            f"storage area {area['code']} still holds {present}" " container(s)",
+            f"storage area {area['code']} still holds {present} container(s)",
             code="area_not_empty",
         )
     with store.mutate(actor) as conn:
@@ -460,7 +460,7 @@ def _check_placement(
     hazard = str(chemical["hazard_class"])
     if hazard in BUND_REQUIRED and not area["bunded"]:
         raise ConflictError(
-            f"{hazard} chemicals need a bunded area; {area['code']} is" " not bunded",
+            f"{hazard} chemicals need a bunded area; {area['code']} is not bunded",
             code="bund_required",
         )
     if hazard in VENTILATION_REQUIRED and not area["ventilated"]:
@@ -557,7 +557,7 @@ def receive_container(
     expires = parse_date(expires_on, "expires_on") if expires_on else None
     if expires is not None and expires <= received:
         raise ValidationError(
-            "expires_on must be after received_on; expired stock is not" " received",
+            "expires_on must be after received_on; expired stock is not received",
             code="date_order",
         )
     label = optional_text(label, "label", max_len=100)
@@ -687,8 +687,7 @@ def _usable_container(store: Store, container_id: int, day: str) -> Row:
     container = _container_row(store, container_id)
     if container["status"] == "quarantined":
         raise ConflictError(
-            f"container {container_id} is quarantined and cannot be used"
-            " until cleared",
+            f"container {container_id} is quarantined and cannot be used until cleared",
             code="container_quarantined",
         )
     if container["status"] not in ("in-stock", "in-use"):
@@ -867,8 +866,7 @@ def transfer_container(
     with store.mutate(actor) as conn:
         _check_placement(store, chemical, area, exclude_container=container_id)
         conn.execute(
-            "UPDATE chemical_containers SET area_code = ?, updated_at = ?"
-            " WHERE id = ?",
+            "UPDATE chemical_containers SET area_code = ?, updated_at = ? WHERE id = ?",
             (area["code"], now_iso(), container_id),
         )
         _movement(
@@ -887,7 +885,7 @@ def transfer_container(
             "chemical.transfer",
             "chemical",
             str(container["chemical_code"]),
-            f"container {container_id}: {container['area_code']} ->" f" {area['code']}",
+            f"container {container_id}: {container['area_code']} -> {area['code']}",
         )
     return get_container(store, container_id, as_of=day)
 
@@ -994,9 +992,7 @@ def record_spill(
         actor,
         kind="chemical-spill",
         severity=_spill_severity(container, quantity),
-        title=(
-            f"Spill of {container['chemical_name']}" f" ({container['chemical_code']})"
-        ),
+        title=(f"Spill of {container['chemical_name']} ({container['chemical_code']})"),
         description=description
         or f"{quantity:g} {container['unit']} spilled from container"
         f" {container_id} in {container['area_code']}, reported by"
@@ -1050,7 +1046,7 @@ def clear_quarantine(
     container = _container_row(store, container_id)
     if container["status"] != "quarantined":
         raise ConflictError(
-            f"container {container_id} is {container['status']}, not" " quarantined",
+            f"container {container_id} is {container['status']}, not quarantined",
             code="invalid_transition",
         )
     keeper = keepers.require_active_keeper(store, keeper_code, "clear quarantine")
@@ -1067,7 +1063,7 @@ def clear_quarantine(
             "chemical.clear_quarantine",
             "chemical",
             str(container["chemical_code"]),
-            f"container {container_id} cleared by {keeper['code']}:" f" {reason}",
+            f"container {container_id} cleared by {keeper['code']}: {reason}",
         )
     return get_container(store, container_id)
 
@@ -1292,8 +1288,7 @@ def chemical_report(store: Store, *, as_of: str | None = None, days: int = 90) -
         ),
         "quarantined_containers": int(
             store.scalar(
-                "SELECT COUNT(*) FROM chemical_containers"
-                " WHERE status = 'quarantined'"
+                "SELECT COUNT(*) FROM chemical_containers WHERE status = 'quarantined'"
             )
             or 0
         ),

@@ -320,7 +320,7 @@ def assign_case(
     case = _case_row(store, code)
     if case["status"] not in OPEN_STATUSES:
         raise ConflictError(
-            f"case {case['code']} is {case['status']}; assignment is for" " open cases",
+            f"case {case['code']} is {case['status']}; assignment is for open cases",
             code="invalid_transition",
         )
     keeper = keepers.require_active_keeper(store, keeper_code, "own feedback cases")
@@ -702,8 +702,7 @@ def due_feedback(store: Store, *, as_of: str | None = None) -> list[Row]:
         if case["status"] == "in-progress":
             stale = days_between(str(case["status_changed_on"]), day)
             latest = store.scalar(
-                "SELECT MAX(responded_on) FROM feedback_responses"
-                " WHERE case_code = ?",
+                "SELECT MAX(responded_on) FROM feedback_responses WHERE case_code = ?",
                 (case["code"],),
             )
             if latest:
@@ -714,7 +713,7 @@ def due_feedback(store: Store, *, as_of: str | None = None) -> list[Row]:
                         "code": case["code"],
                         "kind": "in-progress-stale",
                         "category": case["category"],
-                        "reason": f"in progress with no response for" f" {stale} days",
+                        "reason": f"in progress with no response for {stale} days",
                         "overdue": False,
                     }
                 )

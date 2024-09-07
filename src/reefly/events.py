@@ -524,8 +524,7 @@ def complete_event(
             )
         if reference < str(event["event_date"]):
             raise ConflictError(
-                f"event runs on {event['event_date']}; cannot complete"
-                f" on {reference}",
+                f"event runs on {event['event_date']}; cannot complete on {reference}",
                 code="too_early",
             )
         cursor = conn.execute(
@@ -540,7 +539,7 @@ def complete_event(
             (now_iso(), event["code"]),
         )
         conn.execute(
-            "UPDATE events SET status = 'completed', updated_at = ?" " WHERE code = ?",
+            "UPDATE events SET status = 'completed', updated_at = ? WHERE code = ?",
             (now_iso(), event["code"]),
         )
         store.audit(
@@ -605,8 +604,7 @@ def book_event(
             )
         if booked > str(event["event_date"]):
             raise ConflictError(
-                f"event ran on {event['event_date']}; booking on {booked}"
-                " is too late",
+                f"event ran on {event['event_date']}; booking on {booked} is too late",
                 code="event_past",
             )
         unit = int(event["price_cents"])
@@ -618,7 +616,7 @@ def book_event(
             )
             if not summary["live"]:
                 raise ConflictError(
-                    f"member {member['code']} is not live on" f" {event['event_date']}",
+                    f"member {member['code']} is not live on {event['event_date']}",
                     code="member_not_live",
                 )
             if event["member_price_cents"] is not None:
@@ -868,8 +866,7 @@ def check_in_booking(
         )
         if actual > int(booking["party_size"]):
             raise ConflictError(
-                f"party of {actual} exceeds the {booking['party_size']}"
-                " booked seats",
+                f"party of {actual} exceeds the {booking['party_size']} booked seats",
                 code="party_too_large",
             )
         conn.execute(
@@ -883,7 +880,7 @@ def check_in_booking(
             "check-in",
             "event",
             str(event["code"]),
-            f"booking {booking_id} checked in {actual} of" f" {booking['party_size']}",
+            f"booking {booking_id} checked in {actual} of {booking['party_size']}",
         )
     return _booking_summary(store, booking_id)
 
