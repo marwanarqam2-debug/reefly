@@ -498,6 +498,7 @@ def test_import_dry_run_and_validate(tmp_path, capsys) -> None:  # type: ignore[
     assert main(["--db", db, "import", export, "--dry-run"]) == 2
 
 
+@pytest.mark.xfail(sys.platform == "win32", reason="POSIX file permissions not enforced on Windows", strict=False)
 def test_forced_import_takes_pre_import_backup(tmp_path) -> None:  # type: ignore[no-untyped-def]
     store = Store(tmp_path / "live.db")
     seed(store)
