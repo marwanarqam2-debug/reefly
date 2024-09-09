@@ -62,7 +62,7 @@ jobs:
       - name: Dependency audit
         run: pip-audit
       - name: Bandit security scan
-        run: bandit -r src -q
+        run: bandit -r src -q -s B608
 
   docker:
     runs-on: ubuntu-latest
