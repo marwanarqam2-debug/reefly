@@ -658,3 +658,26 @@ missing/down/single-point/redundant; `equipment outages` reports
 open outages by days down, median days to restore, downtime by kind
 and repeat-failure units. Import/validate gained an equipment
 outage-state invariant.
+
+## Feed lot traceability and recall
+
+Migration 61 adds `feed_lots` and `feeding_event_lots`, backfilling
+each feed's existing stock as one `LEGACY` lot. A feed's
+`stock_grams` is always the sum of its lots' remaining grams and its
+`expires_on` the earliest expiry among active lots holding stock, so
+existing displays keep their meaning; every stock writer goes through
+the lot helpers in `feeding.py` (creation/restock and culture-harvest
+credits insert lots, feeding and training rewards consume them,
+cold-chain write-offs draw across lots). Consumption is
+first-expiry-first-out over active unexpired lots (no-expiry last)
+and records the allocation per event; quarantined, recalled and
+expired lots are never fed, and refusals state the held grams each
+way. Quarantine holds a lot out of feeding until released (an
+expired lot cannot be released); recall requires a senior-keeper,
+manager or vet-tech, stamps the lot, derives exposure from the
+allocations (per tank: grams, feedings, first/last fed, current
+residents) and raises one urgent keeper task per exposed tank in the
+same transaction. Import/validate gained a feed-lot stock invariant:
+stock equals lot remaining, depleted/active remaining rules,
+allocation sums match event grams, and no lot was fed after its
+recall date.

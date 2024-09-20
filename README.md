@@ -50,9 +50,15 @@ reefly quarantine list --status observing
 reefly quarantine screen CLOWNS-Q --kind skin-scrape --result negative --keeper ANA
 reefly quarantine due
 reefly quarantine report
-reefly feed create PELLET --name "Marine pellet" --kind pellet --stock-grams 5000
+reefly feed create PELLET --name "Marine pellet" --kind pellet --stock-grams 5000 --lot LOT-A
+reefly feed restock PELLET --grams 2000 --lot LOT-B --expires-on 2027-01-01
 reefly feeding plan --tank REEF-1 --feed PELLET --ration-grams 120
 reefly feeding due
+reefly feeding lots --feed PELLET
+reefly feeding quarantine-lot PELLET LOT-B --reason "suspect contamination"
+reefly feeding release-lot PELLET LOT-B
+reefly feeding exposure PELLET LOT-A
+reefly feeding recall PELLET LOT-A --by ANA --reason "supplier recall"
 reefly feeding escalate-overdue
 reefly feeding compliance --days 30
 reefly health-check due

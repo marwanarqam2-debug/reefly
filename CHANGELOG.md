@@ -3,6 +3,27 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.69.0
+
+- Feed lot traceability and recall (schema migration 61): stock is
+  held in lots -- creation and restock each open a lot (existing
+  stock backfilled as `LEGACY`), culture harvest credits arrive as
+  their own lot, and a feed's stock is always the sum of its lots'
+  remaining grams with its expiry the earliest active lot expiry.
+  Feeding (and training rewards) consume active unexpired lots
+  first-expiry-first-out and record the per-lot allocation on the
+  event; quarantined, recalled and expired lots are never fed, and
+  an insufficient-stock refusal says how much is held each way. A
+  suspect lot can be quarantined and released (not once expired);
+  recall needs a senior-keeper, manager or vet-tech, stamps the lot,
+  reports exposure per tank -- grams, feedings, first/last fed and
+  current residents -- and raises one urgent keeper task per exposed
+  tank. New `feeding lots`, `quarantine-lot`, `release-lot`,
+  `recall` and `exposure` commands, `--lot`/`--received-on` on feed
+  create/restock, and lot breakdowns in the stock report.
+  Import/validate gained a feed-lot stock invariant (stock equals
+  lot remaining, allocation sums, no feeding after recall).
+
 ## 0.68.0
 
 - Life-support outages and redundancy (schema migration 60): going
