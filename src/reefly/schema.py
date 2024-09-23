@@ -6273,4 +6273,23 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        62,
+        """
+        CREATE TABLE keeper_credentials (
+            keeper_code TEXT PRIMARY KEY REFERENCES keepers (code),
+            pin_hash TEXT NOT NULL,
+            salt TEXT NOT NULL,
+            iterations INTEGER NOT NULL CHECK (iterations > 0),
+            failed_attempts INTEGER NOT NULL DEFAULT 0
+                CHECK (failed_attempts >= 0),
+            locked_until TEXT,
+            set_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

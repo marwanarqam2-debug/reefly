@@ -11,12 +11,26 @@ someone other than the assignee needs a senior role, and a recurring
 task spawns its next occurrence when completed. Dive sessions in a
 large tank need a certified buddy, and the same keeper cannot be in
 two tanks at once.
+
+Keeper identity is opt-in verifiable: a keeper may enrol a PIN
+(:func:`set_keeper_pin`), after which every action gated on that
+keeper through :func:`require_active_keeper` must present it
+(``store.keeper_pin``, set by the CLI from ``REEFLY_PIN``). Keepers
+without a PIN behave exactly as before, so a facility can enrol
+people one at a time. PINs are stored only as salted
+PBKDF2-HMAC-SHA256 hashes, repeated failures lock the credential,
+and the hashes never leave the database (export excludes them).
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import secrets
 import sqlite3
-from datetime import date, timedelta
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import date, datetime, timedelta, timezone
 
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.exhibits import get_exhibit
@@ -85,6 +99,15 @@ MIN_REST_MINUTES = 8 * 60
 BUDDY_TANK_LITRES = 50_000.0
 # Longest single dive session the tool will record.
 MAX_DIVE_MINUTES = 240
+# Keeper PIN credentials. The iteration count is stored per row, so
+# raising this later only affects PINs set after the raise; tests may
+# lower it (monkeypatch) without weakening the production default.
+PIN_ITERATIONS = 200_000
+PIN_MIN_LENGTH = 6
+PIN_MAX_LENGTH = 64
+# Consecutive failures before the credential locks, and for how long.
+PIN_MAX_FAILED_ATTEMPTS = 5
+PIN_LOCKOUT_MINUTES = 15
 
 
 # -- keepers --------------------------------------------------------------
@@ -103,7 +126,11 @@ def require_active_keeper(store: Store, code: str, what: str) -> Row:
 
     The one shared implementation for the check every domain module
     needs before giving a keeper work; modules must not redefine it
-    locally.
+    locally. If the keeper has enrolled a PIN, the PIN presented on
+    the store (``store.keeper_pin``, from ``REEFLY_PIN``) must verify
+    before the action proceeds -- this is what makes the role gates
+    built on this helper more than self-asserted identity. Keepers
+    without a PIN are unaffected.
     """
     keeper = get_keeper(store, code)
     if keeper["status"] != "active":
@@ -111,6 +138,9 @@ def require_active_keeper(store: Store, code: str, what: str) -> Row:
             f"keeper {keeper['code']} is {keeper['status']} and cannot {what}",
             code="keeper_not_active",
         )
+    credential = _credential_row(store, str(keeper["code"]))
+    if credential is not None:
+        _verify_credential(store, credential, store.keeper_pin, what)
     return keeper
 
 
@@ -121,6 +151,325 @@ def _require_active(keeper: Row, what: str) -> None:
             f"be given {what}",
             code="keeper_not_active",
         )
+
+
+# -- keeper PIN credentials -------------------------------------------------
+#
+# Authorisation rules (also in SECURITY.md):
+#
+# * First enrolment needs no current PIN -- there is nothing to verify
+#   against yet -- and is audited under the actor who ran it. A
+#   facility should enrol keepers promptly; until a keeper has a PIN,
+#   naming their code is self-asserted, as it always was.
+# * Changing a PIN needs the current PIN, verified with the same
+#   lockout counting as any gated action.
+# * A manager may reset or clear another keeper's PIN; the manager
+#   must be an active manager-role keeper and, if the manager has
+#   enrolled a PIN of their own, present it. Managers should enrol
+#   first, or their reset authority is itself self-asserted.
+# * The PIN itself is never stored, audited or exported -- only a
+#   salted PBKDF2-HMAC-SHA256 hash, in keeper_credentials, which
+#   export/import refuse (see ops.NON_EXPORTABLE_TABLES). Whole-file
+#   backups do contain the hashes, like everything else in the file.
+
+
+def _credential_row(store: Store, keeper_code: str) -> Row | None:
+    return store.one(
+        "SELECT * FROM keeper_credentials WHERE keeper_code = ?", (keeper_code,)
+    )
+
+
+def _validate_new_pin(pin: str, keeper_code: str) -> str:
+    if not isinstance(pin, str) or len(pin) < PIN_MIN_LENGTH:
+        raise ValidationError(
+            f"a keeper PIN needs at least {PIN_MIN_LENGTH} characters",
+            code="pin_too_short",
+        )
+    if len(pin) > PIN_MAX_LENGTH:
+        raise ValidationError(
+            f"a keeper PIN may be at most {PIN_MAX_LENGTH} characters",
+            code="pin_too_long",
+        )
+    if pin.upper() == keeper_code.upper() or len(set(pin)) == 1:
+        raise ValidationError(
+            "a keeper PIN must not be the keeper code or a single "
+            "repeated character",
+            code="pin_weak",
+        )
+    return pin
+
+
+def _hash_pin(pin: str, salt: bytes, iterations: int) -> str:
+    return hashlib.pbkdf2_hmac("sha256", pin.encode("utf-8"), salt, iterations).hex()
+
+
+def _attempt_state(store: Store, credential: Row) -> tuple[int, str | None]:
+    """Effective (failed_attempts, locked_until), overlay included."""
+    overlay = store.pin_attempt_state.get(str(credential["keeper_code"]))
+    if overlay is not None and overlay[0] == str(credential["set_at"]):
+        return overlay[1], overlay[2]
+    locked = credential["locked_until"]
+    return int(credential["failed_attempts"]), str(locked) if locked else None
+
+
+@contextmanager
+def _credential_connection(store: Store) -> Iterator[sqlite3.Connection]:
+    """Connection for attempt-count writes, outside any mutation.
+
+    A file database gets a fresh short-lived connection (the write
+    must not join -- and roll back with -- the caller's transaction);
+    an in-memory store has only its own connection, which is in
+    autocommit mode whenever this runs.
+    """
+    if str(store.path) == ":memory:":
+        yield store.conn
+        return
+    conn = sqlite3.connect(str(store.path), isolation_level=None)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 5000")
+        yield conn
+    finally:
+        conn.close()
+
+
+def _record_attempt_state(
+    store: Store,
+    credential: Row,
+    failed_attempts: int,
+    locked_until: str | None,
+    *,
+    lockout_audit: bool = False,
+) -> None:
+    """Persist failed-attempt/lockout state, surviving rollback.
+
+    Verification usually runs inside the caller's ``store.mutate``
+    transaction, and a refusal rolls that transaction back -- so the
+    count cannot be written inline, and a second connection cannot
+    write while ``BEGIN IMMEDIATE`` holds the write lock. The write
+    is therefore deferred to just after the transaction ends (or run
+    immediately when no transaction is open), on its own connection
+    for a file database. The in-process overlay is updated at once,
+    so the lockout binds immediately even within this process.
+    """
+    keeper_code = str(credential["keeper_code"])
+    set_at = str(credential["set_at"])
+    store.pin_attempt_state[keeper_code] = (set_at, failed_attempts, locked_until)
+
+    def apply() -> None:
+        with _credential_connection(store) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                # Guarded by set_at: if the PIN was reset meanwhile,
+                # this stale count must not land on the new credential.
+                conn.execute(
+                    "UPDATE keeper_credentials SET failed_attempts = ?,"
+                    " locked_until = ?, updated_at = ?"
+                    " WHERE keeper_code = ? AND set_at = ?",
+                    (failed_attempts, locked_until, now_iso(), keeper_code, set_at),
+                )
+                if lockout_audit:
+                    conn.execute(
+                        "INSERT INTO audit_log (at, actor, action, entity,"
+                        " entity_code, detail) VALUES (?, ?, 'pin-lockout',"
+                        " 'keeper', ?, ?)",
+                        (
+                            now_iso(),
+                            keeper_code,
+                            keeper_code,
+                            f"PIN locked until {locked_until} after "
+                            f"{failed_attempts} failed attempts",
+                        ),
+                    )
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+            else:
+                conn.execute("COMMIT")
+        overlay = store.pin_attempt_state.get(keeper_code)
+        if overlay == (set_at, failed_attempts, locked_until):
+            del store.pin_attempt_state[keeper_code]
+
+    if store.conn.in_transaction:
+        store.defer_after_transaction(apply)
+    else:
+        apply()
+
+
+def _verify_credential(
+    store: Store, credential: Row, pin: str | None, what: str
+) -> None:
+    """Verify ``pin`` against a credential row, or raise a typed error.
+
+    Failures count towards lockout and persist even when the caller's
+    mutation rolls back; success clears the counter. The PIN is never
+    stored or audited.
+    """
+    keeper_code = str(credential["keeper_code"])
+    failed_attempts, locked_until = _attempt_state(store, credential)
+    if locked_until is not None and locked_until > now_iso():
+        raise ConflictError(
+            f"keeper {keeper_code}'s PIN is locked until {locked_until} "
+            f"after repeated failures; cannot {what}",
+            code="pin_locked",
+        )
+    if not pin:
+        raise ConflictError(
+            f"keeper {keeper_code} has a PIN; present it (REEFLY_PIN) " f"to {what}",
+            code="pin_required",
+        )
+    candidate = _hash_pin(
+        pin,
+        bytes.fromhex(str(credential["salt"])),
+        int(credential["iterations"]),
+    )
+    if hmac.compare_digest(candidate, str(credential["pin_hash"])):
+        if failed_attempts or locked_until is not None:
+            _record_attempt_state(store, credential, 0, None)
+        return
+    failed_attempts += 1
+    locked = None
+    if failed_attempts >= PIN_MAX_FAILED_ATTEMPTS:
+        locked = (
+            datetime.now(timezone.utc) + timedelta(minutes=PIN_LOCKOUT_MINUTES)
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+    _record_attempt_state(
+        store, credential, failed_attempts, locked, lockout_audit=locked is not None
+    )
+    detail = f"incorrect PIN for keeper {keeper_code}; cannot {what}"
+    if locked is not None:
+        detail += f"; PIN now locked until {locked}"
+    raise ConflictError(detail, code="pin_invalid")
+
+
+def _require_manager(
+    store: Store, manager_code: str, pin: str | None, what: str
+) -> Row:
+    """An active manager, PIN-verified if the manager has enrolled one."""
+    manager = get_keeper(store, manager_code)
+    _require_active(manager, what)
+    if manager["role"] != "manager":
+        raise ConflictError(
+            f"keeper {manager['code']} is a {manager['role']}, not a "
+            f"manager, and cannot {what}",
+            code="not_manager",
+        )
+    credential = _credential_row(store, str(manager["code"]))
+    if credential is not None:
+        _verify_credential(store, credential, pin, what)
+    return manager
+
+
+def credential_status(store: Store, keeper_code: str) -> Row:
+    """Whether a keeper has a PIN, and its lockout state. Never hashes."""
+    keeper = get_keeper(store, keeper_code)
+    credential = _credential_row(store, str(keeper["code"]))
+    if credential is None:
+        return {
+            "keeper_code": keeper["code"],
+            "has_pin": False,
+            "failed_attempts": 0,
+            "locked": False,
+            "locked_until": None,
+            "set_at": None,
+        }
+    failed_attempts, locked_until = _attempt_state(store, credential)
+    return {
+        "keeper_code": keeper["code"],
+        "has_pin": True,
+        "failed_attempts": failed_attempts,
+        "locked": locked_until is not None and locked_until > now_iso(),
+        "locked_until": locked_until,
+        "set_at": credential["set_at"],
+    }
+
+
+def set_keeper_pin(
+    store: Store,
+    actor: str,
+    keeper_code: str,
+    new_pin: str,
+    *,
+    current_pin: str | None = None,
+    manager_code: str | None = None,
+) -> Row:
+    """Enrol, change or (as a manager) reset a keeper's PIN.
+
+    First enrolment needs no current PIN; a change needs the current
+    PIN in ``current_pin``; a reset names ``manager_code`` and puts
+    the manager's own PIN (if enrolled) in ``current_pin``. See the
+    authorisation rules above this section.
+    """
+    keeper = get_keeper(store, keeper_code)
+    _require_active(keeper, "a PIN")
+    code = str(keeper["code"])
+    new_pin = _validate_new_pin(new_pin, code)
+    credential = _credential_row(store, code)
+    if manager_code is not None:
+        manager = _require_manager(
+            store, manager_code, current_pin, f"reset keeper {code}'s PIN"
+        )
+        detail = f"PIN {'reset' if credential else 'set'} by manager {manager['code']}"
+    elif credential is not None:
+        _verify_credential(
+            store, credential, current_pin, f"change keeper {code}'s PIN"
+        )
+        detail = "PIN changed"
+    else:
+        detail = "PIN set (first enrolment)"
+    salt = secrets.token_bytes(16)
+    stamp = now_iso()
+    with store.mutate(actor) as conn:
+        conn.execute(
+            "INSERT INTO keeper_credentials (keeper_code, pin_hash, salt,"
+            " iterations, failed_attempts, locked_until, set_at, updated_at)"
+            " VALUES (?, ?, ?, ?, 0, NULL, ?, ?)"
+            " ON CONFLICT (keeper_code) DO UPDATE SET pin_hash = excluded.pin_hash,"
+            " salt = excluded.salt, iterations = excluded.iterations,"
+            " failed_attempts = 0, locked_until = NULL,"
+            " set_at = excluded.set_at, updated_at = excluded.updated_at",
+            (
+                code,
+                _hash_pin(new_pin, salt, PIN_ITERATIONS),
+                salt.hex(),
+                PIN_ITERATIONS,
+                stamp,
+                stamp,
+            ),
+        )
+        store.audit(conn, actor, "pin-set", "keeper", code, detail)
+    store.pin_attempt_state.pop(code, None)
+    return credential_status(store, code)
+
+
+def clear_keeper_pin(
+    store: Store,
+    actor: str,
+    keeper_code: str,
+    *,
+    manager_code: str,
+    current_pin: str | None = None,
+) -> Row:
+    """Remove a keeper's PIN. Manager-only; see the rules above."""
+    keeper = get_keeper(store, keeper_code)
+    code = str(keeper["code"])
+    if _credential_row(store, code) is None:
+        raise ConflictError(f"keeper {code} has no PIN to clear", code="pin_not_set")
+    manager = _require_manager(
+        store, manager_code, current_pin, f"clear keeper {code}'s PIN"
+    )
+    with store.mutate(actor) as conn:
+        conn.execute("DELETE FROM keeper_credentials WHERE keeper_code = ?", (code,))
+        store.audit(
+            conn,
+            actor,
+            "pin-clear",
+            "keeper",
+            code,
+            f"PIN cleared by manager {manager['code']}",
+        )
+    store.pin_attempt_state.pop(code, None)
+    return credential_status(store, code)
 
 
 def dive_cert_valid_on(keeper: Row, on: str) -> bool:

@@ -61,6 +61,13 @@ from reefly.values import (
 
 EXPORT_FORMAT = "reefly-export"
 EXPORT_FORMAT_VERSION = 1
+# Tables that never leave the database in an export and are never
+# accepted on import. Keeper PIN hashes are credential material: an
+# export is meant to be copied around, and a hash in it would invite
+# offline guessing. Whole-file backups do contain them (they contain
+# everything) and are 0600 for exactly this kind of reason; keepers
+# re-enrol their PIN after an import.
+NON_EXPORTABLE_TABLES = frozenset({"keeper_credentials"})
 # Same shape visitors.py accepts for member/donor emails.
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -369,8 +376,13 @@ def restore_backup(
 
 
 def export_data(store: Store, *, table: str | None = None) -> Row:
-    tables = domain_tables(store.conn)
+    tables = [t for t in domain_tables(store.conn) if t not in NON_EXPORTABLE_TABLES]
     if table is not None:
+        if table in NON_EXPORTABLE_TABLES:
+            raise ValidationError(
+                f"table {table!r} holds keeper PIN hashes and is never exported",
+                code="table_not_exportable",
+            )
         if table not in tables:
             raise ValidationError(
                 f"unknown table {table!r}; known tables:" f" {', '.join(tables)}",
@@ -514,10 +526,16 @@ def _validate_import_payload(store: Store, payload: Any) -> dict[str, list[Row]]
     tables = payload.get("tables")
     if not isinstance(tables, dict):
         raise ValidationError("import file has no tables object", code="import_invalid")
-    known = domain_tables(store.conn)
+    known = [t for t in domain_tables(store.conn) if t not in NON_EXPORTABLE_TABLES]
     counts = payload.get("counts")
     validated: dict[str, list[Row]] = {}
     for name, rows in tables.items():
+        if name in NON_EXPORTABLE_TABLES:
+            raise ValidationError(
+                f"import table {name!r} holds keeper PIN hashes and is "
+                "never imported; keepers re-enrol after an import",
+                code="import_invalid",
+            )
         if name not in known:
             raise ValidationError(
                 f"import contains unknown table {name!r}", code="unknown_table"
@@ -2521,6 +2539,25 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
         """,
     ),
     (
+        "keeper credential state",
+        """
+        SELECT 'keeper credential for ' || c.keeper_code
+            || ' is inconsistent (orphan, malformed hash/salt, '
+            || 'non-positive iterations, negative failures or a '
+            || 'malformed lockout timestamp)'
+        FROM keeper_credentials c
+        LEFT JOIN keepers k ON k.code = c.keeper_code
+        WHERE k.code IS NULL
+           OR length(c.pin_hash) != 64
+           OR length(c.salt) != 32
+           OR c.iterations < 1
+           OR c.failed_attempts < 0
+           OR (c.locked_until IS NOT NULL
+               AND (length(c.locked_until) != 20
+                    OR c.failed_attempts < 5))
+        """,
+    ),
+    (
         "assistance assignment state",
         """
         SELECT 'assistance request ' || code || ' is ' || status
@@ -2616,6 +2653,10 @@ def import_data(
         return result
     actor = require_actor(actor)
     validated = _validate_import_payload(store, payload)
+    # All tables, including non-exportable ones: a forced wipe must
+    # delete existing keeper credentials too (they reference the
+    # keepers being replaced), and they are never re-inserted --
+    # validated payloads cannot contain them.
     tables = domain_tables(store.conn)
     existing = _row_counts(store.conn, tables)
     non_empty = {name: n for name, n in existing.items() if n}

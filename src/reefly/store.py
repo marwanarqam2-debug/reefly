@@ -8,6 +8,13 @@ Conventions shared by every domain module:
 * Every mutation writes an ``audit_log`` row naming the actor.
 * The database file is created ``0600`` -- it holds operational records
   (animal health, sales, memberships) that are not world-readable.
+* A write that must survive a rolled-back mutation (keeper PIN
+  failed-attempt counting: the refusal itself rolls the caller's
+  transaction back, and the attempt must still be recorded) is queued
+  with :meth:`Store.defer_after_transaction` and flushed by
+  :meth:`Store.mutate` immediately after the commit or rollback. It
+  cannot be written inline on a second connection, because
+  ``BEGIN IMMEDIATE`` already holds the database write lock.
 """
 
 from __future__ import annotations
@@ -15,7 +22,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import stat
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, TypeVar
@@ -87,6 +94,18 @@ class Store:
 
     def __init__(self, path: str | Path) -> None:
         self.path = Path(path)
+        # PIN presented for keeper-authenticated actions (the CLI sets
+        # this from REEFLY_PIN); None means none was presented. Only
+        # keepers who have enrolled a PIN are checked against it --
+        # see keepers.require_active_keeper.
+        self.keeper_pin: str | None = None
+        self._deferred_writes: list[Callable[[], None]] = []
+        # In-process overlay of keeper PIN attempt state not yet
+        # flushed to keeper_credentials: keeper code ->
+        # (credential set_at, failed_attempts, locked_until). Owned
+        # semantically by keepers.py; it makes a lockout effective
+        # immediately, even inside the transaction that triggered it.
+        self.pin_attempt_state: dict[str, tuple[str, int, str | None]] = {}
         if str(path) != ":memory:":
             self.path.parent.mkdir(parents=True, exist_ok=True)
             existed = self.path.exists()
@@ -179,6 +198,28 @@ class Store:
 
     # -- mutations --------------------------------------------------------
 
+    def defer_after_transaction(self, write: Callable[[], None]) -> None:
+        """Queue ``write`` to run right after the open transaction ends.
+
+        For bookkeeping that must persist even when the mutation that
+        triggered it rolls back (PIN failed-attempt counting). The
+        caller must only defer while a transaction is open; outside
+        one, run the write directly.
+        """
+        self._deferred_writes.append(write)
+
+    def _drain_deferred_writes(self) -> Exception | None:
+        """Run queued deferred writes; return the first failure, if any."""
+        queued, self._deferred_writes = self._deferred_writes, []
+        failure: Exception | None = None
+        for write in queued:
+            try:
+                write()
+            except Exception as exc:  # noqa: BLE001 - reported to caller
+                if failure is None:
+                    failure = exc
+        return failure
+
     @contextmanager
     def mutate(self, actor: str | None) -> Iterator[sqlite3.Connection]:
         """Run a mutation atomically; the actor is mandatory."""
@@ -186,11 +227,23 @@ class Store:
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             yield self.conn
-        except BaseException:
+        except BaseException as exc:
             self.conn.execute("ROLLBACK")
+            failure = self._drain_deferred_writes()
+            if failure is not None:
+                # Never mask the refusal that rolled the mutation back.
+                add_note = getattr(exc, "add_note", None)  # Python 3.11+
+                if add_note is not None:
+                    add_note(f"deferred write after rollback failed: {failure}")
             raise
         else:
             self.conn.execute("COMMIT")
+            failure = self._drain_deferred_writes()
+            if failure is not None:
+                raise StoreError(
+                    f"mutation committed but a deferred write failed: {failure}",
+                    code="deferred_write_failed",
+                ) from failure
 
     def audit(
         self,
