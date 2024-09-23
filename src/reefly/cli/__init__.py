@@ -4,7 +4,9 @@ Global options (``--db``, ``--actor``, ``--json``) come before the
 subcommand. Exit codes: 0 answered, 1 negative answer, 2 unusable
 input. Mutating commands require an actor (``--actor`` or the
 ``REEFLY_ACTOR`` environment variable) so the audit log always names
-who made a change.
+who made a change. A keeper PIN, where the keeper has enrolled one,
+is presented through the ``REEFLY_PIN`` environment variable --
+never as an argument, which would show in process lists.
 
 The command surface is split by area into the modules of this
 package; each registers its own subcommands and handles them, and
@@ -134,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         with Store(args.db) as store:
+            store.keeper_pin = os.environ.get("REEFLY_PIN") or None
             payload, text = dispatch(store, args)
     except ReeflyError as exc:
         if args.json:

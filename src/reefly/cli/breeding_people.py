@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import os
 
 from reefly import (
     breeding,
     keepers,
 )
 from reefly.cli._common import Result, SubParsers, _one, _rows
+from reefly.errors import ValidationError
 from reefly.render import key_values, table
 from reefly.store import Store
 from reefly.values import today_iso
@@ -115,6 +117,21 @@ def register(sub: SubParsers) -> None:
     expiring = keeper_sub.add_parser("expiring-certs")
     expiring.add_argument("--within-days", type=int, default=30)
     expiring.add_argument("--as-of")
+    # PINs travel in environment variables only, never argv (process
+    # lists are world-readable): the new PIN in REEFLY_NEW_PIN, the
+    # current or manager PIN in REEFLY_PIN.
+    set_pin = keeper_sub.add_parser(
+        "set-pin", help="enrol/change/reset a keeper PIN (REEFLY_NEW_PIN)"
+    )
+    set_pin.add_argument("code")
+    set_pin.add_argument("--manager")
+    clear_pin = keeper_sub.add_parser(
+        "clear-pin", help="remove a keeper PIN (manager only)"
+    )
+    clear_pin.add_argument("code")
+    clear_pin.add_argument("--manager", required=True)
+    pin_status = keeper_sub.add_parser("pin-status", help="keeper PIN state")
+    pin_status.add_argument("code")
 
     shift = sub.add_parser("shift", help="keeper shifts and roster")
     shift_sub = shift.add_subparsers(dest="action", required=True)
@@ -420,6 +437,36 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     expires_on=args.expires_on,
                 )
             )
+        if args.action == "set-pin":
+            new_pin = os.environ.get("REEFLY_NEW_PIN")
+            if not new_pin:
+                raise ValidationError(
+                    "set-pin reads the new PIN from the REEFLY_NEW_PIN "
+                    "environment variable (never an argument); set it and retry",
+                    code="pin_env_required",
+                )
+            return _one(
+                keepers.set_keeper_pin(
+                    store,
+                    actor,
+                    args.code,
+                    new_pin,
+                    current_pin=os.environ.get("REEFLY_PIN") or None,
+                    manager_code=args.manager,
+                )
+            )
+        if args.action == "clear-pin":
+            return _one(
+                keepers.clear_keeper_pin(
+                    store,
+                    actor,
+                    args.code,
+                    manager_code=args.manager,
+                    current_pin=os.environ.get("REEFLY_PIN") or None,
+                )
+            )
+        if args.action == "pin-status":
+            return _one(keepers.credential_status(store, args.code))
         if args.action == "expiring-certs":
             return _rows(
                 keepers.expiring_certs(
