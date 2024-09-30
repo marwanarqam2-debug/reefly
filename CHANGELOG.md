@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.70.0
+
+- Keeper PIN authentication (schema migration 62): keeper identity
+  was self-asserted -- typing another keeper's code passed every
+  role gate. A keeper may now enrol a PIN (`keeper set-pin`, read
+  from `REEFLY_NEW_PIN`, never an argument); from then on every
+  action gated on that keeper through `require_active_keeper`
+  requires the PIN presented via `REEFLY_PIN` (`pin_required` /
+  `pin_invalid` / `pin_locked`), while keepers without a PIN are
+  unaffected, so enrolment can roll out one keeper at a time. PINs
+  are stored only as salted PBKDF2-HMAC-SHA256 hashes (200,000
+  iterations, per-row count, 16-byte random salt); five consecutive
+  failures lock the credential for 15 minutes, the count persists
+  even when the refused mutation rolls back, and a success clears
+  it. Changing a PIN needs the current one; a manager may reset or
+  clear (`keeper clear-pin --manager`) and must present their own
+  PIN if they have enrolled one; `keeper pin-status` reports state
+  without hash material. Credential hashes are excluded from export
+  and refused on import (keepers re-enrol after an import);
+  whole-file backups contain them like everything else.
+  Import/validate gained a keeper credential-state invariant.
+
 ## 0.69.0
 
 - Feed lot traceability and recall (schema migration 61): stock is

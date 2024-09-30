@@ -61,6 +61,24 @@ dive date), shifts enforce overlap, minimum rest and the weekly-hours
 cap inside the scheduling transaction, and recurring tasks spawn their
 next occurrence atomically on completion.
 
+Keeper PINs make identity verifiable where a facility opts in.
+`require_active_keeper` -- the single helper every domain module
+calls before giving a keeper work -- additionally verifies
+`store.keeper_pin` (set by the CLI from `REEFLY_PIN`) when the keeper
+has a `keeper_credentials` row; keepers without one are unchanged, so
+no call site changed. Hashes are salted PBKDF2-HMAC-SHA256 with a
+per-row iteration count. Failed attempts must persist even though
+the refusal rolls the caller's mutation back, and a second connection
+cannot write while `BEGIN IMMEDIATE` holds the lock, so attempt
+counting is deferred (`Store.defer_after_transaction`) to just after
+commit/rollback and written on its own connection for a file
+database, with an in-process overlay making a lockout bind
+immediately. Five failures lock for 15 minutes; success clears the
+counter; changes need the current PIN and manager resets/clears need
+a manager (PIN-verified if the manager has enrolled). Export excludes
+the credential table and import refuses it
+(`ops.NON_EXPORTABLE_TABLES`); whole-file backups include it.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

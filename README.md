@@ -78,6 +78,9 @@ reefly cohort list
 reefly breeding report
 reefly keeper create BEN --name "Ben Diver" --role diver \
     --dive-cert-level rescue --dive-cert-expires-on 2027-01-01
+REEFLY_NEW_PIN='correct-horse-7' reefly keeper set-pin BEN
+reefly keeper pin-status BEN
+REEFLY_PIN='correct-horse-7' reefly water assign 1 --keeper BEN
 reefly shift schedule --keeper BEN --date 2026-07-10 \
     --start-time 08:00 --end-time 16:00 --exhibit REEF
 reefly task create --title "Scrub reef glass" --kind dive \
@@ -486,6 +489,13 @@ reefly health
 - Global options come first: `--db`, `--actor`, `--json`.
 - Mutations require an actor (`--actor` or `$REEFLY_ACTOR`) for the
   audit trail. The database file is created with `0600` permissions.
+- Keeper PINs are opt-in: once a keeper enrols (`keeper set-pin`,
+  new PIN in `$REEFLY_NEW_PIN`), actions gated on that keeper require
+  the PIN in `$REEFLY_PIN` -- PINs are environment variables only,
+  never arguments. Keepers without a PIN are unaffected. Five wrong
+  PINs lock the credential for 15 minutes; a manager can reset or
+  clear it (`keeper clear-pin --manager CODE`). PIN hashes are
+  excluded from export/import; see `SECURITY.md`.
 - Money is integer USD cents internally; amounts are entered as
   decimals (`12.50`).
 - Exit codes: `0` answered, `1` negative answer (not found / failed
