@@ -186,38 +186,36 @@ def list_institutions(
     clauses: list[str] = []
     params: list[str] = []
     if status is not None:
-        clauses.append("status = ?")
+        clauses.append("i.status = ?")
         params.append(validate_choice(status, INSTITUTION_STATUSES, "status"))
     if kind is not None:
-        clauses.append("kind = ?")
+        clauses.append("i.kind = ?")
         params.append(validate_choice(kind, INSTITUTION_KINDS, "kind"))
-    sql = "SELECT * FROM institutions"
+    # One aggregate query for the whole list: the open-case counts used
+    # to be two scalar queries per institution (N+1).
+    sql = (
+        "SELECT i.*, COALESCE(acq.open_count, 0) AS open_acquisitions,"
+        " COALESCE(dea.open_count, 0) AS open_deaccessions"
+        " FROM institutions i"
+        " LEFT JOIN (SELECT institution_code, COUNT(*) AS open_count"
+        "   FROM acquisitions WHERE status IN ('proposed', 'approved',"
+        "   'ordered', 'in-transit') GROUP BY institution_code) acq"
+        "   ON acq.institution_code = i.code"
+        " LEFT JOIN (SELECT institution_code, COUNT(*) AS open_count"
+        "   FROM deaccessions WHERE status IN ('proposed', 'approved',"
+        "   'scheduled', 'departed') GROUP BY institution_code) dea"
+        "   ON dea.institution_code = i.code"
+    )
     if clauses:
         sql += " WHERE " + " AND ".join(clauses)
-    sql += " ORDER BY code"
+    sql += " ORDER BY i.code"
     rows = store.all(sql, tuple(params))
     today = today_iso()
     for row in rows:
         expires = row["accreditation_expires_on"]
         row["accreditation_expired"] = bool(expires and expires < today)
-        row["open_acquisitions"] = int(
-            store.scalar(
-                "SELECT COUNT(*) FROM acquisitions WHERE institution_code = ?"
-                " AND status IN ('proposed', 'approved', 'ordered',"
-                " 'in-transit')",
-                (row["code"],),
-            )
-            or 0
-        )
-        row["open_deaccessions"] = int(
-            store.scalar(
-                "SELECT COUNT(*) FROM deaccessions WHERE institution_code = ?"
-                " AND status IN ('proposed', 'approved', 'scheduled',"
-                " 'departed')",
-                (row["code"],),
-            )
-            or 0
-        )
+        row["open_acquisitions"] = int(row["open_acquisitions"])
+        row["open_deaccessions"] = int(row["open_deaccessions"])
     return rows
 
 

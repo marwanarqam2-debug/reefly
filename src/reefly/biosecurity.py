@@ -141,13 +141,24 @@ def get_threat(store: Store, code: str) -> Row:
 
 
 def list_threats(store: Store, *, kind: str | None = None) -> list[Row]:
-    sql = "SELECT code FROM biosecurity_threats WHERE 1 = 1"
+    # Aggregate counts in one query instead of get_threat per row.
+    sql = (
+        "SELECT t.*, COALESCE(SUM(o.status IN ('suspected', 'confirmed',"
+        " 'contained')), 0) AS live_outbreaks,"
+        " COUNT(o.code) AS total_outbreaks"
+        " FROM biosecurity_threats t"
+        " LEFT JOIN outbreaks o ON o.threat_code = t.code WHERE 1 = 1"
+    )
     params: list[object] = []
     if kind:
-        sql += " AND kind = ?"
+        sql += " AND t.kind = ?"
         params.append(validate_choice(kind, THREAT_KINDS, "kind"))
-    sql += " ORDER BY code"
-    return [get_threat(store, row["code"]) for row in store.all(sql, tuple(params))]
+    sql += " GROUP BY t.code ORDER BY t.code"
+    rows = store.all(sql, tuple(params))
+    for row in rows:
+        row["live_outbreaks"] = int(row["live_outbreaks"])
+        row["total_outbreaks"] = int(row["total_outbreaks"])
+    return rows
 
 
 # -- outbreaks -------------------------------------------------------------------------
@@ -251,9 +262,14 @@ def _outbreak_extras(store: Store, row: Row) -> Row:
         "SELECT COUNT(*) FROM outbreak_treatments WHERE outbreak_code = ?",
         (row["code"],),
     )
+    return _finish_outbreak(row)
+
+
+def _finish_outbreak(row: Row) -> Row:
+    """Derived fields shared by the single-row and list paths."""
     reference = row["last_positive_on"] or row["detected_on"]
     row["eradication_eligible_on"] = (
-        date.fromisoformat(reference) + timedelta(days=fallow_days)
+        date.fromisoformat(reference) + timedelta(days=int(row["fallow_days"]))
     ).isoformat()
     row["restricted"] = row["status"] in RESTRICTING_STATUSES
     return row
@@ -276,19 +292,47 @@ def list_outbreaks(
     tank_code: str | None = None,
     threat_code: str | None = None,
 ) -> list[Row]:
-    sql = "SELECT * FROM outbreaks WHERE 1 = 1"
+    # One joined aggregate query for the whole list; _outbreak_extras
+    # (five queries per row) is now only the single-row path.
+    sql = (
+        "SELECT o.*, t.fallow_days AS fallow_days,"
+        " obs.last_positive_on AS last_positive_on,"
+        " COALESCE(obs.positive_count, 0) AS positive_observations,"
+        " COALESCE(obs.negative_count, 0) AS negative_observations,"
+        " COALESCE(tr.treatment_count, 0) AS treatment_count"
+        " FROM outbreaks o"
+        " JOIN biosecurity_threats t ON t.code = o.threat_code"
+        " LEFT JOIN (SELECT outbreak_code,"
+        "   MAX(CASE WHEN result = 'positive' THEN observed_on END)"
+        "     AS last_positive_on,"
+        "   SUM(result = 'positive') AS positive_count,"
+        "   SUM(result = 'negative') AS negative_count"
+        "   FROM outbreak_observations GROUP BY outbreak_code) obs"
+        "   ON obs.outbreak_code = o.code"
+        " LEFT JOIN (SELECT outbreak_code, COUNT(*) AS treatment_count"
+        "   FROM outbreak_treatments GROUP BY outbreak_code) tr"
+        "   ON tr.outbreak_code = o.code"
+        " WHERE 1 = 1"
+    )
     params: list[object] = []
     if status:
-        sql += " AND status = ?"
+        sql += " AND o.status = ?"
         params.append(validate_choice(status, OUTBREAK_STATUSES, "status"))
     if tank_code:
-        sql += " AND tank_code = ?"
+        sql += " AND o.tank_code = ?"
         params.append(tanks_mod.get_tank(store, tank_code)["code"])
     if threat_code:
-        sql += " AND threat_code = ?"
+        sql += " AND o.threat_code = ?"
         params.append(get_threat(store, threat_code)["code"])
-    sql += " ORDER BY detected_on DESC, code"
-    return [_outbreak_extras(store, row) for row in store.all(sql, tuple(params))]
+    sql += " ORDER BY o.detected_on DESC, o.code"
+    rows = store.all(sql, tuple(params))
+    for row in rows:
+        row["fallow_days"] = int(row["fallow_days"])
+        row["positive_observations"] = int(row["positive_observations"])
+        row["negative_observations"] = int(row["negative_observations"])
+        row["treatment_count"] = int(row["treatment_count"])
+        _finish_outbreak(row)
+    return rows
 
 
 def set_outbreak_status(
