@@ -11,6 +11,13 @@ def run(db, *argv):
     return main(["--db", str(db), "--actor", "keeper-ana", *argv])
 
 
+def run_json(db, capsys, *argv):
+    """Run with --json and return the parsed payload, asserting exit 0."""
+    capsys.readouterr()
+    assert main(["--db", str(db), "--actor", "keeper-ana", "--json", *argv]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
 def seed(db):
     assert run(db, "exhibit", "create", "REEF", "--name", "Reef") == 0
     assert (
@@ -106,9 +113,13 @@ def test_feeding_cli(tmp_path, capsys):
         )
         == 0
     )
-    assert run(db, "feed", "list") == 0
+    feeds = run_json(db, capsys, "feed", "list")
+    assert [f["code"] for f in feeds] == ["PELLET"]
+    assert feeds[0]["stock_grams"] == 1000
     assert run(db, "feed", "restock", "PELLET", "--grams", "500") == 0
-    assert run(db, "feed", "stock-report") == 0
+    report = run_json(db, capsys, "feed", "stock-report")
+    pellet = next(r for r in report["items"] if r["code"] == "PELLET")
+    assert pellet["stock_grams"] == 1500
     capsys.readouterr()
     assert (
         main(
@@ -131,8 +142,11 @@ def test_feeding_cli(tmp_path, capsys):
         == 0
     )
     plan = json.loads(capsys.readouterr().out)
-    assert run(db, "feeding", "plans", "--tank", "REEF-1") == 0
-    assert run(db, "feeding", "due") == 0
+    plans = run_json(db, capsys, "feeding", "plans", "--tank", "REEF-1")
+    assert [p["id"] for p in plans] == [plan["id"]]
+    assert plans[0]["ration_grams"] == 25
+    due = run_json(db, capsys, "feeding", "due")
+    assert plan["id"] in [d.get("plan_id", d.get("id")) for d in due]
     assert run(db, "feeding", "record", str(plan["id"])) == 0
     assert run(db, "feeding", "history", "--tank", "REEF-1") == 0
     assert run(db, "feeding", "suggest", "REEF-1") == 0
@@ -168,8 +182,11 @@ def test_health_cli(tmp_path, capsys):
         )
         == 0
     )
-    assert run(db, "medication", "list") == 0
+    meds = run_json(db, capsys, "medication", "list")
+    assert [m["code"] for m in meds] == ["PRAZI"]
     assert run(db, "medication", "restock", "PRAZI", "--amount", "100") == 0
+    meds = run_json(db, capsys, "medication", "list")
+    assert meds[0]["stock_amount"] == 1100
     assert (
         run(
             db,
@@ -185,9 +202,13 @@ def test_health_cli(tmp_path, capsys):
         )
         == 0
     )
-    assert run(db, "health-check", "list", "CLOWN-1") == 0
+    checks = run_json(db, capsys, "health-check", "list", "CLOWN-1")
+    assert len(checks) == 1
+    assert checks[0]["condition"] == "fair"
+    assert checks[0]["weight_kg"] == 0.4
     assert run(db, "health-check", "due") == 0
-    assert run(db, "health-check", "summary", "CLOWN-1") == 0
+    summary = run_json(db, capsys, "health-check", "summary", "CLOWN-1")
+    assert summary["specimen_code"] == "CLOWN-1"
     capsys.readouterr()
     assert (
         main(
@@ -216,7 +237,9 @@ def test_health_cli(tmp_path, capsys):
         == 0
     )
     course = json.loads(capsys.readouterr().out)
-    assert run(db, "health-check", "courses", "--status", "active") == 0
+    courses = run_json(db, capsys, "health-check", "courses", "--status", "active")
+    assert [c["id"] for c in courses] == [course["id"]]
+    assert courses[0]["diagnosis"] == "flukes"
     assert run(db, "health-check", "doses-due") == 0
     assert run(db, "health-check", "administer", str(course["id"])) == 0
     assert (
@@ -252,8 +275,12 @@ def test_equipment_cli(tmp_path, capsys):
         )
         == 0
     )
-    assert run(db, "equipment", "list", "--tank", "REEF-1") == 0
-    assert run(db, "equipment", "show", "PUMP-1") == 0
+    units = run_json(db, capsys, "equipment", "list", "--tank", "REEF-1")
+    assert [u["code"] for u in units] == ["PUMP-1"]
+    shown = run_json(db, capsys, "equipment", "show", "PUMP-1")
+    assert shown["code"] == "PUMP-1"
+    assert shown["kind"] == "pump"
+    assert shown["purchase_cost_cents"] == 120000
     assert (
         run(
             db,
@@ -269,7 +296,10 @@ def test_equipment_cli(tmp_path, capsys):
         )
         == 0
     )
-    assert run(db, "equipment", "readings", "PUMP-1") == 0
+    readings = run_json(db, capsys, "equipment", "readings", "PUMP-1")
+    assert len(readings) == 1
+    assert readings[0]["kind"] == "flow-lpm"
+    assert readings[0]["value"] == 100
     assert run(db, "equipment", "due") == 0
     assert run(db, "equipment", "risk") == 0
     assert (

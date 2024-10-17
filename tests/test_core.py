@@ -231,3 +231,44 @@ def test_cli_command_surface_is_stable() -> None:
     with pytest.raises(ReeflyError) as exc:
         dispatch(store, args)
     assert exc.value.code == "unknown_command"
+
+
+def test_ops_package_stays_split_by_concern() -> None:
+    """Regression guard: ops must not regrow into one grab-bag module.
+
+    Until 0.71.0 ``ops.py`` was 2,847 lines mixing backup,
+    export/import, ~130 invariant SQL checks and the audit trail
+    (flagged in the $420-milestone API grade). It is now the
+    ``reefly.ops`` package; this guard fails if a submodule grows
+    past 1,000 lines or the public re-exports disappear.
+    """
+    from reefly import ops
+
+    ops_dir = Path(__file__).resolve().parent.parent / "src" / "reefly" / "ops"
+    assert not (ops_dir.parent / "ops.py").exists()
+    modules = sorted(ops_dir.glob("*.py"))
+    assert {m.name for m in modules} >= {
+        "__init__.py",
+        "tables.py",
+        "backup.py",
+        "transfer.py",
+        "invariants.py",
+        "audit.py",
+    }
+    for module in modules:
+        assert len(module.read_text(encoding="utf-8").splitlines()) < 1000, module.name
+    for name in (
+        "create_backup",
+        "verify_backup",
+        "restore_backup",
+        "export_data",
+        "write_export",
+        "import_data",
+        "import_file",
+        "domain_violations",
+        "list_audit",
+        "get_audit",
+        "audit_summary",
+        "NON_EXPORTABLE_TABLES",
+    ):
+        assert hasattr(ops, name), name
