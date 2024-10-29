@@ -6292,4 +6292,86 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        63,
+        """
+        CREATE TABLE tank_cycles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'setup'
+                CHECK (status IN ('setup', 'dosing', 'nitrite-spike',
+                                  'nitrate-present', 'cycled',
+                                  'failed', 'abandoned')),
+            method TEXT NOT NULL
+                CHECK (method IN ('fishless-ammonia', 'fish-food',
+                                  'seeded-media', 'bottled-bacteria')),
+            target_ammonia_mg_l REAL NOT NULL
+                CHECK (target_ammonia_mg_l > 0),
+            seeded_from_tank_code TEXT REFERENCES tanks (code),
+            started_on TEXT NOT NULL,
+            cycled_on TEXT,
+            closed_on TEXT,
+            close_reason TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (seeded_from_tank_code IS NULL
+                   OR seeded_from_tank_code != tank_code),
+            CHECK (method != 'seeded-media'
+                   OR seeded_from_tank_code IS NOT NULL),
+            CHECK ((status = 'cycled' AND cycled_on IS NOT NULL
+                    AND closed_on IS NULL)
+                   OR (status IN ('failed', 'abandoned')
+                       AND closed_on IS NOT NULL AND close_reason != ''
+                       AND cycled_on IS NULL)
+                   OR (status IN ('setup', 'dosing', 'nitrite-spike',
+                                  'nitrate-present')
+                       AND cycled_on IS NULL AND closed_on IS NULL)),
+            CHECK (cycled_on IS NULL OR cycled_on >= started_on),
+            CHECK (closed_on IS NULL OR closed_on >= started_on)
+        );
+        CREATE INDEX tank_cycles_tank_idx
+            ON tank_cycles (tank_code, status);
+        CREATE UNIQUE INDEX tank_cycles_open_idx
+            ON tank_cycles (tank_code)
+            WHERE status IN ('setup', 'dosing', 'nitrite-spike',
+                             'nitrate-present');
+        CREATE TABLE tank_cycle_doses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cycle_id INTEGER NOT NULL REFERENCES tank_cycles (id),
+            dosed_on TEXT NOT NULL,
+            amount_ml REAL NOT NULL CHECK (amount_ml > 0),
+            solution_percent REAL
+                CHECK (solution_percent IS NULL
+                       OR solution_percent > 0),
+            target_mg_l REAL NOT NULL CHECK (target_mg_l > 0),
+            source TEXT NOT NULL DEFAULT '',
+            actor TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX tank_cycle_doses_cycle_idx
+            ON tank_cycle_doses (cycle_id, dosed_on);
+        CREATE TABLE tank_cycle_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            cycle_id INTEGER NOT NULL REFERENCES tank_cycles (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('started', 'phase', 'failed',
+                                'abandoned', 'stocking-override')),
+            from_status TEXT,
+            to_status TEXT,
+            on_date TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            actor TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX tank_cycle_events_cycle_idx
+            ON tank_cycle_events (cycle_id, id);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
