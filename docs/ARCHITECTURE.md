@@ -109,6 +109,13 @@ reasoned restock/shrinkage/waste/correction adjustments.
 
 ## Backup, export/import and audit
 
+These live in the `reefly.ops` package, split by concern:
+`ops.tables` (table metadata, export constants), `ops.backup`,
+`ops.transfer` (export/import), `ops.invariants` with the invariant
+SQL grouped in `ops.checks_core`/`checks_facility`/`checks_venue`/
+`checks_care`, and `ops.audit`. Public names are re-exported from
+`reefly.ops`; a test keeps every submodule under 1,000 lines.
+
 Backups use the SQLite online backup API into a `0600` file with a JSON
 manifest sidecar (schema version, table counts, size, sha256); verify
 opens read-only and checks integrity, schema version, foreign keys and

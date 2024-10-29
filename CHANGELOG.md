@@ -3,6 +3,27 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.71.0
+
+- Quality round addressing the $420-milestone API grade findings, no
+  behaviour change and no schema migration. The 2,847-line `ops.py`
+  grab-bag (backup, export/import, ~130 invariant SQL checks, audit)
+  is split into the `reefly.ops` package -- `tables`, `backup`,
+  `transfer`, `invariants` with the check SQL grouped thematically
+  in `checks_core`/`checks_facility`/`checks_venue`/`checks_care`,
+  and `audit` -- with the public names re-exported from
+  `reefly.ops` so callers are unchanged; a regression guard keeps
+  every submodule under 1,000 lines. List enrichment N+1s the grader
+  flagged are batched into single aggregate queries:
+  `collection.list_institutions` (open acquisition/deaccession
+  counts), `biosecurity.list_threats` (live/total outbreak counts)
+  and `biosecurity.list_outbreaks` (observation/treatment aggregates
+  and fallow days; the five-query per-row path remains only for a
+  single outbreak). `tests/test_cli_ops.py` now asserts on parsed
+  JSON payloads (feed stock after restock, plan ration, medication
+  stock, health-check condition/weight, course diagnosis, equipment
+  cost/readings) instead of only exit code 0.
+
 ## 0.70.0
 
 - Keeper PIN authentication (schema migration 62): keeper identity
