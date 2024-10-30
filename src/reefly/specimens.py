@@ -7,7 +7,9 @@ checks, inside one transaction:
 * no resident species is marked incompatible with it;
 * total bioload stays within the tank's capacity;
 * social species meet their minimum group size in that tank;
-* the tank is in a state that may receive animals.
+* the tank is in a state that may receive animals;
+* the tank's nitrogen cycle is established (see ``reefly.cycling``),
+  or a senior keeper explicitly overrides with a recorded reason.
 """
 
 from __future__ import annotations
@@ -55,17 +57,31 @@ def check_placement(
     *,
     exclude_specimen: str | None = None,
     quarantine: bool = False,
-) -> None:
-    """Raise ConflictError if ``quantity`` of ``species`` cannot enter tank."""
+    cycle_override_by: str | None = None,
+    cycle_override_reason: str = "",
+) -> Row | None:
+    """Raise ConflictError if ``quantity`` of ``species`` cannot enter tank.
+
+    Returns the tank's cycle case when stocking proceeds only on a
+    senior cycle override, so the caller can record the override in
+    the same transaction; ``None`` for an ordinary placement.
+    """
     problems = species_mod.check_tank_fit(species, tank)
     if problems:
         raise ConflictError(
             f"{species['code']} cannot live in {tank['code']}: " + "; ".join(problems),
             code="tank_fit",
         )
+    from reefly import cycling as cycling_mod
     from reefly import equipment as equipment_mod
 
     equipment_mod.assert_tank_life_support(store, tank)
+    overridden_cycle = cycling_mod.assert_stocking_allowed(
+        store,
+        tank,
+        override_by=cycle_override_by,
+        override_reason=cycle_override_reason,
+    )
     expected = "quarantine" if quarantine else "active"
     if tank["status"] != expected:
         raise ConflictError(
@@ -123,6 +139,7 @@ def check_placement(
                 f"makes {total}",
                 code="min_group_size",
             )
+    return overridden_cycle
 
 
 def create_specimen(
@@ -140,6 +157,8 @@ def create_specimen(
     source: str = "",
     notes: str = "",
     quarantine_days: int | None = None,
+    cycle_override_by: str | None = None,
+    cycle_override_reason: str = "",
 ) -> Row:
     """Register a specimen into a tank.
 
@@ -173,7 +192,15 @@ def create_specimen(
                 f"{tank['code']} is {tank['status']}",
                 code="tank_not_quarantine",
             )
-        check_placement(store, species, tank, quantity, quarantine=in_quarantine)
+        overridden_cycle = check_placement(
+            store,
+            species,
+            tank,
+            quantity,
+            quarantine=in_quarantine,
+            cycle_override_by=cycle_override_by,
+            cycle_override_reason=cycle_override_reason,
+        )
         status = "quarantine" if in_quarantine else "resident"
         stamp = now_iso()
         conn.execute(
@@ -211,6 +238,18 @@ def create_specimen(
             )
         else:
             detail = f"{quantity} x {species['code']} direct into {tank['code']}"
+        if overridden_cycle is not None:
+            from reefly import cycling as cycling_mod
+
+            cycling_mod.record_stocking_override(
+                store,
+                conn,
+                overridden_cycle,
+                actor=actor,
+                override_by=cycle_override_by or "",
+                override_reason=cycle_override_reason,
+                specimen_code=code,
+            )
         store.audit(conn, actor, "create", "specimen", code, detail)
     return get_specimen(store, code)
 
@@ -261,6 +300,8 @@ def transfer_specimen(
     destination_tank_code: str,
     *,
     reason: str = "",
+    cycle_override_by: str | None = None,
+    cycle_override_reason: str = "",
 ) -> Row:
     reason = optional_text(reason, "reason", max_len=300)
     with store.mutate(actor) as conn:
@@ -292,12 +333,14 @@ def transfer_specimen(
             destination["code"],
         )
         species = species_mod.get_species(store, str(specimen["species_code"]))
-        check_placement(
+        overridden_cycle = check_placement(
             store,
             species,
             destination,
             int(specimen["quantity"]),
             exclude_specimen=str(specimen["code"]),
+            cycle_override_by=cycle_override_by,
+            cycle_override_reason=cycle_override_reason,
         )
         conn.execute(
             "UPDATE specimens SET tank_code = ?, updated_at = ? WHERE code = ?",
@@ -315,6 +358,18 @@ def transfer_specimen(
                 now_iso(),
             ),
         )
+        if overridden_cycle is not None:
+            from reefly import cycling as cycling_mod
+
+            cycling_mod.record_stocking_override(
+                store,
+                conn,
+                overridden_cycle,
+                actor=actor,
+                override_by=cycle_override_by or "",
+                override_reason=cycle_override_reason,
+                specimen_code=str(specimen["code"]),
+            )
         store.audit(
             conn,
             actor,

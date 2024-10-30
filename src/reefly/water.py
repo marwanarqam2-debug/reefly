@@ -31,6 +31,7 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, timedelta
 
+from reefly import cycling as cycling_mod
 from reefly import tanks as tanks_mod
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 from reefly.keepers import require_active_keeper
@@ -111,7 +112,14 @@ def _alert_candidates(
 ) -> list[tuple[str, float, str, str | None, str]]:
     """(parameter, value, severity, species_code, message) tuples."""
     found: list[tuple[str, float, str, str | None, str]] = []
+    # While a nitrogen cycle is being established, ammonia and
+    # nitrite readings are the process working, not an emergency:
+    # suppress those two generic bands for that tank. Nitrate and
+    # resident-species ranges still alert.
+    cycling = cycling_mod.open_cycle_for_tank(store, str(tank["code"]))
     for name, (warn, crit) in HIGH_BANDS.items():
+        if cycling is not None and name in ("ammonia", "nitrite"):
+            continue
         if name in readings and readings[name] > warn:
             severity = "critical" if readings[name] > crit else "warning"
             found.append(

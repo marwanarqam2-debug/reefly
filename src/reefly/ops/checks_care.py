@@ -486,4 +486,48 @@ CHECKS: tuple[tuple[str, str], ...] = (
            OR (status = 'open' AND keeper_code IS NOT NULL)
         """,
     ),
+    (
+        "tank cycle state",
+        """
+        SELECT 'tank cycle ' || code || ' is ' || status
+            || ' with inconsistent dates or seed tank'
+        FROM tank_cycles
+        WHERE (status = 'cycled' AND (cycled_on IS NULL
+               OR cycled_on < started_on))
+           OR (status IN ('failed', 'abandoned')
+               AND (closed_on IS NULL OR close_reason = ''))
+           OR (method = 'seeded-media'
+               AND seeded_from_tank_code IS NULL)
+           OR seeded_from_tank_code = tank_code
+        """,
+    ),
+    (
+        "tank cycle dose timing",
+        """
+        SELECT 'tank cycle dose ' || d.id || ' predates cycle '
+            || c.code || ' start'
+        FROM tank_cycle_doses d
+        JOIN tank_cycles c ON c.id = d.cycle_id
+        WHERE d.dosed_on < c.started_on
+        """,
+    ),
+    (
+        "uncycled tank stocked without override",
+        """
+        SELECT 'specimen ' || sp.code || ' lives in tank '
+            || sp.tank_code || ' whose latest cycle ' || c.code
+            || ' is ' || c.status || ' with no stocking override'
+        FROM specimens sp
+        JOIN tank_cycles c ON c.tank_code = sp.tank_code
+        WHERE sp.status IN ('resident', 'quarantine')
+          AND c.status != 'cycled'
+          AND c.id = (SELECT MAX(id) FROM tank_cycles
+                      WHERE tank_code = sp.tank_code)
+          AND NOT EXISTS (
+              SELECT 1 FROM tank_cycle_events e
+              WHERE e.cycle_id = c.id
+                AND e.kind = 'stocking-override'
+                AND e.detail LIKE sp.code || ' %')
+        """,
+    ),
 )
