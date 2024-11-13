@@ -196,6 +196,12 @@ reefly culture forecast ROT-1
 reefly culture harvest ROT-1 --volume-litres 40 --tank REEF-1
 reefly culture demand
 reefly culture report
+reefly tank cycle start CYC-1 --tank REEF-2 --method fishless-ammonia
+reefly tank cycle dose-calc --volume-litres 120000 --solution-percent 10
+reefly tank cycle dose CYC-1 --solution-percent 10
+reefly tank cycle evaluate CYC-1
+reefly tank cycle show CYC-1
+reefly tank cycle due
 reefly biosecurity threat-create ICH --name "Marine ich" --kind parasite --host-scope fish --fallow-days 30
 reefly biosecurity outbreak OB-1 --threat ICH --tank REEF-1
 reefly biosecurity observe OB-1 --result positive --affected 3
@@ -489,6 +495,11 @@ reefly health
 - Global options come first: `--db`, `--actor`, `--json`.
 - Mutations require an actor (`--actor` or `$REEFLY_ACTOR`) for the
   audit trail. The database file is created with `0600` permissions.
+- A tank with a nitrogen-cycle case (`tank cycle start`) refuses
+  stocking until the cycle evaluates `cycled` from its recorded
+  water tests, unless a senior-keeper/manager overrides with
+  `--cycle-override-by`/`--cycle-override-reason` (recorded).
+  Tanks without a cycle case are unaffected.
 - Keeper PINs are opt-in: once a keeper enrols (`keeper set-pin`,
   new PIN in `$REEFLY_NEW_PIN`), actions gated on that keeper require
   the PIN in `$REEFLY_PIN` -- PINs are environment variables only,

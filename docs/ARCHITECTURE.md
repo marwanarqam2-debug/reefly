@@ -79,6 +79,25 @@ a manager (PIN-verified if the manager has enrolled). Export excludes
 the credential table and import refuses it
 (`ops.NON_EXPORTABLE_TABLES`); whole-file backups include it.
 
+## Nitrogen-cycle establishment
+
+`cycling.py` tracks fishless establishment of new/renovated tanks.
+The phase machine (setup -> dosing -> nitrite-spike ->
+nitrate-present -> cycled, plus failed/abandoned) is driven only
+by the tank's recorded water tests: `evaluate` recomputes the phase
+from ammonia/nitrite/nitrate history (spike seen, nitrate present,
+two consecutive clean full-panel days after a dose, method minimum
+duration) and persists advances and regressions alike, so a cycled
+tank that goes dirty re-closes its own gate. The stocking gate
+lives in `specimens.check_placement`, so intake, transfer,
+quarantine release, breeding graduation and every other placement
+path share it; tanks with no cycle case are grandfathered, and the
+sole bypass is a senior-keeper/manager override with a reason,
+recorded as a cycle event in the stocking transaction. While a
+cycle is open, `water` suppresses the generic ammonia/nitrite
+alert bands for that tank -- expected readings, not emergencies --
+while nitrate and species-range alerts still fire.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

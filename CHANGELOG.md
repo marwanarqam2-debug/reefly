@@ -3,6 +3,36 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.72.0
+
+- Nitrogen-cycle establishment (schema migration 63): new or
+  renovated tanks get a tracked fishless cycle case (`tank cycle
+  start/dose/evaluate/show/list/fail/abandon/due/dose-calc`) instead
+  of keeper folklore. Methods: fishless ammonia, fish-food,
+  seeded-media (source tank must be mature -- holding animals or
+  itself cycled) and bottled bacteria; a cycle refuses a tank with
+  live residents and a second open case per tank. Doses record the
+  ammonia source with a calculator (target mg/L and solution
+  strength against tank volume give millilitres). `evaluate` walks
+  setup -> dosing -> nitrite-spike -> nitrate-present -> cycled
+  purely from the tank's recorded water tests: nitrite must have
+  spiked and fallen, nitrate must be present, ammonia and nitrite
+  must read clean on two consecutive full-panel test days after a
+  dose, past a method minimum (7 days, 5 bottled, 3 seeded);
+  dirty readings after cycling regress the phase and re-close the
+  gate, and a 21-day no-nitrite stall is flagged with a next
+  action. Stocking is gated in `check_placement` -- a tank whose
+  latest cycle is not cycled refuses animals on every placement
+  path (`tank_not_cycled`); tanks with no cycle case are
+  grandfathered. The only way through is `--cycle-override-by` an
+  active senior-keeper/manager (PIN-verified where enrolled) with
+  `--cycle-override-reason` on specimen create/transfer, recorded
+  as a cycle event and in the audit trail. While a cycle is open
+  the generic ammonia/nitrite water alerts are suppressed for that
+  tank (the process working, not an emergency); nitrate and
+  species-range alerts still fire. Import/validate gained cycle
+  state, dose-timing and uncycled-stocking invariants.
+
 ## 0.71.0
 
 - Quality round addressing the $420-milestone API grade findings, no
