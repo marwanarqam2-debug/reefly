@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from reefly import (
+    cycling,
     exhibits,
     quarantine,
     species,
@@ -58,6 +59,49 @@ def register(sub: SubParsers) -> None:
     status.add_argument("code")
     status.add_argument("new_status")
     status.add_argument("--reason", default="")
+    cycle = tank_sub.add_parser(
+        "cycle", help="nitrogen-cycle establishment for new/renovated tanks"
+    )
+    cycle_sub = cycle.add_subparsers(dest="cycle_action", required=True)
+    cyc_start = cycle_sub.add_parser("start")
+    cyc_start.add_argument("code")
+    cyc_start.add_argument("--tank", required=True)
+    cyc_start.add_argument("--method", default="fishless-ammonia")
+    cyc_start.add_argument("--target-ammonia-mg-l", type=float, default=2.0)
+    cyc_start.add_argument("--seeded-from")
+    cyc_start.add_argument("--started-on")
+    cyc_start.add_argument("--notes", default="")
+    cyc_dose = cycle_sub.add_parser("dose")
+    cyc_dose.add_argument("code")
+    cyc_dose.add_argument("--amount-ml", type=float)
+    cyc_dose.add_argument("--solution-percent", type=float)
+    cyc_dose.add_argument("--target-mg-l", type=float)
+    cyc_dose.add_argument("--source", default="")
+    cyc_dose.add_argument("--dosed-on")
+    cyc_dose.add_argument("--notes", default="")
+    cyc_eval = cycle_sub.add_parser("evaluate")
+    cyc_eval.add_argument("code")
+    cyc_eval.add_argument("--as-of")
+    cyc_show = cycle_sub.add_parser("show")
+    cyc_show.add_argument("code")
+    cyc_show.add_argument("--as-of")
+    cyc_list = cycle_sub.add_parser("list")
+    cyc_list.add_argument("--tank")
+    cyc_list.add_argument("--status")
+    cyc_fail = cycle_sub.add_parser("fail")
+    cyc_fail.add_argument("code")
+    cyc_fail.add_argument("--reason", required=True)
+    cyc_fail.add_argument("--on")
+    cyc_abandon = cycle_sub.add_parser("abandon")
+    cyc_abandon.add_argument("code")
+    cyc_abandon.add_argument("--reason", required=True)
+    cyc_abandon.add_argument("--on")
+    cyc_due = cycle_sub.add_parser("due")
+    cyc_due.add_argument("--as-of")
+    cyc_calc = cycle_sub.add_parser("dose-calc")
+    cyc_calc.add_argument("--volume-litres", type=float, required=True)
+    cyc_calc.add_argument("--target-mg-l", type=float, default=2.0)
+    cyc_calc.add_argument("--solution-percent", type=float, required=True)
 
     sp = sub.add_parser("species", help="species profiles")
     sp_sub = sp.add_subparsers(dest="action", required=True)
@@ -106,6 +150,8 @@ def register(sub: SubParsers) -> None:
     create.add_argument("--source", default="")
     create.add_argument("--notes", default="")
     create.add_argument("--quarantine-days", type=int)
+    create.add_argument("--cycle-override-by")
+    create.add_argument("--cycle-override-reason", default="")
     listing = specimen_sub.add_parser("list")
     listing.add_argument("--tank")
     listing.add_argument("--species")
@@ -116,6 +162,8 @@ def register(sub: SubParsers) -> None:
     transfer.add_argument("code")
     transfer.add_argument("--to", required=True)
     transfer.add_argument("--reason", default="")
+    transfer.add_argument("--cycle-override-by")
+    transfer.add_argument("--cycle-override-reason", default="")
     death = specimen_sub.add_parser("death")
     death.add_argument("code")
     death.add_argument("--quantity", type=int, default=1)
@@ -242,6 +290,8 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     store, actor, args.code, args.new_status, reason=args.reason
                 )
             )
+        if args.action == "cycle":
+            return _handle_cycle(store, actor, args)
     if command == "species":
         if args.action == "create":
             return _one(
@@ -316,6 +366,8 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
                     source=args.source,
                     notes=args.notes,
                     quarantine_days=args.quarantine_days,
+                    cycle_override_by=args.cycle_override_by,
+                    cycle_override_reason=args.cycle_override_reason,
                 )
             )
         if args.action == "list":
@@ -340,7 +392,13 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
         if args.action == "transfer":
             return _one(
                 specimens.transfer_specimen(
-                    store, actor, args.code, args.to, reason=args.reason
+                    store,
+                    actor,
+                    args.code,
+                    args.to,
+                    reason=args.reason,
+                    cycle_override_by=args.cycle_override_by,
+                    cycle_override_reason=args.cycle_override_reason,
                 )
             )
         if args.action == "death":
@@ -456,3 +514,85 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
         if args.action == "report":
             return _one(quarantine.quarantine_report(store, as_of=args.as_of))
     return None
+
+
+def _handle_cycle(store: Store, actor: str, args: argparse.Namespace) -> Result:
+    action = args.cycle_action
+    if action == "start":
+        return _one(
+            cycling.start_cycle(
+                store,
+                actor,
+                code=args.code,
+                tank_code=args.tank,
+                method=args.method,
+                target_ammonia_mg_l=args.target_ammonia_mg_l,
+                seeded_from_tank_code=args.seeded_from,
+                started_on=args.started_on,
+                notes=args.notes,
+            )
+        )
+    if action == "dose":
+        return _one(
+            cycling.record_dose(
+                store,
+                actor,
+                args.code,
+                amount_ml=args.amount_ml,
+                solution_percent=args.solution_percent,
+                target_mg_l=args.target_mg_l,
+                source=args.source,
+                dosed_on=args.dosed_on,
+                notes=args.notes,
+            )
+        )
+    if action == "evaluate":
+        return _one(cycling.evaluate_cycle(store, actor, args.code, as_of=args.as_of))
+    if action == "show":
+        return _one(cycling.cycle_report(store, args.code, as_of=args.as_of))
+    if action == "list":
+        return _rows(
+            cycling.list_cycles(store, tank_code=args.tank, status=args.status),
+            [
+                ("code", "CODE"),
+                ("tank_code", "TANK"),
+                ("status", "STATUS"),
+                ("method", "METHOD"),
+                ("started_on", "STARTED"),
+                ("cycled_on", "CYCLED"),
+            ],
+        )
+    if action == "fail":
+        return _one(
+            cycling.fail_cycle(store, actor, args.code, reason=args.reason, on=args.on)
+        )
+    if action == "abandon":
+        return _one(
+            cycling.abandon_cycle(
+                store, actor, args.code, reason=args.reason, on=args.on
+            )
+        )
+    if action == "due":
+        return _rows(
+            cycling.due_cycles(store, as_of=args.as_of),
+            [
+                ("code", "CODE"),
+                ("tank_code", "TANK"),
+                ("status", "STATUS"),
+                ("started_on", "STARTED"),
+                ("due_reasons", "DUE"),
+            ],
+        )
+    # dose-calc
+    return _one(
+        {
+            "volume_litres": args.volume_litres,
+            "target_mg_l": args.target_mg_l,
+            "solution_percent": args.solution_percent,
+            "amount_ml": cycling.dose_millilitres(
+                volume_litres=args.volume_litres,
+                target_mg_l=args.target_mg_l,
+                solution_percent=args.solution_percent,
+            ),
+        }
+    )
