@@ -6374,4 +6374,65 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        64,
+        """
+        CREATE TABLE exposure_traces (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            outbreak_code TEXT NOT NULL REFERENCES outbreaks (code),
+            window_days INTEGER NOT NULL CHECK (window_days >= 1),
+            window_start_on TEXT NOT NULL,
+            traced_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            closed_on TEXT,
+            created_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (window_start_on < traced_on),
+            CHECK ((status = 'closed' AND closed_on IS NOT NULL)
+                   OR (status = 'open' AND closed_on IS NULL))
+        );
+        CREATE INDEX exposure_traces_outbreak_idx
+            ON exposure_traces (outbreak_code, status);
+        CREATE TABLE exposure_contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trace_id INTEGER NOT NULL REFERENCES exposure_traces (id),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            exposure_kind TEXT NOT NULL
+                CHECK (exposure_kind IN ('direct-resident',
+                                         'transferred-out', 'indirect')),
+            risk TEXT NOT NULL CHECK (risk IN ('high', 'medium', 'low')),
+            recommendation TEXT NOT NULL
+                CHECK (recommendation IN ('quarantine', 'test', 'watch',
+                                          'no-action')),
+            first_exposed_on TEXT NOT NULL,
+            last_exposed_on TEXT NOT NULL,
+            watch_until TEXT NOT NULL,
+            current_tank_code TEXT REFERENCES tanks (code),
+            status TEXT NOT NULL DEFAULT 'watching'
+                CHECK (status IN ('watching', 'quarantined', 'cleared',
+                                  'confirmed', 'dismissed')),
+            outcome_on TEXT,
+            outcome_reason TEXT NOT NULL DEFAULT '',
+            linked_outbreak_code TEXT REFERENCES outbreaks (code),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (trace_id, specimen_code),
+            CHECK (first_exposed_on <= last_exposed_on),
+            CHECK (watch_until >= last_exposed_on),
+            CHECK (status NOT IN ('cleared', 'confirmed', 'dismissed')
+                   OR outcome_on IS NOT NULL)
+        );
+        CREATE INDEX exposure_contacts_trace_idx
+            ON exposure_contacts (trace_id, status, risk);
+        CREATE INDEX exposure_contacts_specimen_idx
+            ON exposure_contacts (specimen_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

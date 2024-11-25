@@ -530,4 +530,29 @@ CHECKS: tuple[tuple[str, str], ...] = (
                 AND e.detail LIKE sp.code || ' %')
         """,
     ),
+    (
+        "exposure contact watch window",
+        """
+        SELECT 'exposure contact ' || c.specimen_code || ' in trace '
+            || t.code || ' has an inconsistent watch window'
+        FROM exposure_contacts c
+        JOIN exposure_traces t ON t.id = c.trace_id
+        WHERE c.first_exposed_on > c.last_exposed_on
+           OR c.watch_until < c.last_exposed_on
+           OR c.last_exposed_on > t.traced_on
+           OR (c.status = 'cleared' AND c.outcome_on < c.watch_until)
+        """,
+    ),
+    (
+        "exposure trace closure",
+        """
+        SELECT 'exposure trace ' || t.code || ' is closed with '
+            || COUNT(c.id) || ' open contacts'
+        FROM exposure_traces t
+        JOIN exposure_contacts c ON c.trace_id = t.id
+            AND c.status IN ('watching', 'quarantined')
+        WHERE t.status = 'closed'
+        GROUP BY t.code
+        """,
+    ),
 )
