@@ -6,6 +6,7 @@ import argparse
 
 from reefly import (
     biosecurity,
+    exposure,
     transport,
 )
 from reefly.cli._common import Result, SubParsers, _one, _rows
@@ -85,6 +86,32 @@ def register(sub: SubParsers) -> None:
     fallow_complete.add_argument("--reason", default="")
     report = bio_sub.add_parser("report")
     report.add_argument("--as-of")
+    trace = bio_sub.add_parser("trace", help="trace outbreak exposure contacts")
+    trace.add_argument("code")
+    trace.add_argument("--outbreak", required=True)
+    trace.add_argument("--window-days", type=int)
+    trace.add_argument("--traced-on")
+    trace.add_argument("--notes", default="")
+    traces = bio_sub.add_parser("traces")
+    traces.add_argument("--outbreak")
+    traces.add_argument("--status")
+    trace_show = bio_sub.add_parser("trace-show")
+    trace_show.add_argument("code")
+    contacts = bio_sub.add_parser("contacts")
+    contacts.add_argument("trace")
+    contacts.add_argument("--status")
+    contacts.add_argument("--risk")
+    contact_status = bio_sub.add_parser("contact-status")
+    contact_status.add_argument("trace")
+    contact_status.add_argument("specimen")
+    contact_status.add_argument("status")
+    contact_status.add_argument("--on")
+    contact_status.add_argument("--reason", default="")
+    contact_status.add_argument("--outbreak-code")
+    trace_due = bio_sub.add_parser("trace-due")
+    trace_due.add_argument("--as-of")
+    trace_report = bio_sub.add_parser("trace-report")
+    trace_report.add_argument("--as-of")
 
     transport_cmd = sub.add_parser(
         "transport", help="animal transport shipments and containers"
@@ -357,6 +384,77 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             )
         if args.action == "report":
             return _one(biosecurity.biosecurity_report(store, as_of=args.as_of))
+        if args.action == "trace":
+            return _one(
+                exposure.trace_outbreak(
+                    store,
+                    actor,
+                    code=args.code,
+                    outbreak_code=args.outbreak,
+                    window_days=args.window_days,
+                    traced_on=args.traced_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "traces":
+            return _rows(
+                exposure.list_traces(
+                    store, outbreak_code=args.outbreak, status=args.status
+                ),
+                [
+                    ("code", "CODE"),
+                    ("outbreak_code", "OUTBREAK"),
+                    ("status", "STATUS"),
+                    ("traced_on", "TRACED"),
+                    ("contact_count", "CONTACTS"),
+                    ("high_risk_contacts", "HIGH"),
+                    ("open_contacts", "OPEN"),
+                ],
+            )
+        if args.action == "trace-show":
+            return _one(exposure.get_trace(store, args.code))
+        if args.action == "contacts":
+            return _rows(
+                exposure.list_contacts(
+                    store, args.trace, status=args.status, risk=args.risk
+                ),
+                [
+                    ("specimen_code", "SPECIMEN"),
+                    ("exposure_kind", "KIND"),
+                    ("risk", "RISK"),
+                    ("recommendation", "ACTION"),
+                    ("status", "STATUS"),
+                    ("current_tank_code", "TANK"),
+                    ("watch_until", "WATCH_UNTIL"),
+                ],
+            )
+        if args.action == "contact-status":
+            return _one(
+                exposure.set_contact_status(
+                    store,
+                    actor,
+                    args.trace,
+                    args.specimen,
+                    args.status,
+                    on=args.on,
+                    reason=args.reason,
+                    outbreak_code=args.outbreak_code,
+                )
+            )
+        if args.action == "trace-due":
+            return _rows(
+                exposure.due_contacts(store, as_of=args.as_of),
+                [
+                    ("trace_code", "TRACE"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("risk", "RISK"),
+                    ("status", "STATUS"),
+                    ("watch_until", "WATCH_UNTIL"),
+                    ("due_reasons", "DUE"),
+                ],
+            )
+        if args.action == "trace-report":
+            return _one(exposure.exposure_report(store, as_of=args.as_of))
     if command == "transport":
         if args.action == "container-create":
             return _one(
