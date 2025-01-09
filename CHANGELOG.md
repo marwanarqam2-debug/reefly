@@ -3,6 +3,30 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.73.0
+
+- Outbreak exposure tracing (schema migration 64): `biosecurity
+  trace/traces/trace-show/contacts/contact-status/trace-due/
+  trace-report` answer who shared water with a sick tank before the
+  threat was confirmed. Residency intervals are reconstructed per
+  specimen from acquisition dates and transfer history; a trace
+  looks back a window from detection (default the threat's fallow
+  period) and records direct residents, animals that transferred
+  out of the outbreak tank during the window, and second-order
+  contacts that shared a destination tank with an exposed animal
+  after it arrived. Each contact is risk-rated with a
+  recommendation (quarantine/test/watch/no-action) and a
+  watch-until date one fallow period past its last exposure.
+  Contacts move watching -> quarantined -> cleared/confirmed (or
+  dismissed with a reason); clearing before the watch period ends
+  is refused, confirming a contact now living in another tank
+  opens a linked suspected outbreak there (or links the live one
+  already open for that threat), and a trace closes itself when
+  its last open contact resolves. `trace-due` lists high-risk
+  contacts still merely watching and watches that have elapsed.
+  Import/validate gained exposure watch-window and trace-closure
+  invariants.
+
 ## 0.72.0
 
 - Nitrogen-cycle establishment (schema migration 63): new or

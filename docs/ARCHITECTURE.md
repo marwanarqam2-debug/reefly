@@ -98,6 +98,20 @@ cycle is open, `water` suppresses the generic ammonia/nitrite
 alert bands for that tank -- expected readings, not emergencies --
 while nitrate and species-range alerts still fire.
 
+## Exposure tracing
+
+`exposure.py` reconstructs per-specimen residency intervals from
+acquisition dates and the transfer log, then traces an outbreak
+backwards over a look-back window (default the threat's fallow
+period): direct residents of the sick tank, animals that left it
+during the window, and second-order contacts that shared a
+destination tank with an exposed animal afterwards. Contacts carry
+risk, a recommendation and a watch-until date; their state machine
+refuses clearing inside the watch window, and confirming a contact
+in another tank opens (or links) a suspected outbreak there, so a
+trace ends in biosecurity action rather than a report. A trace
+closes itself when its last open contact resolves.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

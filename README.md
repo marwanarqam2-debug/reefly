@@ -208,6 +208,10 @@ reefly biosecurity observe OB-1 --result positive --affected 3
 reefly biosecurity outbreak-status OB-1 confirmed
 reefly biosecurity treat OB-1 --kind medication --product "copper sulfate" --withdrawal-days 14
 reefly biosecurity check-tank REEF-1
+reefly biosecurity trace TR-1 --outbreak OB-1
+reefly biosecurity contacts TR-1
+reefly biosecurity contact-status TR-1 MOVED-1 quarantined
+reefly biosecurity trace-due
 reefly biosecurity report
 reefly transport container-create BOX-1 --name "Insulated box" --volume-litres 40 --max-animals 4 --oxygen-system oxygen --insulated
 reefly transport plan SHIP-1 --direction outbound --purpose loan --institution BAYAQ --departs-on 2026-07-10 --expected-arrival-on 2026-07-11 --transport-cost 120.50
