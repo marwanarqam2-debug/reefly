@@ -6435,4 +6435,72 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        65,
+        """
+        CREATE TABLE stocking_scenarios (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            title TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'evaluated', 'approved',
+                                  'rejected', 'archived')),
+            verdict TEXT
+                CHECK (verdict IS NULL
+                       OR verdict IN ('ok', 'caution', 'blocked')),
+            current_bioload_kg REAL CHECK (current_bioload_kg >= 0),
+            projected_bioload_kg REAL CHECK (projected_bioload_kg >= 0),
+            projected_count INTEGER CHECK (projected_count >= 0),
+            blocker_count INTEGER CHECK (blocker_count >= 0),
+            warning_count INTEGER CHECK (warning_count >= 0),
+            evaluated_on TEXT,
+            decided_by TEXT,
+            decided_on TEXT,
+            decision_reason TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'draft' AND verdict IS NULL
+                    AND evaluated_on IS NULL)
+                   OR status != 'draft'),
+            CHECK (status NOT IN ('approved', 'rejected')
+                   OR (decided_by IS NOT NULL AND decided_on IS NOT NULL
+                       AND verdict IS NOT NULL)),
+            CHECK (status != 'approved' OR verdict != 'blocked')
+        );
+        CREATE INDEX stocking_scenarios_tank_idx
+            ON stocking_scenarios (tank_code, status);
+        CREATE TABLE stocking_changes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            scenario_id INTEGER NOT NULL
+                REFERENCES stocking_scenarios (id),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            action TEXT NOT NULL CHECK (action IN ('add', 'remove')),
+            quantity INTEGER NOT NULL CHECK (quantity >= 1),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (scenario_id, species_code, action)
+        );
+        CREATE INDEX stocking_changes_scenario_idx
+            ON stocking_changes (scenario_id, action);
+        CREATE TABLE stocking_findings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            scenario_id INTEGER NOT NULL
+                REFERENCES stocking_scenarios (id),
+            severity TEXT NOT NULL
+                CHECK (severity IN ('blocker', 'warning', 'info')),
+            kind TEXT NOT NULL,
+            species_code TEXT REFERENCES species (code),
+            detail TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX stocking_findings_scenario_idx
+            ON stocking_findings (scenario_id, severity);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

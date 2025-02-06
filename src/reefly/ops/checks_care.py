@@ -555,4 +555,32 @@ CHECKS: tuple[tuple[str, str], ...] = (
         GROUP BY t.code
         """,
     ),
+    (
+        "stocking scenario verdict consistency",
+        """
+        SELECT 'stocking scenario ' || sc.code || ' is ' || sc.status
+            || ' with verdict ' || COALESCE(sc.verdict, 'none')
+            || ' but ' || COUNT(f.id) || ' blocker findings'
+        FROM stocking_scenarios sc
+        LEFT JOIN stocking_findings f
+          ON f.scenario_id = sc.id AND f.severity = 'blocker'
+        WHERE sc.status IN ('evaluated', 'approved', 'rejected')
+        GROUP BY sc.id
+        HAVING (sc.verdict = 'blocked') != (COUNT(f.id) > 0)
+            OR sc.blocker_count != COUNT(f.id)
+        """,
+    ),
+    (
+        "stocking scenario decision state",
+        """
+        SELECT 'stocking scenario ' || code || ' is ' || status
+            || ' without a coherent decision record'
+        FROM stocking_scenarios
+        WHERE (status IN ('approved', 'rejected')
+               AND (decided_by IS NULL OR decided_on IS NULL
+                    OR verdict IS NULL))
+           OR (status = 'approved' AND verdict = 'blocked')
+           OR (status = 'draft' AND verdict IS NOT NULL)
+        """,
+    ),
 )
