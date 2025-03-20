@@ -112,6 +112,19 @@ in another tank opens (or links) a suspected outbreak there, so a
 trace ends in biosecurity action rather than a report. A trace
 closes itself when its last open contact resolves.
 
+## Stocking simulation
+
+`stocking.py` projects add/remove species-group changes onto a
+tank's live residents and evaluates the whole projected community --
+bioload, tank fit, the intersected temperature/pH/salinity window,
+incompatibilities, minimum group sizes and temperament friction --
+storing findings with the evaluation snapshot. Scenarios are
+draft/evaluated/approved/rejected/archived; editing an evaluated
+scenario invalidates its snapshot back to draft, a blocked verdict
+cannot be approved, and a caution approval needs a reason.
+`simulate` is the same projection with nothing saved, so curators
+can ask before they propose.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

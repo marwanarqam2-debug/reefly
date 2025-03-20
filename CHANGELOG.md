@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.74.0
+
+- What-if stocking simulator (schema migration 65): `stocking
+  simulate/create/change/drop-change/evaluate/show/list/decide/
+  archive/compare/report` project adding and removing whole species
+  groups against a tank without touching a specimen row. Evaluation
+  checks the whole projected community at once -- bioload against
+  capacity (over blocks, over 85% warns), tank salinity/temperature
+  fit, the shared temperature/pH/salinity window left by intersecting
+  every projected species' ranges (empty blocks, narrow warns),
+  recorded incompatibilities, minimum group sizes, temperament
+  friction (aggressive with peaceful, territorial crowding,
+  aggressive conspecifics), removals beyond what the tank holds,
+  maintenance/decommissioned tanks, and threatened-species permit
+  warnings -- and stores the findings with the snapshot. Scenarios
+  move draft -> evaluated -> approved/rejected/archived; editing an
+  evaluated scenario drops it back to draft with the snapshot
+  cleared, approving a blocked verdict is refused, and approving a
+  caution (or rejecting) needs a reason. `simulate` runs the same
+  projection ephemerally; `compare` diffs two evaluated scenarios
+  for one tank. Import/validate gained stocking verdict-consistency
+  and decision-state invariants.
+
 ## 0.73.0
 
 - Outbreak exposure tracing (schema migration 64): `biosecurity

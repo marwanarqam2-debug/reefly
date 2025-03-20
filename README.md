@@ -213,6 +213,13 @@ reefly biosecurity contacts TR-1
 reefly biosecurity contact-status TR-1 MOVED-1 quarantined
 reefly biosecurity trace-due
 reefly biosecurity report
+reefly stocking simulate REEF-1 --add TANG:3 --remove CLOWN:2
+reefly stocking create PLAN-A --tank REEF-1 --title "Add tangs"
+reefly stocking change PLAN-A add TANG 3
+reefly stocking evaluate PLAN-A
+reefly stocking decide PLAN-A approved
+reefly stocking compare PLAN-A PLAN-B
+reefly stocking report
 reefly transport container-create BOX-1 --name "Insulated box" --volume-litres 40 --max-animals 4 --oxygen-system oxygen --insulated
 reefly transport plan SHIP-1 --direction outbound --purpose loan --institution BAYAQ --departs-on 2026-07-10 --expected-arrival-on 2026-07-11 --transport-cost 120.50
 reefly transport add SHIP-1 CLOWNS-1
