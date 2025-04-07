@@ -6503,4 +6503,75 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        66,
+        """
+        CREATE TABLE preventive_protocols (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code TEXT NOT NULL UNIQUE,
+            species_code TEXT REFERENCES species (code),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('vaccination', 'deworming', 'screening',
+                                'bloodwork', 'dental', 'eye',
+                                'weight-review')),
+            interval_days INTEGER NOT NULL
+                CHECK (interval_days BETWEEN 1 AND 3650),
+            grace_days INTEGER NOT NULL DEFAULT 14
+                CHECK (grace_days BETWEEN 0 AND 365),
+            initial_offset_days INTEGER NOT NULL DEFAULT 30
+                CHECK (initial_offset_days BETWEEN 0 AND 3650),
+            priority TEXT NOT NULL DEFAULT 'routine'
+                CHECK (priority IN ('routine', 'important', 'critical')),
+            requires_vet INTEGER NOT NULL DEFAULT 0
+                CHECK (requires_vet IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'paused', 'retired')),
+            created_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX preventive_protocols_species_idx
+            ON preventive_protocols (species_code, status);
+        CREATE TABLE preventive_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            protocol_id INTEGER NOT NULL
+                REFERENCES preventive_protocols (id),
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'deferred', 'completed',
+                                  'skipped', 'cancelled')),
+            defer_until TEXT,
+            defer_reason TEXT NOT NULL DEFAULT '',
+            defer_count INTEGER NOT NULL DEFAULT 0
+                CHECK (defer_count BETWEEN 0 AND 3),
+            completed_on TEXT,
+            completed_by TEXT,
+            health_check_id INTEGER REFERENCES health_checks (id),
+            outcome TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'deferred'
+                   OR (defer_until IS NOT NULL AND defer_reason != ''
+                       AND defer_until > due_on)),
+            CHECK (status NOT IN ('completed', 'skipped')
+                   OR (completed_on IS NOT NULL
+                       AND completed_by IS NOT NULL)),
+            CHECK (status != 'skipped' OR outcome != ''),
+            CHECK (health_check_id IS NULL OR status = 'completed')
+        );
+        CREATE UNIQUE INDEX preventive_tasks_open_idx
+            ON preventive_tasks (protocol_id, specimen_code)
+            WHERE status IN ('scheduled', 'deferred');
+        CREATE INDEX preventive_tasks_due_idx
+            ON preventive_tasks (status, due_on);
+        CREATE INDEX preventive_tasks_specimen_idx
+            ON preventive_tasks (specimen_code, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

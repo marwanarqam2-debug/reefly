@@ -583,4 +583,39 @@ CHECKS: tuple[tuple[str, str], ...] = (
            OR (status = 'draft' AND verdict IS NOT NULL)
         """,
     ),
+    (
+        "preventive task species match",
+        """
+        SELECT 'preventive task ' || t.id || ' applies protocol '
+            || p.code || ' for ' || p.species_code || ' to specimen '
+            || t.specimen_code || ' of species ' || sp.species_code
+        FROM preventive_tasks t
+        JOIN preventive_protocols p ON p.id = t.protocol_id
+        JOIN specimens sp ON sp.code = t.specimen_code
+        WHERE p.species_code IS NOT NULL
+          AND p.species_code != sp.species_code
+        """,
+    ),
+    (
+        "preventive task health check link",
+        """
+        SELECT 'preventive task ' || t.id || ' links health check '
+            || t.health_check_id || ' recorded for another specimen'
+        FROM preventive_tasks t
+        JOIN health_checks hc ON hc.id = t.health_check_id
+        WHERE hc.specimen_code != t.specimen_code
+           OR t.status != 'completed'
+        """,
+    ),
+    (
+        "preventive open task uniqueness",
+        """
+        SELECT 'specimen ' || specimen_code || ' has ' || COUNT(*)
+            || ' open tasks for protocol ' || protocol_id
+        FROM preventive_tasks
+        WHERE status IN ('scheduled', 'deferred')
+        GROUP BY protocol_id, specimen_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
 )
