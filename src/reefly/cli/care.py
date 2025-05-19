@@ -8,6 +8,7 @@ from reefly import (
     equipment,
     feeding,
     health,
+    preventive,
     water,
 )
 from reefly.cli._common import Result, SubParsers, _one, _rows
@@ -199,6 +200,56 @@ def register(sub: SubParsers) -> None:
     stop.add_argument("course_id", type=int)
     stop.add_argument("--reason", required=True)
     hl_sub.add_parser("doses-due")
+    protocol_create = hl_sub.add_parser("protocol-create")
+    protocol_create.add_argument("code")
+    protocol_create.add_argument("--name", required=True)
+    protocol_create.add_argument("--kind", required=True)
+    protocol_create.add_argument("--interval-days", type=int, required=True)
+    protocol_create.add_argument("--species")
+    protocol_create.add_argument("--grace-days", type=int, default=14)
+    protocol_create.add_argument("--initial-offset-days", type=int, default=30)
+    protocol_create.add_argument("--priority", default="routine")
+    protocol_create.add_argument("--requires-vet", action="store_true")
+    protocol_create.add_argument("--notes", default="")
+    protocols = hl_sub.add_parser("protocols")
+    protocols.add_argument("--species")
+    protocols.add_argument("--status")
+    protocols.add_argument("--kind")
+    protocol_status = hl_sub.add_parser("protocol-status")
+    protocol_status.add_argument("code")
+    protocol_status.add_argument("status")
+    protocol_status.add_argument("--reason", default="")
+    generate = hl_sub.add_parser("preventive-generate")
+    generate.add_argument("--horizon-days", type=int, default=30)
+    generate.add_argument("--protocol")
+    generate.add_argument("--on")
+    preventive_due = hl_sub.add_parser("preventive-due")
+    preventive_due.add_argument("--as-of")
+    preventive_due.add_argument("--within-days", type=int, default=0)
+    preventive_due.add_argument("--protocol")
+    preventive_due.add_argument("--specimen")
+    preventive_complete = hl_sub.add_parser("preventive-complete")
+    preventive_complete.add_argument("task_id", type=int)
+    preventive_complete.add_argument("--on")
+    preventive_complete.add_argument("--condition")
+    preventive_complete.add_argument("--weight-kg", type=float)
+    preventive_complete.add_argument("--findings", default="")
+    preventive_complete.add_argument("--outcome", default="")
+    preventive_defer = hl_sub.add_parser("preventive-defer")
+    preventive_defer.add_argument("task_id", type=int)
+    preventive_defer.add_argument("--until", required=True)
+    preventive_defer.add_argument("--reason", required=True)
+    preventive_skip = hl_sub.add_parser("preventive-skip")
+    preventive_skip.add_argument("task_id", type=int)
+    preventive_skip.add_argument("--reason", required=True)
+    preventive_skip.add_argument("--on")
+    schedule = hl_sub.add_parser("preventive-schedule")
+    schedule.add_argument("specimen")
+    calendar = hl_sub.add_parser("preventive-calendar")
+    calendar.add_argument("--from-on")
+    calendar.add_argument("--days", type=int, default=30)
+    preventive_report = hl_sub.add_parser("preventive-report")
+    preventive_report.add_argument("--as-of")
 
     eq = sub.add_parser("equipment", help="life-support equipment")
     eq_sub = eq.add_subparsers(dest="action", required=True)
@@ -692,6 +743,123 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             return _one(
                 health.stop_course(store, actor, args.course_id, reason=args.reason)
             )
+        if args.action == "protocol-create":
+            return _one(
+                preventive.create_protocol(
+                    store,
+                    actor,
+                    code=args.code,
+                    name=args.name,
+                    kind=args.kind,
+                    interval_days=args.interval_days,
+                    species_code=args.species,
+                    grace_days=args.grace_days,
+                    initial_offset_days=args.initial_offset_days,
+                    priority=args.priority,
+                    requires_vet=args.requires_vet,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "protocols":
+            return _rows(
+                preventive.list_protocols(
+                    store,
+                    species_code=args.species,
+                    status=args.status,
+                    kind=args.kind,
+                ),
+                [
+                    ("code", "CODE"),
+                    ("species_code", "SPECIES"),
+                    ("kind", "KIND"),
+                    ("interval_days", "EVERY_D"),
+                    ("priority", "PRIORITY"),
+                    ("status", "STATUS"),
+                    ("open_tasks", "OPEN"),
+                ],
+            )
+        if args.action == "protocol-status":
+            return _one(
+                preventive.set_protocol_status(
+                    store, actor, args.code, args.status, reason=args.reason
+                )
+            )
+        if args.action == "preventive-generate":
+            return _one(
+                preventive.generate_tasks(
+                    store,
+                    actor,
+                    horizon_days=args.horizon_days,
+                    on=args.on,
+                    protocol_code=args.protocol,
+                )
+            )
+        if args.action == "preventive-due":
+            return _rows(
+                preventive.due_tasks(
+                    store,
+                    as_of=args.as_of,
+                    within_days=args.within_days,
+                    protocol_code=args.protocol,
+                    specimen_code=args.specimen,
+                ),
+                [
+                    ("id", "ID"),
+                    ("protocol_code", "PROTOCOL"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("effective_due_on", "DUE"),
+                    ("days_overdue", "OVERDUE_D"),
+                    ("escalation", "LEVEL"),
+                ],
+            )
+        if args.action == "preventive-complete":
+            return _one(
+                preventive.complete_task(
+                    store,
+                    actor,
+                    args.task_id,
+                    on=args.on,
+                    condition=args.condition,
+                    weight_kg=args.weight_kg,
+                    findings=args.findings,
+                    outcome=args.outcome,
+                )
+            )
+        if args.action == "preventive-defer":
+            return _one(
+                preventive.defer_task(
+                    store,
+                    actor,
+                    args.task_id,
+                    until=args.until,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "preventive-skip":
+            return _one(
+                preventive.skip_task(
+                    store,
+                    actor,
+                    args.task_id,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "preventive-schedule":
+            return _one(preventive.specimen_schedule(store, args.specimen))
+        if args.action == "preventive-calendar":
+            return _rows(
+                preventive.calendar(store, from_on=args.from_on, days=args.days),
+                [
+                    ("effective_due_on", "DUE"),
+                    ("protocol_code", "PROTOCOL"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("tank_code", "TANK"),
+                    ("priority", "PRIORITY"),
+                ],
+            )
+        if args.action == "preventive-report":
+            return _one(preventive.preventive_report(store, as_of=args.as_of))
         if args.action == "doses-due":
             return _rows(
                 health.doses_due(store),
