@@ -3,6 +3,32 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.75.0
+
+- Preventive-health calendar (schema migration 66): species
+  protocols (`health-check protocol-create/protocols/
+  protocol-status`) define recurring vaccination, deworming,
+  screening, bloodwork, dental, eye and weight-review work with an
+  interval, grace period, initial offset from acquisition, priority
+  and a vet-required flag; a protocol may target one species or
+  every species. `preventive-generate` materialises tasks for live
+  specimens whose next due date (last completion plus interval, or
+  acquisition plus the initial offset) falls inside the horizon and
+  is idempotent -- one open task per protocol and specimen.
+  `preventive-due` escalates by grace (due, overdue, and escalated
+  for critical protocols past grace or anything a full interval
+  late). Completing a vet protocol requires a recorded condition
+  and writes the linked health check in the same transaction;
+  deferral needs a reason and is capped at three defers and ninety
+  days past due, and skipping needs a reason with the next cycle
+  running from the skipped due date so it buys no extra interval.
+  Pausing stops generation and hides tasks from due lists; retiring
+  cancels open tasks and is final. `preventive-schedule`,
+  `preventive-calendar` and `preventive-report` (on-time versus late
+  compliance per protocol) round it out. Import/validate gained
+  preventive species-match, health-check-link and open-task
+  uniqueness invariants.
+
 ## 0.74.0
 
 - What-if stocking simulator (schema migration 65): `stocking

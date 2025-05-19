@@ -62,6 +62,11 @@ reefly feeding recall PELLET LOT-A --by ANA --reason "supplier recall"
 reefly feeding escalate-overdue
 reefly feeding compliance --days 30
 reefly health-check due
+reefly health-check protocol-create DEWORM --name Deworming --kind deworming --interval-days 180 --species CLOWN
+reefly health-check preventive-generate --horizon-days 30
+reefly health-check preventive-due
+reefly health-check preventive-complete 1 --condition good
+reefly health-check preventive-report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

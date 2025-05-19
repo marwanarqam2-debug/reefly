@@ -125,6 +125,18 @@ cannot be approved, and a caution approval needs a reason.
 `simulate` is the same projection with nothing saved, so curators
 can ask before they propose.
 
+## Preventive health
+
+`preventive.py` turns recurring care into species protocols
+(interval, grace, initial offset from acquisition, priority,
+vet-required) and generated per-specimen tasks. Generation is
+idempotent with one open task per protocol/specimen; due lists
+escalate past grace; vet completions write the linked health check
+in the same transaction; deferral is capped in count and length and
+skipping keeps the cycle anchored to the skipped due date, so
+neither quietly abandons an animal's schedule. Pausing hides tasks
+and stops generation; retiring cancels open tasks.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a
