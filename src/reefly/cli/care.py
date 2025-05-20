@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 
 from reefly import (
+    acclimation,
     equipment,
     feeding,
     health,
@@ -250,6 +251,54 @@ def register(sub: SubParsers) -> None:
     calendar.add_argument("--days", type=int, default=30)
     preventive_report = hl_sub.add_parser("preventive-report")
     preventive_report.add_argument("--as-of")
+    acc_plan = hl_sub.add_parser("acclimation-plan")
+    acc_plan.add_argument("--specimen", required=True)
+    acc_plan.add_argument("--tank", required=True)
+    acc_plan.add_argument("--source-salinity", type=float, required=True)
+    acc_plan.add_argument("--source-temperature", type=float, required=True)
+    acc_plan.add_argument("--source-ph", type=float, required=True)
+    acc_plan.add_argument("--container-litres", type=float, required=True)
+    acc_plan.add_argument("--sensitivity", default="standard")
+    acc_plan.add_argument("--exchange-multiple", type=float, default=3.0)
+    acc_plan.add_argument("--target-salinity", type=float)
+    acc_plan.add_argument("--target-temperature", type=float)
+    acc_plan.add_argument("--target-ph", type=float)
+    acc_plan.add_argument("--planned-on")
+    acc_plan.add_argument("--notes", default="")
+    acc_list = hl_sub.add_parser("acclimation-list")
+    acc_list.add_argument("--status")
+    acc_list.add_argument("--specimen")
+    acc_list.add_argument("--tank")
+    acc_show = hl_sub.add_parser("acclimation-show")
+    acc_show.add_argument("session_id", type=int)
+    acc_start = hl_sub.add_parser("acclimation-start")
+    acc_start.add_argument("session_id", type=int)
+    acc_start.add_argument("--on")
+    acc_reading = hl_sub.add_parser("acclimation-reading")
+    acc_reading.add_argument("session_id", type=int)
+    acc_reading.add_argument("--elapsed-minutes", type=int, required=True)
+    acc_reading.add_argument("--salinity", type=float)
+    acc_reading.add_argument("--temperature", type=float)
+    acc_reading.add_argument("--ph", type=float)
+    acc_reading.add_argument("--notes", default="")
+    acc_readings = hl_sub.add_parser("acclimation-readings")
+    acc_readings.add_argument("session_id", type=int)
+    acc_extend = hl_sub.add_parser("acclimation-extend")
+    acc_extend.add_argument("session_id", type=int)
+    acc_extend.add_argument("--extra-minutes", type=int, required=True)
+    acc_extend.add_argument("--reason", required=True)
+    acc_complete = hl_sub.add_parser("acclimation-complete")
+    acc_complete.add_argument("session_id", type=int)
+    acc_complete.add_argument("--elapsed-minutes", type=int, required=True)
+    acc_complete.add_argument("--final-salinity", type=float, required=True)
+    acc_complete.add_argument("--final-temperature", type=float, required=True)
+    acc_complete.add_argument("--final-ph", type=float, required=True)
+    acc_complete.add_argument("--on")
+    acc_complete.add_argument("--outcome", default="")
+    acc_abort = hl_sub.add_parser("acclimation-abort")
+    acc_abort.add_argument("session_id", type=int)
+    acc_abort.add_argument("--reason", required=True)
+    hl_sub.add_parser("acclimation-report")
 
     eq = sub.add_parser("equipment", help="life-support equipment")
     eq_sub = eq.add_subparsers(dest="action", required=True)
@@ -860,6 +909,108 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             )
         if args.action == "preventive-report":
             return _one(preventive.preventive_report(store, as_of=args.as_of))
+        if args.action == "acclimation-plan":
+            return _one(
+                acclimation.plan_session(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    tank_code=args.tank,
+                    source_salinity=args.source_salinity,
+                    source_temperature=args.source_temperature,
+                    source_ph=args.source_ph,
+                    container_litres=args.container_litres,
+                    sensitivity=args.sensitivity,
+                    exchange_multiple=args.exchange_multiple,
+                    target_salinity=args.target_salinity,
+                    target_temperature=args.target_temperature,
+                    target_ph=args.target_ph,
+                    planned_on=args.planned_on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "acclimation-list":
+            return _rows(
+                acclimation.list_sessions(
+                    store,
+                    status=args.status,
+                    specimen_code=args.specimen,
+                    tank_code=args.tank,
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("tank_code", "TANK"),
+                    ("sensitivity", "SENSITIVITY"),
+                    ("status", "STATUS"),
+                    ("planned_minutes", "PLANNED_MIN"),
+                    ("drip_ml_per_min", "DRIP_ML_MIN"),
+                    ("driving_parameter", "DRIVER"),
+                ],
+            )
+        if args.action == "acclimation-show":
+            return _one(acclimation.get_session(store, args.session_id))
+        if args.action == "acclimation-start":
+            return _one(
+                acclimation.start_session(store, actor, args.session_id, on=args.on)
+            )
+        if args.action == "acclimation-reading":
+            return _one(
+                acclimation.record_reading(
+                    store,
+                    actor,
+                    args.session_id,
+                    elapsed_minutes=args.elapsed_minutes,
+                    salinity=args.salinity,
+                    temperature=args.temperature,
+                    ph=args.ph,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "acclimation-readings":
+            return _rows(
+                acclimation.list_readings(store, args.session_id),
+                [
+                    ("elapsed_minutes", "ELAPSED_MIN"),
+                    ("salinity_ppt", "SAL_PPT"),
+                    ("temperature_c", "TEMP_C"),
+                    ("ph", "PH"),
+                    ("flagged", "FLAGGED"),
+                    ("flag_reason", "FLAG"),
+                ],
+            )
+        if args.action == "acclimation-extend":
+            return _one(
+                acclimation.extend_session(
+                    store,
+                    actor,
+                    args.session_id,
+                    extra_minutes=args.extra_minutes,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "acclimation-complete":
+            return _one(
+                acclimation.complete_session(
+                    store,
+                    actor,
+                    args.session_id,
+                    elapsed_minutes=args.elapsed_minutes,
+                    final_salinity=args.final_salinity,
+                    final_temperature=args.final_temperature,
+                    final_ph=args.final_ph,
+                    on=args.on,
+                    outcome=args.outcome,
+                )
+            )
+        if args.action == "acclimation-abort":
+            return _one(
+                acclimation.abort_session(
+                    store, actor, args.session_id, reason=args.reason
+                )
+            )
+        if args.action == "acclimation-report":
+            return _one(acclimation.acclimation_report(store))
         if args.action == "doses-due":
             return _rows(
                 health.doses_due(store),
