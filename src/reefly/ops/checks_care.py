@@ -618,4 +618,41 @@ CHECKS: tuple[tuple[str, str], ...] = (
         HAVING COUNT(*) > 1
         """,
     ),
+    (
+        "acclimation open session uniqueness",
+        """
+        SELECT 'specimen ' || specimen_code || ' has ' || COUNT(*)
+            || ' open acclimation sessions'
+        FROM acclimation_sessions
+        WHERE status IN ('planned', 'running')
+        GROUP BY specimen_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "acclimation destination salinity class",
+        """
+        SELECT 'acclimation session ' || s.id || ' moves '
+            || s.specimen_code || ' (' || sp.salinity_class
+            || ') into ' || s.tank_code || ' (' || tk.salinity_class
+            || ')'
+        FROM acclimation_sessions s
+        JOIN specimens sm ON sm.code = s.specimen_code
+        JOIN species sp ON sp.code = sm.species_code
+        JOIN tanks tk ON tk.code = s.tank_code
+        WHERE sp.salinity_class != tk.salinity_class
+        """,
+    ),
+    (
+        "acclimation completed duration",
+        """
+        SELECT 'acclimation session ' || id || ' completed in '
+            || actual_minutes || ' of '
+            || (required_minutes + extension_minutes)
+            || ' planned minutes'
+        FROM acclimation_sessions
+        WHERE status = 'completed'
+          AND actual_minutes < required_minutes + extension_minutes
+        """,
+    ),
 )

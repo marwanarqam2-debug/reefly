@@ -6574,4 +6574,99 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        67,
+        """
+        CREATE TABLE acclimation_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            sensitivity TEXT NOT NULL DEFAULT 'standard'
+                CHECK (sensitivity IN ('standard', 'sensitive',
+                                       'fragile')),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'running', 'completed',
+                                  'aborted')),
+            planned_on TEXT NOT NULL,
+            source_salinity_ppt REAL NOT NULL
+                CHECK (source_salinity_ppt BETWEEN 0 AND 60),
+            source_temperature_c REAL NOT NULL
+                CHECK (source_temperature_c BETWEEN -2 AND 40),
+            source_ph REAL NOT NULL CHECK (source_ph BETWEEN 0 AND 14),
+            target_salinity_ppt REAL NOT NULL
+                CHECK (target_salinity_ppt BETWEEN 0 AND 60),
+            target_temperature_c REAL NOT NULL
+                CHECK (target_temperature_c BETWEEN -2 AND 40),
+            target_ph REAL NOT NULL CHECK (target_ph BETWEEN 0 AND 14),
+            container_litres REAL NOT NULL
+                CHECK (container_litres > 0),
+            exchange_multiple REAL NOT NULL
+                CHECK (exchange_multiple BETWEEN 1 AND 10),
+            required_minutes INTEGER NOT NULL
+                CHECK (required_minutes BETWEEN 30 AND 1440),
+            extension_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (extension_minutes >= 0),
+            extension_reason TEXT NOT NULL DEFAULT '',
+            driving_parameter TEXT NOT NULL
+                CHECK (driving_parameter IN ('salinity',
+                                             'temperature', 'ph')),
+            drip_ml_per_min REAL NOT NULL CHECK (drip_ml_per_min > 0),
+            planned_by TEXT NOT NULL,
+            started_on TEXT,
+            started_by TEXT,
+            completed_on TEXT,
+            completed_by TEXT,
+            actual_minutes INTEGER,
+            outcome TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (required_minutes + extension_minutes <= 1440),
+            CHECK (status NOT IN ('running', 'completed')
+                   OR (started_on IS NOT NULL
+                       AND started_by IS NOT NULL)),
+            CHECK (status != 'completed'
+                   OR (completed_on IS NOT NULL
+                       AND completed_by IS NOT NULL
+                       AND actual_minutes IS NOT NULL
+                       AND actual_minutes >= required_minutes
+                           + extension_minutes)),
+            CHECK (status != 'aborted' OR outcome != ''),
+            CHECK (extension_minutes = 0 OR extension_reason != '')
+        );
+        CREATE UNIQUE INDEX acclimation_open_idx
+            ON acclimation_sessions (specimen_code)
+            WHERE status IN ('planned', 'running');
+        CREATE INDEX acclimation_tank_idx
+            ON acclimation_sessions (tank_code, status);
+        CREATE TABLE acclimation_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL
+                REFERENCES acclimation_sessions (id),
+            elapsed_minutes INTEGER NOT NULL
+                CHECK (elapsed_minutes >= 0),
+            salinity_ppt REAL
+                CHECK (salinity_ppt IS NULL
+                       OR salinity_ppt BETWEEN 0 AND 60),
+            temperature_c REAL
+                CHECK (temperature_c IS NULL
+                       OR temperature_c BETWEEN -2 AND 40),
+            ph REAL CHECK (ph IS NULL OR ph BETWEEN 0 AND 14),
+            flagged INTEGER NOT NULL DEFAULT 0
+                CHECK (flagged IN (0, 1)),
+            flag_reason TEXT NOT NULL DEFAULT '',
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (salinity_ppt IS NOT NULL
+                   OR temperature_c IS NOT NULL OR ph IS NOT NULL),
+            CHECK (flagged = 0 OR flag_reason != '')
+        );
+        CREATE INDEX acclimation_readings_session_idx
+            ON acclimation_readings (session_id, elapsed_minutes);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
