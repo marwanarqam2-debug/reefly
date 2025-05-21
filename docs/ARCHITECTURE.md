@@ -137,6 +137,20 @@ skipping keeps the cycle anchored to the skipped due date, so
 neither quietly abandons an animal's schedule. Pausing hides tasks
 and stops generation; retiring cancels open tasks.
 
+## Acclimation
+
+`acclimation.py` makes the water transition into a tank a computed,
+witnessed session instead of a keeper's memory of a drip line. The
+plan derives duration from salinity/temperature/pH rate limits per
+sensitivity class and the drip rate from container volume and
+exchange multiple; targets come from the destination's latest
+complete water test unless given explicitly. Readings are judged
+against the planned linear path and flagged when ahead of pace or
+overshooting; completion requires the full planned duration and a
+final reading within tolerance on every parameter. A large salinity
+gap refuses the standard protocol, so the slow path is chosen by
+rule rather than by optimism.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

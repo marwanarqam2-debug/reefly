@@ -67,6 +67,11 @@ reefly health-check preventive-generate --horizon-days 30
 reefly health-check preventive-due
 reefly health-check preventive-complete 1 --condition good
 reefly health-check preventive-report
+reefly health-check acclimation-plan --specimen CLOWNS-1 --tank REEF-1 --source-salinity 30 --source-temperature 24 --source-ph 8.0 --container-litres 10
+reefly health-check acclimation-start 1
+reefly health-check acclimation-reading 1 --elapsed-minutes 60 --salinity 32
+reefly health-check acclimation-complete 1 --elapsed-minutes 120 --final-salinity 34 --final-temperature 25 --final-ph 8.2
+reefly health-check acclimation-report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

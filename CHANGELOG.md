@@ -3,6 +3,27 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.76.0
+
+- Drip acclimation sessions (schema migration 67): `health-check
+  acclimation-plan` derives the session from measured source water
+  and the destination tank's latest complete water test (or explicit
+  targets) -- required duration is the slowest of salinity,
+  temperature and pH rate limits for the sensitivity class
+  (standard/sensitive/fragile), and the drip rate follows from
+  container volume and exchange multiple. A salinity gap over 8 ppt
+  refuses the standard protocol, the destination must be a live
+  tank whose salinity class suits the species, and one open session
+  per specimen is enforced. Readings during a running session are
+  judged against the planned linear path and flagged when ahead of
+  pace or overshooting the destination. Completion is gated on the
+  full planned duration elapsing and a final reading within
+  tolerance on every parameter; sessions extend with a reason or
+  abort with one. `acclimation-list/show/readings/report` (abort
+  rate, planned versus actual minutes, flagged readings) round it
+  out. Import/validate gained acclimation open-session,
+  salinity-class and completed-duration invariants.
+
 ## 0.75.0
 
 - Preventive-health calendar (schema migration 66): species
