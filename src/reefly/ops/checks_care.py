@@ -655,4 +655,38 @@ CHECKS: tuple[tuple[str, str], ...] = (
           AND actual_minutes < required_minutes + extension_minutes
         """,
     ),
+    (
+        "growth active profile uniqueness",
+        """
+        SELECT 'species ' || species_code || ' has ' || COUNT(*)
+            || ' active growth profiles'
+        FROM growth_profiles
+        WHERE status = 'active'
+        GROUP BY species_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "growth measurement health check link",
+        """
+        SELECT 'growth measurement ' || gm.id || ' links health'
+            || ' check ' || gm.health_check_id
+            || ' recorded for another specimen or date'
+        FROM growth_measurements gm
+        JOIN health_checks hc ON hc.id = gm.health_check_id
+        WHERE hc.specimen_code != gm.specimen_code
+           OR hc.checked_on != gm.measured_on
+        """,
+    ),
+    (
+        "growth age basis order",
+        """
+        SELECT 'specimen ' || ab.specimen_code || ' hatched '
+            || ab.hatch_on || ' after acquisition '
+            || sp.acquired_on
+        FROM specimen_age_basis ab
+        JOIN specimens sp ON sp.code = ab.specimen_code
+        WHERE ab.hatch_on > sp.acquired_on
+        """,
+    ),
 )

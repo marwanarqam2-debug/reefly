@@ -6669,4 +6669,62 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        68,
+        """
+        CREATE TABLE growth_profiles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            species_code TEXT NOT NULL REFERENCES species (code),
+            linf_cm REAL NOT NULL CHECK (linf_cm > 0),
+            k_per_year REAL NOT NULL
+                CHECK (k_per_year BETWEEN 0.001 AND 5),
+            t0_years REAL NOT NULL DEFAULT 0
+                CHECK (t0_years BETWEEN -5 AND 5),
+            lw_a REAL NOT NULL CHECK (lw_a > 0),
+            lw_b REAL NOT NULL CHECK (lw_b BETWEEN 2 AND 4),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            source TEXT NOT NULL DEFAULT '',
+            created_by TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX growth_profiles_active_idx
+            ON growth_profiles (species_code) WHERE status = 'active';
+        CREATE TABLE specimen_age_basis (
+            specimen_code TEXT PRIMARY KEY
+                REFERENCES specimens (code),
+            hatch_on TEXT NOT NULL,
+            basis TEXT NOT NULL DEFAULT 'known'
+                CHECK (basis IN ('known', 'estimated')),
+            set_by TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE growth_measurements (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            measured_on TEXT NOT NULL,
+            length_cm REAL
+                CHECK (length_cm IS NULL OR length_cm > 0),
+            weight_kg REAL
+                CHECK (weight_kg IS NULL OR weight_kg > 0),
+            method TEXT NOT NULL DEFAULT 'tape'
+                CHECK (method IN ('tape', 'calipers', 'photo',
+                                  'scale', 'estimate')),
+            health_check_id INTEGER UNIQUE
+                REFERENCES health_checks (id),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (length_cm IS NOT NULL OR weight_kg IS NOT NULL)
+        );
+        CREATE INDEX growth_measurements_specimen_idx
+            ON growth_measurements (specimen_code, measured_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
