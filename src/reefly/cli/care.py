@@ -8,6 +8,7 @@ from reefly import (
     acclimation,
     equipment,
     feeding,
+    growth,
     health,
     preventive,
     water,
@@ -299,6 +300,39 @@ def register(sub: SubParsers) -> None:
     acc_abort.add_argument("session_id", type=int)
     acc_abort.add_argument("--reason", required=True)
     hl_sub.add_parser("acclimation-report")
+    gr_profile = hl_sub.add_parser("growth-profile-create")
+    gr_profile.add_argument("--species", required=True)
+    gr_profile.add_argument("--linf-cm", type=float, required=True)
+    gr_profile.add_argument("--k-per-year", type=float, required=True)
+    gr_profile.add_argument("--t0-years", type=float, default=0.0)
+    gr_profile.add_argument("--lw-a", type=float, required=True)
+    gr_profile.add_argument("--lw-b", type=float, required=True)
+    gr_profile.add_argument("--source", default="")
+    gr_profile.add_argument("--replace", action="store_true")
+    gr_profiles = hl_sub.add_parser("growth-profiles")
+    gr_profiles.add_argument("--species")
+    gr_profiles.add_argument("--status")
+    gr_retire = hl_sub.add_parser("growth-profile-retire")
+    gr_retire.add_argument("profile_id", type=int)
+    gr_age = hl_sub.add_parser("growth-age-basis")
+    gr_age.add_argument("specimen")
+    gr_age.add_argument("--hatch-on", required=True)
+    gr_age.add_argument("--basis", default="known")
+    gr_age.add_argument("--reason", default="")
+    gr_measure = hl_sub.add_parser("growth-measure")
+    gr_measure.add_argument("--specimen", required=True)
+    gr_measure.add_argument("--length-cm", type=float)
+    gr_measure.add_argument("--weight-kg", type=float)
+    gr_measure.add_argument("--measured-on")
+    gr_measure.add_argument("--method", default="tape")
+    gr_measure.add_argument("--notes", default="")
+    hl_sub.add_parser("growth-sync")
+    gr_show = hl_sub.add_parser("growth-show")
+    gr_show.add_argument("specimen")
+    gr_due = hl_sub.add_parser("growth-due")
+    gr_due.add_argument("--as-of")
+    gr_report = hl_sub.add_parser("growth-report")
+    gr_report.add_argument("--as-of")
 
     eq = sub.add_parser("equipment", help="life-support equipment")
     eq_sub = eq.add_subparsers(dest="action", required=True)
@@ -1011,6 +1045,80 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             )
         if args.action == "acclimation-report":
             return _one(acclimation.acclimation_report(store))
+        if args.action == "growth-profile-create":
+            return _one(
+                growth.create_profile(
+                    store,
+                    actor,
+                    species_code=args.species,
+                    linf_cm=args.linf_cm,
+                    k_per_year=args.k_per_year,
+                    t0_years=args.t0_years,
+                    lw_a=args.lw_a,
+                    lw_b=args.lw_b,
+                    source=args.source,
+                    replace=args.replace,
+                )
+            )
+        if args.action == "growth-profiles":
+            return _rows(
+                growth.list_profiles(
+                    store, species_code=args.species, status=args.status
+                ),
+                [
+                    ("id", "ID"),
+                    ("species_code", "SPECIES"),
+                    ("linf_cm", "LINF_CM"),
+                    ("k_per_year", "K"),
+                    ("lw_a", "LW_A"),
+                    ("lw_b", "LW_B"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "growth-profile-retire":
+            return _one(growth.retire_profile(store, actor, args.profile_id))
+        if args.action == "growth-age-basis":
+            return _one(
+                growth.set_age_basis(
+                    store,
+                    actor,
+                    args.specimen,
+                    hatch_on=args.hatch_on,
+                    basis=args.basis,
+                    reason=args.reason,
+                )
+            )
+        if args.action == "growth-measure":
+            return _one(
+                growth.record_measurement(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    length_cm=args.length_cm,
+                    weight_kg=args.weight_kg,
+                    measured_on=args.measured_on,
+                    method=args.method,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "growth-sync":
+            return _one(growth.sync_health_checks(store, actor))
+        if args.action == "growth-show":
+            return _one(growth.specimen_growth(store, args.specimen))
+        if args.action == "growth-due":
+            return _rows(
+                growth.growth_due(store, as_of=args.as_of),
+                [
+                    ("specimen_code", "SPECIMEN"),
+                    ("species_code", "SPECIES"),
+                    ("life_stage", "STAGE"),
+                    ("last_measured_on", "LAST"),
+                    ("interval_days", "INTERVAL_D"),
+                    ("days_overdue", "OVERDUE_D"),
+                ],
+            )
+        if args.action == "growth-report":
+            return _one(growth.growth_report(store, as_of=args.as_of))
         if args.action == "doses-due":
             return _rows(
                 health.doses_due(store),
