@@ -689,4 +689,38 @@ CHECKS: tuple[tuple[str, str], ...] = (
         WHERE ab.hatch_on > sp.acquired_on
         """,
     ),
+    (
+        "identification live code uniqueness",
+        """
+        SELECT 'mark code ' || code || ' is live on ' || COUNT(*)
+            || ' marks'
+        FROM identification_marks
+        WHERE status = 'active'
+        GROUP BY code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "identification replacement chain",
+        """
+        SELECT 'mark ' || m.id || ' replaces mark ' || m.replaces_id
+            || ' of another specimen or kind, or one not replaced'
+        FROM identification_marks m
+        JOIN identification_marks old ON old.id = m.replaces_id
+        WHERE old.specimen_code != m.specimen_code
+           OR old.kind != m.kind
+           OR old.status != 'replaced'
+        """,
+    ),
+    (
+        "identification individual marks",
+        """
+        SELECT 'mark ' || m.id || ' (' || m.kind || ') identifies'
+            || ' group specimen ' || m.specimen_code || ' of '
+            || sp.quantity
+        FROM identification_marks m
+        JOIN specimens sp ON sp.code = m.specimen_code
+        WHERE m.kind != 'photo-id' AND sp.quantity != 1
+        """,
+    ),
 )

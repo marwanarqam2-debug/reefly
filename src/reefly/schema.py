@@ -6727,4 +6727,62 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        69,
+        """
+        CREATE TABLE identification_marks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('pit-tag', 'external-tag', 'band',
+                                'fin-clip', 'photo-id', 'tattoo',
+                                'elastomer')),
+            code TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'lost', 'removed',
+                                  'replaced')),
+            applied_on TEXT NOT NULL,
+            applied_by TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT '',
+            last_verified_on TEXT,
+            mismatch_open INTEGER NOT NULL DEFAULT 0
+                CHECK (mismatch_open IN (0, 1)),
+            replaces_id INTEGER
+                REFERENCES identification_marks (id),
+            closed_on TEXT,
+            close_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status = 'active'
+                   OR (closed_on IS NOT NULL AND close_reason != '')),
+            CHECK (mismatch_open = 0 OR status = 'active'),
+            CHECK (last_verified_on IS NULL
+                   OR last_verified_on >= applied_on)
+        );
+        CREATE UNIQUE INDEX identification_live_code_idx
+            ON identification_marks (code) WHERE status = 'active';
+        CREATE UNIQUE INDEX identification_live_kind_idx
+            ON identification_marks (specimen_code, kind)
+            WHERE status = 'active';
+        CREATE INDEX identification_specimen_idx
+            ON identification_marks (specimen_code, status);
+        CREATE TABLE mark_verifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            mark_id INTEGER NOT NULL
+                REFERENCES identification_marks (id),
+            verified_on TEXT NOT NULL,
+            read_code TEXT NOT NULL,
+            matched INTEGER NOT NULL CHECK (matched IN (0, 1)),
+            verified_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX mark_verifications_mark_idx
+            ON mark_verifications (mark_id, verified_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
