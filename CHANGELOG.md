@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.77.0
+
+- Growth curves and condition assessment (schema migration 68):
+  `health-check growth-profile-create` records a species' von
+  Bertalanffy parameters (L-inf, K, t0) and length-weight
+  relationship, one active profile per species with explicit
+  replacement retiring the old; an L-inf far under the species'
+  adult size is refused. `growth-age-basis` records a known or
+  estimated hatch/birth date per specimen, correctable only with a
+  reason. Measurements (`growth-measure`, or `growth-sync`
+  materialising them idempotently from health checks that captured
+  length/weight) are raw facts assessed on read against the active
+  profile: predicted length at age, length ratio, expected weight
+  at length and condition ratio, with stunted, slow-growth,
+  over/under-condition and shrinkage flags. `growth-show`,
+  `growth-due` (life-stage measurement intervals, juveniles
+  monthly) and `growth-report` round it out. Import/validate
+  gained growth profile-uniqueness, health-check-link and
+  age-basis-order invariants.
+
 ## 0.76.0
 
 - Drip acclimation sessions (schema migration 67): `health-check

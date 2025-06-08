@@ -151,6 +151,18 @@ final reading within tolerance on every parameter. A large salinity
 gap refuses the standard protocol, so the slow path is chosen by
 rule rather than by optimism.
 
+## Growth
+
+`growth.py` holds the expectation a weight or length is judged
+against: a species von Bertalanffy profile plus length-weight
+relationship (one active per species, replacement retires the old)
+and a per-specimen age basis. Measurements are raw facts, recorded
+directly or synced idempotently from health checks; assessment is
+computed on read, so correcting the profile re-judges the history.
+Flags name stunting, slow growth against the curve's expected
+increment, over/under-condition, and shrinkage as a measurement
+error. The due list follows life-stage intervals.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

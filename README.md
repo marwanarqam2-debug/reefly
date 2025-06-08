@@ -72,6 +72,11 @@ reefly health-check acclimation-start 1
 reefly health-check acclimation-reading 1 --elapsed-minutes 60 --salinity 32
 reefly health-check acclimation-complete 1 --elapsed-minutes 120 --final-salinity 34 --final-temperature 25 --final-ph 8.2
 reefly health-check acclimation-report
+reefly health-check growth-profile-create --species CLOWN --linf-cm 12 --k-per-year 0.8 --lw-a 0.02 --lw-b 3.0
+reefly health-check growth-age-basis CLOWN-1 --hatch-on 2024-12-25
+reefly health-check growth-measure --specimen CLOWN-1 --length-cm 9.8 --weight-kg 0.019
+reefly health-check growth-due
+reefly health-check growth-report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
