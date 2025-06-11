@@ -10,6 +10,7 @@ from reefly import (
     feeding,
     growth,
     health,
+    identification,
     preventive,
     water,
 )
@@ -333,6 +334,46 @@ def register(sub: SubParsers) -> None:
     gr_due.add_argument("--as-of")
     gr_report = hl_sub.add_parser("growth-report")
     gr_report.add_argument("--as-of")
+    mk_apply = hl_sub.add_parser("mark-apply")
+    mk_apply.add_argument("--specimen", required=True)
+    mk_apply.add_argument("--kind", required=True)
+    mk_apply.add_argument("--code", required=True)
+    mk_apply.add_argument("--applied-on")
+    mk_apply.add_argument("--location", default="")
+    mk_apply.add_argument("--notes", default="")
+    mk_list = hl_sub.add_parser("mark-list")
+    mk_list.add_argument("--specimen")
+    mk_list.add_argument("--kind")
+    mk_list.add_argument("--status")
+    mk_show = hl_sub.add_parser("mark-show")
+    mk_show.add_argument("mark_id", type=int)
+    mk_lookup = hl_sub.add_parser("mark-lookup")
+    mk_lookup.add_argument("code")
+    mk_verify = hl_sub.add_parser("mark-verify")
+    mk_verify.add_argument("mark_id", type=int)
+    mk_verify.add_argument("--read-code", required=True)
+    mk_verify.add_argument("--on")
+    mk_verify.add_argument("--notes", default="")
+    mk_verifications = hl_sub.add_parser("mark-verifications")
+    mk_verifications.add_argument("mark_id", type=int)
+    mk_lost = hl_sub.add_parser("mark-lost")
+    mk_lost.add_argument("mark_id", type=int)
+    mk_lost.add_argument("--reason", required=True)
+    mk_lost.add_argument("--on")
+    mk_remove = hl_sub.add_parser("mark-remove")
+    mk_remove.add_argument("mark_id", type=int)
+    mk_remove.add_argument("--reason", required=True)
+    mk_remove.add_argument("--on")
+    mk_replace = hl_sub.add_parser("mark-replace")
+    mk_replace.add_argument("mark_id", type=int)
+    mk_replace.add_argument("--new-code", required=True)
+    mk_replace.add_argument("--reason", required=True)
+    mk_replace.add_argument("--on")
+    mk_replace.add_argument("--location", default="")
+    mk_due = hl_sub.add_parser("mark-due")
+    mk_due.add_argument("--as-of")
+    mk_report = hl_sub.add_parser("mark-report")
+    mk_report.add_argument("--as-of")
 
     eq = sub.add_parser("equipment", help="life-support equipment")
     eq_sub = eq.add_subparsers(dest="action", required=True)
@@ -1119,6 +1160,98 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             )
         if args.action == "growth-report":
             return _one(growth.growth_report(store, as_of=args.as_of))
+        if args.action == "mark-apply":
+            return _one(
+                identification.apply_mark(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    kind=args.kind,
+                    code=args.code,
+                    applied_on=args.applied_on,
+                    location=args.location,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "mark-list":
+            return _rows(
+                identification.list_marks(
+                    store,
+                    specimen_code=args.specimen,
+                    kind=args.kind,
+                    status=args.status,
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("kind", "KIND"),
+                    ("code", "CODE"),
+                    ("status", "STATUS"),
+                    ("verify_due_on", "VERIFY_DUE"),
+                    ("mismatch_open", "MISMATCH"),
+                ],
+            )
+        if args.action == "mark-show":
+            return _one(identification.get_mark(store, args.mark_id))
+        if args.action == "mark-lookup":
+            return _one(identification.lookup_code(store, args.code))
+        if args.action == "mark-verify":
+            return _one(
+                identification.verify_mark(
+                    store,
+                    actor,
+                    args.mark_id,
+                    read_code=args.read_code,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "mark-verifications":
+            return _rows(
+                identification.list_verifications(store, args.mark_id),
+                [
+                    ("verified_on", "VERIFIED"),
+                    ("read_code", "READ_CODE"),
+                    ("matched", "MATCHED"),
+                    ("verified_by", "BY"),
+                ],
+            )
+        if args.action == "mark-lost":
+            return _one(
+                identification.mark_lost(
+                    store,
+                    actor,
+                    args.mark_id,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "mark-remove":
+            return _one(
+                identification.remove_mark(
+                    store,
+                    actor,
+                    args.mark_id,
+                    reason=args.reason,
+                    on=args.on,
+                )
+            )
+        if args.action == "mark-replace":
+            return _one(
+                identification.replace_mark(
+                    store,
+                    actor,
+                    args.mark_id,
+                    new_code=args.new_code,
+                    reason=args.reason,
+                    on=args.on,
+                    location=args.location,
+                )
+            )
+        if args.action == "mark-due":
+            return _one(identification.identification_due(store, as_of=args.as_of))
+        if args.action == "mark-report":
+            return _one(identification.identification_report(store, as_of=args.as_of))
         if args.action == "doses-due":
             return _rows(
                 health.doses_due(store),
