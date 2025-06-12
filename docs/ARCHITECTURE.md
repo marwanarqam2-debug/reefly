@@ -163,6 +163,16 @@ Flags name stunting, slow growth against the curve's expected
 increment, over/under-condition, and shrinkage as a measurement
 error. The due list follows life-stage intervals.
 
+## Identification
+
+`identification.py` ties the code a keeper can read off an animal
+to the specimen record: live mark codes are unique collection-wide,
+individual kinds require a quantity-one record, and verification
+runs on a per-kind interval with mismatches held open until a clean
+read or a replacement. Replacement links successor to predecessor,
+and a freed code may return to the same animal but never move to a
+different one, so identity chains cannot cross.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

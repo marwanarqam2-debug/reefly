@@ -77,6 +77,11 @@ reefly health-check growth-age-basis CLOWN-1 --hatch-on 2024-12-25
 reefly health-check growth-measure --specimen CLOWN-1 --length-cm 9.8 --weight-kg 0.019
 reefly health-check growth-due
 reefly health-check growth-report
+reefly health-check mark-apply --specimen CLOWN-1 --kind pit-tag --code PIT-1
+reefly health-check mark-verify 1 --read-code PIT-1
+reefly health-check mark-lookup PIT-1
+reefly health-check mark-due
+reefly health-check mark-report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

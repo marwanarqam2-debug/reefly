@@ -3,6 +3,24 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.78.0
+
+- Animal identification marks (schema migration 69): `health-check
+  mark-apply` registers PIT tags, external tags, bands, fin clips,
+  photo-ID, tattoos and elastomer marks with codes unique among
+  live marks collection-wide; individual kinds require a
+  quantity-one specimen record. `mark-lookup` resolves a scanned
+  code to its animal. Verification runs on a per-kind interval; a
+  read that does not match the expected code opens a mismatch that
+  stays open until a clean verification or replacement.
+  `mark-lost`/`mark-remove` close a mark with a reason, and
+  `mark-replace` links successor to predecessor so the identity
+  chain is unbroken; a freed code may be reissued to the same
+  animal but never to a different one. `mark-due` lists overdue
+  verifications, open mismatches and unmarked individuals;
+  `mark-report` measures marking coverage. Import/validate gained
+  live-code, replacement-chain and individual-mark invariants.
+
 ## 0.77.0
 
 - Growth curves and condition assessment (schema migration 68):
