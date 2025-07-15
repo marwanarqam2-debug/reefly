@@ -3,6 +3,12 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.78.1
+
+- Split the health-check CLI surface out of `cli/care.py` into
+  `cli/health.py` after it crossed the 1,000-line CLI area guard;
+  command names and behaviour are unchanged.
+
 ## 0.78.0
 
 - Animal identification marks (schema migration 69): `health-check
