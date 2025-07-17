@@ -723,4 +723,40 @@ CHECKS: tuple[tuple[str, str], ...] = (
         WHERE m.kind != 'photo-id' AND sp.quantity != 1
         """,
     ),
+    (
+        "anesthesia open event uniqueness",
+        """
+        SELECT 'specimen ' || specimen_code || ' has ' || COUNT(*)
+            || ' open anesthesia events'
+        FROM anesthesia_events
+        WHERE status IN ('planned', 'approved', 'in-progress',
+                         'recovering')
+        GROUP BY specimen_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "anesthesia dose arithmetic",
+        """
+        SELECT 'anesthesia event ' || id || ' dose ' || total_dose_mg
+            || ' mg does not match its rate and basis'
+        FROM anesthesia_events
+        WHERE (route = 'immersion'
+               AND ABS(total_dose_mg - dose_rate * bath_litres) > 0.01)
+           OR (route = 'injection'
+               AND ABS(total_dose_mg - dose_rate * weight_kg) > 0.01)
+        """,
+    ),
+    (
+        "anesthesia vitals timeline",
+        """
+        SELECT 'anesthesia vitals ' || a.id || ' and ' || b.id
+            || ' share elapsed minute ' || a.elapsed_minutes
+            || ' on event ' || a.event_id
+        FROM anesthesia_vitals a
+        JOIN anesthesia_vitals b
+          ON b.event_id = a.event_id AND b.id > a.id
+         AND b.elapsed_minutes = a.elapsed_minutes
+        """,
+    ),
 )

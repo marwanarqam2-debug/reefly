@@ -6785,4 +6785,99 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        70,
+        """
+        CREATE TABLE anesthesia_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            specimen_code TEXT NOT NULL REFERENCES specimens (code),
+            agent TEXT NOT NULL
+                CHECK (agent IN ('ms-222', 'clove-oil', 'benzocaine',
+                                 'alfaxalone', 'ketamine')),
+            route TEXT NOT NULL
+                CHECK (route IN ('immersion', 'injection')),
+            dose_rate REAL NOT NULL CHECK (dose_rate > 0),
+            bath_litres REAL
+                CHECK (bath_litres IS NULL OR bath_litres > 0),
+            weight_kg REAL CHECK (weight_kg IS NULL OR weight_kg > 0),
+            total_dose_mg REAL NOT NULL CHECK (total_dose_mg > 0),
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('health-check', 'surgery',
+                                   'transport', 'tagging', 'imaging',
+                                   'emergency')),
+            planned_on TEXT NOT NULL,
+            required_fast_hours REAL NOT NULL DEFAULT 24
+                CHECK (required_fast_hours >= 0),
+            fasted_hours REAL NOT NULL DEFAULT 0
+                CHECK (fasted_hours >= 0),
+            emergency INTEGER NOT NULL DEFAULT 0
+                CHECK (emergency IN (0, 1)),
+            emergency_reason TEXT NOT NULL DEFAULT '',
+            health_check_id INTEGER REFERENCES health_checks (id),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'approved',
+                                  'in-progress', 'recovering',
+                                  'completed', 'cancelled')),
+            planned_by TEXT NOT NULL,
+            approved_by TEXT NOT NULL DEFAULT '',
+            approved_on TEXT,
+            started_on TEXT,
+            completed_on TEXT,
+            recovery_score INTEGER
+                CHECK (recovery_score IS NULL
+                       OR recovery_score BETWEEN 0 AND 10),
+            observation_note TEXT NOT NULL DEFAULT '',
+            adverse_open INTEGER NOT NULL DEFAULT 0
+                CHECK (adverse_open IN (0, 1)),
+            adverse_reason TEXT NOT NULL DEFAULT '',
+            adverse_review TEXT NOT NULL DEFAULT '',
+            adverse_reviewed_by TEXT NOT NULL DEFAULT '',
+            cancel_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (emergency = 0 OR emergency_reason != ''),
+            CHECK (route != 'immersion' OR bath_litres IS NOT NULL),
+            CHECK (route != 'injection' OR weight_kg IS NOT NULL),
+            CHECK (status != 'completed'
+                   OR (completed_on IS NOT NULL
+                       AND recovery_score IS NOT NULL)),
+            CHECK (status != 'cancelled' OR cancel_reason != ''),
+            CHECK (adverse_open = 0 OR adverse_reason != '')
+        );
+        CREATE INDEX anesthesia_specimen_idx
+            ON anesthesia_events (specimen_code, status);
+        CREATE UNIQUE INDEX anesthesia_open_idx
+            ON anesthesia_events (specimen_code)
+            WHERE status IN ('planned', 'approved', 'in-progress',
+                             'recovering');
+        CREATE TABLE anesthesia_vitals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER NOT NULL
+                REFERENCES anesthesia_events (id),
+            elapsed_minutes INTEGER NOT NULL
+                CHECK (elapsed_minutes >= 0),
+            heart_rate_bpm REAL
+                CHECK (heart_rate_bpm IS NULL OR heart_rate_bpm > 0),
+            opercular_rate REAL
+                CHECK (opercular_rate IS NULL OR opercular_rate >= 0),
+            reflex_score INTEGER
+                CHECK (reflex_score IS NULL
+                       OR reflex_score BETWEEN 0 AND 3),
+            adverse INTEGER NOT NULL DEFAULT 0
+                CHECK (adverse IN (0, 1)),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (heart_rate_bpm IS NOT NULL
+                   OR opercular_rate IS NOT NULL
+                   OR reflex_score IS NOT NULL)
+        );
+        CREATE INDEX anesthesia_vitals_event_idx
+            ON anesthesia_vitals (event_id, elapsed_minutes);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
