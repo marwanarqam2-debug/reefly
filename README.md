@@ -82,6 +82,13 @@ reefly health-check mark-verify 1 --read-code PIT-1
 reefly health-check mark-lookup PIT-1
 reefly health-check mark-due
 reefly health-check mark-report
+reefly health-check anesthesia-plan --specimen SHARK-1 --agent ms-222 --dose-rate 100 --purpose health-check --bath-litres 50 --fasted-hours 30
+reefly health-check anesthesia-approve 1 --approver VET-1
+reefly health-check anesthesia-start 1
+reefly health-check anesthesia-vitals 1 --elapsed-minutes 0 --heart-rate 60 --reflex-score 3
+reefly health-check anesthesia-recover 1
+reefly health-check anesthesia-complete 1 --recovery-score 9
+reefly health-check anesthesia-report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

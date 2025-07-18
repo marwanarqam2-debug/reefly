@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.79.0
+
+- Anesthesia and sedation events (schema migration 70):
+  `health-check anesthesia-plan` computes the dose from the agent's
+  route -- immersion concentration (mg/L) times bath volume, or
+  injection rate (mg/kg) times a fresh body weight -- and refuses a
+  rate outside the agent's band. The event walks planned ->
+  approved -> in-progress -> recovering -> completed: approval
+  needs an active vet-tech/manager who is not the planner,
+  induction enforces the required fast (emergencies need a written
+  reason), vitals form a forward-only timeline where a heart rate
+  fallen over 40% from baseline opens an adverse event that a vet
+  must review before completion, and completion needs a responsive
+  final reflex score plus a recovery score (a poor score needs an
+  extended-observation note). A seven-day cooldown separates
+  sedations of one animal. `anesthesia-due`/`anesthesia-report`
+  surface stale plans, animals under anesthesia and adverse rates.
+  Import/validate gained open-event, dose-arithmetic and
+  vitals-timeline invariants.
+
 ## 0.78.1
 
 - Split the health-check CLI surface out of `cli/care.py` into

@@ -173,6 +173,17 @@ read or a replacement. Replacement links successor to predecessor,
 and a freed code may return to the same animal but never move to a
 different one, so identity chains cannot cross.
 
+## Anesthesia
+
+`anesthesia.py` runs sedation as a gated state machine rather than
+a health-check note: the dose is computed from the agent's route
+(bath concentration or mg/kg) and refused outside the agent's band,
+approval is a vet-role keeper other than the planner, induction
+enforces the fast, and vitals are a forward-only timeline whose
+baseline-relative heart-rate fall opens an adverse event that blocks
+completion until reviewed. Recovery is scored, and a cooldown
+separates sedations of one animal.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

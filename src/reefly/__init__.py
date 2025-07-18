@@ -1,3 +1,3 @@
 """Reefly: public aquarium operations CLI."""
 
-__version__ = "0.78.1"
+__version__ = "0.79.0"
