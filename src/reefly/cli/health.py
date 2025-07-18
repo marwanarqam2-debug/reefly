@@ -1,5 +1,5 @@
 """Animal health commands: checks, preventive, acclimation,
-growth and identification marks.
+growth, identification marks and anesthesia.
 
 Split out of ``care.py`` when the health-check surface outgrew the
 1,000-line CLI area guard; the command names are unchanged.
@@ -11,6 +11,7 @@ import argparse
 
 from reefly import (
     acclimation,
+    anesthesia,
     growth,
     health,
     identification,
@@ -229,6 +230,61 @@ def register(sub: SubParsers) -> None:
     mk_due.add_argument("--as-of")
     mk_report = hl_sub.add_parser("mark-report")
     mk_report.add_argument("--as-of")
+
+    an_plan = hl_sub.add_parser("anesthesia-plan")
+    an_plan.add_argument("--specimen", required=True)
+    an_plan.add_argument("--agent", required=True)
+    an_plan.add_argument("--dose-rate", type=float, required=True)
+    an_plan.add_argument("--purpose", required=True)
+    an_plan.add_argument("--planned-on")
+    an_plan.add_argument("--bath-litres", type=float)
+    an_plan.add_argument("--weight-kg", type=float)
+    an_plan.add_argument("--required-fast-hours", type=float, default=24.0)
+    an_plan.add_argument("--fasted-hours", type=float, default=0.0)
+    an_plan.add_argument("--emergency", action="store_true")
+    an_plan.add_argument("--emergency-reason", default="")
+    an_plan.add_argument("--health-check-id", type=int)
+    an_plan.add_argument("--notes", default="")
+    an_list = hl_sub.add_parser("anesthesia-list")
+    an_list.add_argument("--specimen")
+    an_list.add_argument("--status")
+    an_list.add_argument("--agent")
+    an_show = hl_sub.add_parser("anesthesia-show")
+    an_show.add_argument("event_id", type=int)
+    an_approve = hl_sub.add_parser("anesthesia-approve")
+    an_approve.add_argument("event_id", type=int)
+    an_approve.add_argument("--approver", required=True)
+    an_start = hl_sub.add_parser("anesthesia-start")
+    an_start.add_argument("event_id", type=int)
+    an_start.add_argument("--on")
+    an_start.add_argument("--fasted-hours", type=float)
+    an_vitals = hl_sub.add_parser("anesthesia-vitals")
+    an_vitals.add_argument("event_id", type=int)
+    an_vitals.add_argument("--elapsed-minutes", type=int, required=True)
+    an_vitals.add_argument("--heart-rate", type=float)
+    an_vitals.add_argument("--opercular-rate", type=float)
+    an_vitals.add_argument("--reflex-score", type=int)
+    an_vitals.add_argument("--notes", default="")
+    an_vitals_list = hl_sub.add_parser("anesthesia-vitals-list")
+    an_vitals_list.add_argument("event_id", type=int)
+    an_recover = hl_sub.add_parser("anesthesia-recover")
+    an_recover.add_argument("event_id", type=int)
+    an_review = hl_sub.add_parser("anesthesia-review-adverse")
+    an_review.add_argument("event_id", type=int)
+    an_review.add_argument("--review", required=True)
+    an_review.add_argument("--reviewer", required=True)
+    an_complete = hl_sub.add_parser("anesthesia-complete")
+    an_complete.add_argument("event_id", type=int)
+    an_complete.add_argument("--recovery-score", type=int, required=True)
+    an_complete.add_argument("--on")
+    an_complete.add_argument("--observation-note", default="")
+    an_cancel = hl_sub.add_parser("anesthesia-cancel")
+    an_cancel.add_argument("event_id", type=int)
+    an_cancel.add_argument("--reason", required=True)
+    an_due = hl_sub.add_parser("anesthesia-due")
+    an_due.add_argument("--as-of")
+    an_report = hl_sub.add_parser("anesthesia-report")
+    an_report.add_argument("--as-of")
 
 
 def handle(store: Store, args: argparse.Namespace) -> Result | None:
@@ -709,6 +765,118 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             return _one(identification.identification_due(store, as_of=args.as_of))
         if args.action == "mark-report":
             return _one(identification.identification_report(store, as_of=args.as_of))
+        if args.action == "anesthesia-plan":
+            return _one(
+                anesthesia.plan_event(
+                    store,
+                    actor,
+                    specimen_code=args.specimen,
+                    agent=args.agent,
+                    dose_rate=args.dose_rate,
+                    purpose=args.purpose,
+                    planned_on=args.planned_on,
+                    bath_litres=args.bath_litres,
+                    weight_kg=args.weight_kg,
+                    required_fast_hours=args.required_fast_hours,
+                    fasted_hours=args.fasted_hours,
+                    emergency=args.emergency,
+                    emergency_reason=args.emergency_reason,
+                    health_check_id=args.health_check_id,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "anesthesia-list":
+            return _rows(
+                anesthesia.list_events(
+                    store,
+                    specimen_code=args.specimen,
+                    status=args.status,
+                    agent=args.agent,
+                ),
+                [
+                    ("id", "ID"),
+                    ("specimen_code", "SPECIMEN"),
+                    ("agent", "AGENT"),
+                    ("total_dose_mg", "DOSE_MG"),
+                    ("purpose", "PURPOSE"),
+                    ("status", "STATUS"),
+                    ("planned_on", "PLANNED"),
+                    ("adverse_open", "ADVERSE"),
+                ],
+            )
+        if args.action == "anesthesia-show":
+            return _one(anesthesia.get_event(store, args.event_id))
+        if args.action == "anesthesia-approve":
+            return _one(
+                anesthesia.approve_event(
+                    store, actor, args.event_id, approver=args.approver
+                )
+            )
+        if args.action == "anesthesia-start":
+            return _one(
+                anesthesia.start_event(
+                    store,
+                    actor,
+                    args.event_id,
+                    on=args.on,
+                    fasted_hours=args.fasted_hours,
+                )
+            )
+        if args.action == "anesthesia-vitals":
+            return _one(
+                anesthesia.record_vitals(
+                    store,
+                    actor,
+                    args.event_id,
+                    elapsed_minutes=args.elapsed_minutes,
+                    heart_rate_bpm=args.heart_rate,
+                    opercular_rate=args.opercular_rate,
+                    reflex_score=args.reflex_score,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "anesthesia-vitals-list":
+            return _rows(
+                anesthesia.list_vitals(store, args.event_id),
+                [
+                    ("elapsed_minutes", "ELAPSED_MIN"),
+                    ("heart_rate_bpm", "HR_BPM"),
+                    ("opercular_rate", "OPERCULAR"),
+                    ("reflex_score", "REFLEX"),
+                    ("adverse", "ADVERSE"),
+                ],
+            )
+        if args.action == "anesthesia-recover":
+            return _one(anesthesia.begin_recovery(store, actor, args.event_id))
+        if args.action == "anesthesia-review-adverse":
+            return _one(
+                anesthesia.review_adverse(
+                    store,
+                    actor,
+                    args.event_id,
+                    review=args.review,
+                    reviewer=args.reviewer,
+                )
+            )
+        if args.action == "anesthesia-complete":
+            return _one(
+                anesthesia.complete_event(
+                    store,
+                    actor,
+                    args.event_id,
+                    recovery_score=args.recovery_score,
+                    on=args.on,
+                    observation_note=args.observation_note,
+                )
+            )
+        if args.action == "anesthesia-cancel":
+            return _one(
+                anesthesia.cancel_event(store, actor, args.event_id, reason=args.reason)
+            )
+        if args.action == "anesthesia-due":
+            return _one(anesthesia.anesthesia_due(store, as_of=args.as_of))
+        if args.action == "anesthesia-report":
+            return _one(anesthesia.anesthesia_report(store, as_of=args.as_of))
         if args.action == "doses-due":
             return _rows(
                 health.doses_due(store),
