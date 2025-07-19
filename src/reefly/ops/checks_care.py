@@ -759,4 +759,39 @@ CHECKS: tuple[tuple[str, str], ...] = (
          AND b.elapsed_minutes = a.elapsed_minutes
         """,
     ),
+    (
+        "algae open outbreak uniqueness",
+        """
+        SELECT 'tank ' || tank_code || ' has ' || COUNT(*)
+            || ' open ' || kind || ' outbreaks'
+        FROM algae_outbreaks
+        WHERE status != 'resolved'
+        GROUP BY tank_code, kind
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "algae recurrence chain",
+        """
+        SELECT 'outbreak ' || o.id || ' recurs from outbreak '
+            || o.previous_id || ' of another tank or kind, or one'
+            || ' not resolved before it'
+        FROM algae_outbreaks o
+        JOIN algae_outbreaks prev ON prev.id = o.previous_id
+        WHERE prev.tank_code != o.tank_code
+           OR prev.kind != o.kind
+           OR prev.status != 'resolved'
+           OR prev.resolved_on > o.detected_on
+        """,
+    ),
+    (
+        "algae chemical approval",
+        """
+        SELECT 'algae action ' || id || ' is chemical without a'
+            || ' named chemical and approver'
+        FROM algae_actions
+        WHERE kind = 'chemical'
+          AND (chemical = '' OR approved_by = '')
+        """,
+    ),
 )

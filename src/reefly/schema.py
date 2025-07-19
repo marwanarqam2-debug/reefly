@@ -6880,4 +6880,84 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        71,
+        """
+        CREATE TABLE algae_outbreaks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('green-water', 'hair-algae',
+                                'cyanobacteria', 'dinoflagellates',
+                                'diatoms', 'bubble-algae')),
+            detected_on TEXT NOT NULL,
+            detected_by TEXT NOT NULL,
+            initial_coverage_percent REAL NOT NULL
+                CHECK (initial_coverage_percent BETWEEN 0 AND 100),
+            current_coverage_percent REAL NOT NULL
+                CHECK (current_coverage_percent BETWEEN 0 AND 100),
+            initial_severity TEXT NOT NULL
+                CHECK (initial_severity IN ('low', 'moderate',
+                                            'high', 'critical')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'treating', 'monitoring',
+                                  'resolved')),
+            suspected_cause TEXT NOT NULL DEFAULT '',
+            previous_id INTEGER REFERENCES algae_outbreaks (id),
+            last_assessed_on TEXT NOT NULL,
+            monitoring_since TEXT,
+            escalated INTEGER NOT NULL DEFAULT 0
+                CHECK (escalated IN (0, 1)),
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'monitoring'
+                   OR monitoring_since IS NOT NULL),
+            CHECK (status != 'resolved' OR resolved_on IS NOT NULL),
+            CHECK (last_assessed_on >= detected_on)
+        );
+        CREATE INDEX algae_tank_idx
+            ON algae_outbreaks (tank_code, kind, status);
+        CREATE UNIQUE INDEX algae_open_idx
+            ON algae_outbreaks (tank_code, kind)
+            WHERE status != 'resolved';
+        CREATE TABLE algae_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outbreak_id INTEGER NOT NULL
+                REFERENCES algae_outbreaks (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('manual-removal', 'water-change',
+                                'blackout', 'nutrient-reduction',
+                                'grazer-introduction', 'uv',
+                                'phosphate-media', 'chemical')),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'done', 'skipped')),
+            planned_on TEXT NOT NULL,
+            chemical TEXT NOT NULL DEFAULT '',
+            blackout_days INTEGER
+                CHECK (blackout_days IS NULL
+                       OR blackout_days BETWEEN 1 AND 14),
+            approved_by TEXT NOT NULL DEFAULT '',
+            planned_by TEXT NOT NULL,
+            done_on TEXT,
+            done_by TEXT NOT NULL DEFAULT '',
+            skip_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (kind != 'chemical'
+                   OR (chemical != '' AND approved_by != '')),
+            CHECK (kind != 'blackout' OR blackout_days IS NOT NULL),
+            CHECK (status != 'done' OR done_on IS NOT NULL),
+            CHECK (status != 'skipped' OR skip_reason != '')
+        );
+        CREATE INDEX algae_actions_outbreak_idx
+            ON algae_actions (outbreak_id, status);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]
