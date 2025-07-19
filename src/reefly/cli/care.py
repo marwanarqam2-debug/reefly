@@ -1,10 +1,10 @@
-"""Water chemistry, feeding, medication and equipment commands."""
+"""Water chemistry, feeding, medication, equipment and algae commands."""
 
 from __future__ import annotations
 
 import argparse
 
-from reefly import equipment, feeding, health, water
+from reefly import algae, equipment, feeding, health, water
 from reefly.cli._common import Result, SubParsers, _one, _rows
 from reefly.render import lot_exposure as render_lot_exposure
 from reefly.store import Store
@@ -209,6 +209,52 @@ def register(sub: SubParsers) -> None:
     eq_sub.add_parser("redundancy")
     outages = eq_sub.add_parser("outages")
     outages.add_argument("--as-of")
+
+    alg = sub.add_parser("algae", help="algal bloom and nuisance response")
+    alg_sub = alg.add_subparsers(dest="action", required=True)
+    detect = alg_sub.add_parser("detect")
+    detect.add_argument("--tank", required=True)
+    detect.add_argument("--kind", required=True)
+    detect.add_argument("--coverage-percent", type=float, required=True)
+    detect.add_argument("--detected-on")
+    detect.add_argument("--suspected-cause", default="")
+    detect.add_argument("--notes", default="")
+    listing = alg_sub.add_parser("list")
+    listing.add_argument("--tank")
+    listing.add_argument("--kind")
+    listing.add_argument("--status")
+    show = alg_sub.add_parser("show")
+    show.add_argument("outbreak_id", type=int)
+    act = alg_sub.add_parser("action-plan")
+    act.add_argument("outbreak_id", type=int)
+    act.add_argument("--kind", required=True)
+    act.add_argument("--planned-on")
+    act.add_argument("--chemical", default="")
+    act.add_argument("--blackout-days", type=int)
+    act.add_argument("--approver")
+    act.add_argument("--notes", default="")
+    acts = alg_sub.add_parser("actions")
+    acts.add_argument("outbreak_id", type=int)
+    done = alg_sub.add_parser("action-done")
+    done.add_argument("action_id", type=int)
+    done.add_argument("--on")
+    done.add_argument("--notes", default="")
+    skip = alg_sub.add_parser("action-skip")
+    skip.add_argument("action_id", type=int)
+    skip.add_argument("--reason", required=True)
+    reassess = alg_sub.add_parser("reassess")
+    reassess.add_argument("outbreak_id", type=int)
+    reassess.add_argument("--coverage-percent", type=float, required=True)
+    reassess.add_argument("--on")
+    reassess.add_argument("--notes", default="")
+    resolve = alg_sub.add_parser("resolve")
+    resolve.add_argument("outbreak_id", type=int)
+    resolve.add_argument("--on")
+    resolve.add_argument("--resolution", default="")
+    due = alg_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = alg_sub.add_parser("report")
+    report.add_argument("--as-of")
 
 
 def handle(store: Store, args: argparse.Namespace) -> Result | None:
@@ -680,4 +726,103 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             return _one(equipment.redundancy_report(store))
         if args.action == "outages":
             return _one(equipment.outage_report(store, as_of=args.as_of))
+
+    if command == "algae":
+        if args.action == "detect":
+            return _one(
+                algae.detect_outbreak(
+                    store,
+                    actor,
+                    tank_code=args.tank,
+                    kind=args.kind,
+                    coverage_percent=args.coverage_percent,
+                    detected_on=args.detected_on,
+                    suspected_cause=args.suspected_cause,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "list":
+            return _rows(
+                algae.list_outbreaks(
+                    store,
+                    tank_code=args.tank,
+                    kind=args.kind,
+                    status=args.status,
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("kind", "KIND"),
+                    ("current_coverage_percent", "COVERAGE_PCT"),
+                    ("severity", "SEVERITY"),
+                    ("status", "STATUS"),
+                    ("escalated", "ESCALATED"),
+                ],
+            )
+        if args.action == "show":
+            return _one(algae.get_outbreak(store, args.outbreak_id))
+        if args.action == "action-plan":
+            return _one(
+                algae.plan_action(
+                    store,
+                    actor,
+                    args.outbreak_id,
+                    kind=args.kind,
+                    planned_on=args.planned_on,
+                    chemical=args.chemical,
+                    blackout_days=args.blackout_days,
+                    approver=args.approver,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "actions":
+            return _rows(
+                algae.list_actions(store, args.outbreak_id),
+                [
+                    ("id", "ID"),
+                    ("kind", "KIND"),
+                    ("status", "STATUS"),
+                    ("planned_on", "PLANNED"),
+                    ("done_on", "DONE"),
+                ],
+            )
+        if args.action == "action-done":
+            return _one(
+                algae.complete_action(
+                    store,
+                    actor,
+                    args.action_id,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "action-skip":
+            return _one(
+                algae.skip_action(store, actor, args.action_id, reason=args.reason)
+            )
+        if args.action == "reassess":
+            return _one(
+                algae.reassess(
+                    store,
+                    actor,
+                    args.outbreak_id,
+                    coverage_percent=args.coverage_percent,
+                    on=args.on,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "resolve":
+            return _one(
+                algae.resolve_outbreak(
+                    store,
+                    actor,
+                    args.outbreak_id,
+                    on=args.on,
+                    resolution=args.resolution,
+                )
+            )
+        if args.action == "due":
+            return _one(algae.algae_due(store, as_of=args.as_of))
+        if args.action == "report":
+            return _one(algae.algae_report(store, as_of=args.as_of))
     return None
