@@ -184,6 +184,18 @@ baseline-relative heart-rate fall opens an adverse event that blocks
 completion until reviewed. Recovery is scored, and a cooldown
 separates sedations of one animal.
 
+## Algae
+
+`algae.py` treats a bloom as a sequenced response, not housekeeping:
+severity is computed from coverage and the nuisance kind's risk
+weight, one outbreak stays open per tank and kind until resolved,
+and treatment steps carry livestock-safety gates (chemical steps
+need a named chemical, senior approval and no quarantine residents;
+long blackouts need approval). Coverage reassessments drive the
+open -> treating -> monitoring -> resolved walk, growth under
+treatment escalates, and a repeat inside sixty days links to the
+resolved outbreak as a recurrence.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

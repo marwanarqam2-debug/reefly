@@ -89,6 +89,13 @@ reefly health-check anesthesia-vitals 1 --elapsed-minutes 0 --heart-rate 60 --re
 reefly health-check anesthesia-recover 1
 reefly health-check anesthesia-complete 1 --recovery-score 9
 reefly health-check anesthesia-report
+reefly algae detect --tank REEF-1 --kind cyanobacteria --coverage-percent 30
+reefly algae action-plan 1 --kind manual-removal
+reefly algae action-done 1
+reefly algae reassess 1 --coverage-percent 8
+reefly algae resolve 1
+reefly algae due
+reefly algae report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

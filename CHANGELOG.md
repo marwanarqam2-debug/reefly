@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.80.0
+
+- Algal bloom and nuisance-organism response (schema migration
+  71): `algae detect` opens an outbreak on a tank with severity
+  computed from coverage times the nuisance kind's risk weight
+  (dinoflagellates and cyanobacteria weigh heaviest, diatoms
+  lightest); one open outbreak per tank and kind, so a second
+  report is a reassessment, not a new incident. Treatment steps
+  (`algae action-plan`) carry livestock-safety gates: chemical
+  treatment must name the chemical, needs a senior-keeper, manager
+  or vet-tech approver, and is refused while quarantine animals are
+  resident; blackouts over three days need the same approval.
+  Reassessments track coverage, flag growth under treatment as
+  escalated, and move the outbreak to monitoring at ten percent
+  coverage or less (a relapse returns it to treating); resolution
+  needs a week of monitoring, final coverage at five percent or
+  less, and at least one completed step. A repeat inside sixty
+  days links as a recurrence. `algae due`/`algae report` surface
+  untreated severe outbreaks, stale assessments and recurrence
+  rates. Import/validate gained open-outbreak, recurrence-chain
+  and chemical-approval invariants.
+
 ## 0.79.0
 
 - Anesthesia and sedation events (schema migration 70):
