@@ -6960,4 +6960,85 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        72,
+        """
+        CREATE TABLE circulation_targets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            turnover_per_hour REAL NOT NULL
+                CHECK (turnover_per_hour > 0),
+            max_dead_zone_percent REAL NOT NULL DEFAULT 20
+                CHECK (max_dead_zone_percent BETWEEN 0 AND 100),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            set_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX circulation_target_active_idx
+            ON circulation_targets (tank_code) WHERE status = 'active';
+        CREATE TABLE flow_surveys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            target_id INTEGER NOT NULL
+                REFERENCES circulation_targets (id),
+            surveyed_on TEXT NOT NULL,
+            surveyed_by TEXT NOT NULL,
+            return_flow_lph REAL NOT NULL CHECK (return_flow_lph >= 0),
+            intank_flow_lph REAL NOT NULL DEFAULT 0
+                CHECK (intank_flow_lph >= 0),
+            turnover_per_hour REAL NOT NULL
+                CHECK (turnover_per_hour > 0),
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            verdict_reasons TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (return_flow_lph + intank_flow_lph > 0),
+            CHECK (verdict != 'fail' OR verdict_reasons != '')
+        );
+        CREATE INDEX flow_surveys_tank_idx
+            ON flow_surveys (tank_code, surveyed_on);
+        CREATE TABLE flow_points (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            survey_id INTEGER NOT NULL REFERENCES flow_surveys (id),
+            zone TEXT NOT NULL
+                CHECK (zone IN ('surface', 'mid-water', 'bottom',
+                                'front', 'back', 'left', 'right',
+                                'rockwork', 'open-water')),
+            velocity_cm_s REAL NOT NULL
+                CHECK (velocity_cm_s BETWEEN 0 AND 300),
+            created_at TEXT NOT NULL,
+            UNIQUE (survey_id, zone)
+        );
+        CREATE INDEX flow_points_survey_idx
+            ON flow_points (survey_id);
+        CREATE TABLE circulation_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            survey_id INTEGER NOT NULL REFERENCES flow_surveys (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            work_notes TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            closed_by_survey_id INTEGER
+                REFERENCES flow_surveys (id),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= opened_on),
+            CHECK (status != 'closed'
+                   OR (closed_on IS NOT NULL
+                       AND closed_by_survey_id IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX circulation_action_open_idx
+            ON circulation_actions (tank_code) WHERE status = 'open';
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

@@ -794,4 +794,40 @@ CHECKS: tuple[tuple[str, str], ...] = (
           AND (chemical = '' OR approved_by = '')
         """,
     ),
+    (
+        "circulation active target uniqueness",
+        """
+        SELECT 'tank ' || tank_code || ' has ' || COUNT(*)
+            || ' active circulation targets'
+        FROM circulation_targets
+        WHERE status = 'active'
+        GROUP BY tank_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "circulation turnover arithmetic",
+        """
+        SELECT 'flow survey ' || s.id || ' turnover '
+            || s.turnover_per_hour || ' does not match its flows'
+            || ' and tank volume'
+        FROM flow_surveys s
+        JOIN tanks t ON t.code = s.tank_code
+        WHERE ABS(s.turnover_per_hour
+                  - (s.return_flow_lph + s.intank_flow_lph)
+                    / t.volume_litres) > 0.01
+        """,
+    ),
+    (
+        "circulation action closure evidence",
+        """
+        SELECT 'circulation action ' || a.id || ' closed by survey '
+            || a.closed_by_survey_id || ' which is not a passing'
+            || ' survey of the same tank'
+        FROM circulation_actions a
+        JOIN flow_surveys s ON s.id = a.closed_by_survey_id
+        WHERE a.status = 'closed'
+          AND (s.tank_code != a.tank_code OR s.verdict != 'pass')
+        """,
+    ),
 )
