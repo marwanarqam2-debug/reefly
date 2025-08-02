@@ -1,4 +1,4 @@
-"""Utility, air-handling and effluent commands."""
+"""Utility, air-handling, effluent and circulation commands."""
 
 from __future__ import annotations
 
@@ -6,10 +6,12 @@ import argparse
 
 from reefly import (
     air,
+    circulation,
     effluent,
     utilities,
 )
 from reefly.cli._common import Result, SubParsers, _one, _rows
+from reefly.errors import ValidationError
 from reefly.store import Store
 
 
@@ -233,6 +235,45 @@ def register(sub: SubParsers) -> None:
     report = effluent_sub.add_parser("report")
     report.add_argument("--as-of")
     report.add_argument("--days", type=int, default=30)
+
+    circ = sub.add_parser("circulation", help="flow and turnover audits")
+    circ_sub = circ.add_subparsers(dest="action", required=True)
+    target = circ_sub.add_parser("target-set")
+    target.add_argument("--tank", required=True)
+    target.add_argument("--turnover-per-hour", type=float, required=True)
+    target.add_argument("--max-dead-zone-percent", type=float, default=20.0)
+    target.add_argument("--replace", action="store_true")
+    target.add_argument("--notes", default="")
+    targets = circ_sub.add_parser("targets")
+    targets.add_argument("--tank")
+    targets.add_argument("--status")
+    survey = circ_sub.add_parser("survey")
+    survey.add_argument("--tank", required=True)
+    survey.add_argument("--return-flow-lph", type=float, required=True)
+    survey.add_argument("--intank-flow-lph", type=float, default=0.0)
+    survey.add_argument("--surveyed-on")
+    survey.add_argument(
+        "--point",
+        action="append",
+        default=[],
+        help="zone:velocity_cm_s, repeatable",
+    )
+    survey.add_argument("--notes", default="")
+    surveys = circ_sub.add_parser("surveys")
+    surveys.add_argument("--tank")
+    surveys.add_argument("--verdict")
+    show = circ_sub.add_parser("survey-show")
+    show.add_argument("survey_id", type=int)
+    actions = circ_sub.add_parser("actions")
+    actions.add_argument("--tank")
+    actions.add_argument("--status")
+    note = circ_sub.add_parser("action-note")
+    note.add_argument("action_id", type=int)
+    note.add_argument("--note", required=True)
+    due = circ_sub.add_parser("due")
+    due.add_argument("--as-of")
+    report = circ_sub.add_parser("report")
+    report.add_argument("--as-of")
 
 
 def handle(store: Store, args: argparse.Namespace) -> Result | None:
@@ -677,4 +718,97 @@ def handle(store: Store, args: argparse.Namespace) -> Result | None:
             return _one(
                 effluent.effluent_report(store, as_of=args.as_of, days=args.days)
             )
+
+    if command == "circulation":
+        if args.action == "target-set":
+            return _one(
+                circulation.set_target(
+                    store,
+                    actor,
+                    tank_code=args.tank,
+                    turnover_per_hour=args.turnover_per_hour,
+                    max_dead_zone_percent=args.max_dead_zone_percent,
+                    replace=args.replace,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "targets":
+            return _rows(
+                circulation.list_targets(
+                    store, tank_code=args.tank, status=args.status
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("turnover_per_hour", "TURNOVER_X"),
+                    ("max_dead_zone_percent", "MAX_DEAD_PCT"),
+                    ("status", "STATUS"),
+                ],
+            )
+        if args.action == "survey":
+            points = []
+            for raw in args.point:
+                zone, sep, velocity = raw.partition(":")
+                if not sep:
+                    raise ValidationError(
+                        f"--point must be zone:velocity_cm_s; got {raw!r}",
+                        code="invalid_point",
+                    )
+                try:
+                    points.append((zone, float(velocity)))
+                except ValueError:
+                    raise ValidationError(
+                        f"--point velocity must be a number; got {raw!r}",
+                        code="invalid_point",
+                    ) from None
+            return _one(
+                circulation.record_survey(
+                    store,
+                    actor,
+                    tank_code=args.tank,
+                    return_flow_lph=args.return_flow_lph,
+                    intank_flow_lph=args.intank_flow_lph,
+                    surveyed_on=args.surveyed_on,
+                    points=points,
+                    notes=args.notes,
+                )
+            )
+        if args.action == "surveys":
+            return _rows(
+                circulation.list_surveys(
+                    store, tank_code=args.tank, verdict=args.verdict
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("surveyed_on", "SURVEYED"),
+                    ("turnover_per_hour", "TURNOVER_X"),
+                    ("dead_zone_percent", "DEAD_PCT"),
+                    ("verdict", "VERDICT"),
+                ],
+            )
+        if args.action == "survey-show":
+            return _one(circulation.get_survey(store, args.survey_id))
+        if args.action == "actions":
+            return _rows(
+                circulation.list_actions(
+                    store, tank_code=args.tank, status=args.status
+                ),
+                [
+                    ("id", "ID"),
+                    ("tank_code", "TANK"),
+                    ("status", "STATUS"),
+                    ("opened_on", "OPENED"),
+                    ("due_on", "DUE"),
+                    ("reason", "REASON"),
+                ],
+            )
+        if args.action == "action-note":
+            return _one(
+                circulation.note_action(store, actor, args.action_id, note=args.note)
+            )
+        if args.action == "due":
+            return _one(circulation.circulation_due(store, as_of=args.as_of))
+        if args.action == "report":
+            return _one(circulation.circulation_report(store, as_of=args.as_of))
     return None
