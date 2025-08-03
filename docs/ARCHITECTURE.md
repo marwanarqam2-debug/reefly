@@ -196,6 +196,16 @@ open -> treating -> monitoring -> resolved walk, growth under
 treatment escalates, and a repeat inside sixty days links to the
 resolved outbreak as a recurrence.
 
+## Circulation
+
+`circulation.py` audits whether water actually moves where animals
+live, beyond a pump merely running: one active turnover target per
+tank, surveys that compute turnover from measured flows and judge
+zone velocities for dead and blast zones, and corrective actions
+that a failing survey opens and only a passing re-survey closes.
+Uniformity is reported as the coefficient of variation across
+zones, and occupied tanks fall due for a survey every ninety days.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

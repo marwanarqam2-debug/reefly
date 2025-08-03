@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.81.0
+
+- Circulation and flow audits (schema migration 72):
+  `circulation target-set` records one active turnover target per
+  tank (volumes per hour, inside the plausible band for its
+  salinity class) plus a dead-zone allowance; replacement retires
+  the old target. `circulation survey` measures return and in-tank
+  flow and zone velocities (at least four zones) and computes the
+  verdict: turnover within twenty percent of target, dead zones
+  (under 2 cm/s) within allowance, no blast zones (over 60 cm/s),
+  with mean velocity and uniformity (coefficient of variation)
+  reported. A failing survey opens a corrective action due in
+  fourteen days; a second failure extends it rather than stacking
+  a duplicate, work notes record what changed, and only a later
+  passing survey closes it -- the re-survey is the evidence.
+  `circulation due` names occupied tanks overdue a survey (ninety
+  days), overdue actions and failing tanks; `circulation report`
+  rolls up pass rates. Import/validate gained active-target,
+  turnover-arithmetic and action-closure-evidence invariants.
+
 ## 0.80.0
 
 - Algal bloom and nuisance-organism response (schema migration

@@ -96,6 +96,12 @@ reefly algae reassess 1 --coverage-percent 8
 reefly algae resolve 1
 reefly algae due
 reefly algae report
+reefly circulation target-set --tank REEF-1 --turnover-per-hour 10
+reefly circulation survey --tank REEF-1 --return-flow-lph 60000 --intank-flow-lph 40000 --point surface:12 --point mid-water:10 --point bottom:6 --point rockwork:4
+reefly circulation surveys --tank REEF-1
+reefly circulation actions --status open
+reefly circulation due
+reefly circulation report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
