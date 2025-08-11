@@ -54,6 +54,7 @@ from reefly.cli import (
     signage_chemicals,
     stocking,
     systems,
+    thermal,
     visitors,
     watercare,
 )
@@ -78,6 +79,7 @@ _AREAS = (
     watercare,
     lighting_welfare,
     systems,
+    thermal,
     research,
     biosecurity_transport,
     entry_emergency,
