@@ -7041,4 +7041,131 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        73,
+        """
+        CREATE TABLE thermal_profiles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            threshold_c REAL NOT NULL
+                CHECK (threshold_c BETWEEN -2 AND 45),
+            threshold_basis TEXT NOT NULL
+                CHECK (threshold_basis IN ('explicit',
+                        'derived-species', 'derived-tank')),
+            sensitivity TEXT NOT NULL DEFAULT 'standard'
+                CHECK (sensitivity IN ('standard', 'sensitive',
+                                       'fragile')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            set_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX thermal_profile_active_idx
+            ON thermal_profiles (tank_code) WHERE status = 'active';
+        CREATE TABLE thermal_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            profile_id INTEGER NOT NULL
+                REFERENCES thermal_profiles (id),
+            observed_on TEXT NOT NULL,
+            max_temp_c REAL NOT NULL
+                CHECK (max_temp_c BETWEEN -2 AND 45),
+            min_temp_c REAL
+                CHECK (min_temp_c IS NULL
+                       OR min_temp_c BETWEEN -2 AND 45),
+            hotspot_c REAL NOT NULL CHECK (hotspot_c >= 0),
+            source TEXT NOT NULL DEFAULT 'logger'
+                CHECK (source IN ('logger', 'manual', 'water-test')),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (min_temp_c IS NULL OR min_temp_c <= max_temp_c),
+            UNIQUE (tank_code, observed_on)
+        );
+        CREATE INDEX thermal_observations_tank_idx
+            ON thermal_observations (tank_code, observed_on);
+        CREATE TABLE thermal_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            profile_id INTEGER NOT NULL
+                REFERENCES thermal_profiles (id),
+            status TEXT NOT NULL
+                CHECK (status IN ('watch', 'warning', 'alert',
+                                  'severe', 'recovering', 'closed')),
+            opened_on TEXT NOT NULL,
+            peak_dhw REAL NOT NULL DEFAULT 0 CHECK (peak_dhw >= 0),
+            peak_level TEXT NOT NULL
+                CHECK (peak_level IN ('watch', 'warning', 'alert',
+                                      'severe')),
+            peak_on TEXT NOT NULL,
+            closed_on TEXT,
+            close_reason TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (peak_on >= opened_on),
+            CHECK (status != 'closed' OR closed_on IS NOT NULL),
+            CHECK (closed_on IS NULL OR closed_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX thermal_event_open_idx
+            ON thermal_events (tank_code) WHERE status != 'closed';
+        CREATE TABLE thermal_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER NOT NULL REFERENCES thermal_events (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('shade', 'lighting-reduction',
+                                'chiller-boost', 'water-change',
+                                'feeding-reduction',
+                                'relocate-sensitive',
+                                'increased-monitoring')),
+            status TEXT NOT NULL DEFAULT 'planned'
+                CHECK (status IN ('planned', 'done', 'skipped')),
+            destination_tank_code TEXT REFERENCES tanks (code),
+            planned_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            planned_by TEXT NOT NULL,
+            done_on TEXT,
+            done_by TEXT NOT NULL DEFAULT '',
+            skip_reason TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= planned_on),
+            CHECK (kind != 'relocate-sensitive'
+                   OR destination_tank_code IS NOT NULL),
+            CHECK (status != 'done' OR done_on IS NOT NULL),
+            CHECK (status != 'skipped' OR skip_reason != '')
+        );
+        CREATE INDEX thermal_actions_event_idx
+            ON thermal_actions (event_id, status);
+        CREATE TABLE bleaching_surveys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_id INTEGER NOT NULL REFERENCES thermal_events (id),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            surveyed_on TEXT NOT NULL,
+            surveyed_by TEXT NOT NULL,
+            colonies_surveyed INTEGER NOT NULL
+                CHECK (colonies_surveyed >= 1),
+            colonies_paled INTEGER NOT NULL DEFAULT 0
+                CHECK (colonies_paled >= 0),
+            colonies_bleached INTEGER NOT NULL DEFAULT 0
+                CHECK (colonies_bleached >= 0),
+            bleached_percent REAL NOT NULL
+                CHECK (bleached_percent BETWEEN 0 AND 100),
+            severity_grade TEXT NOT NULL
+                CHECK (severity_grade IN ('none', 'mild',
+                                          'moderate', 'severe')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (colonies_paled + colonies_bleached
+                   <= colonies_surveyed)
+        );
+        CREATE INDEX bleaching_surveys_event_idx
+            ON bleaching_surveys (event_id, surveyed_on);
+        """,
+    )
+)
+
 LATEST_VERSION = MIGRATIONS[-1][0]

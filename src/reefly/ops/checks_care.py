@@ -830,4 +830,57 @@ CHECKS: tuple[tuple[str, str], ...] = (
           AND (s.tank_code != a.tank_code OR s.verdict != 'pass')
         """,
     ),
+    (
+        "thermal active profile uniqueness",
+        """
+        SELECT 'tank ' || tank_code || ' has ' || COUNT(*)
+            || ' active thermal profiles'
+        FROM thermal_profiles
+        WHERE status = 'active'
+        GROUP BY tank_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "thermal hotspot arithmetic",
+        """
+        SELECT 'thermal observation ' || o.id || ' hotspot '
+            || o.hotspot_c || ' does not match its maximum and'
+            || ' profile threshold'
+        FROM thermal_observations o
+        JOIN thermal_profiles p ON p.id = o.profile_id
+        WHERE ABS(o.hotspot_c
+                  - MAX(0, o.max_temp_c - p.threshold_c)) > 0.01
+           OR p.tank_code != o.tank_code
+        """,
+    ),
+    (
+        "thermal event closure evidence",
+        """
+        SELECT 'thermal event ' || e.id || ' closed without a'
+            || ' bleaching survey since its peak, or with planned'
+            || ' actions outstanding'
+        FROM thermal_events e
+        WHERE e.status = 'closed'
+          AND (NOT EXISTS (
+                   SELECT 1 FROM bleaching_surveys s
+                   WHERE s.event_id = e.id
+                     AND s.surveyed_on >= e.peak_on)
+               OR EXISTS (
+                   SELECT 1 FROM thermal_actions a
+                   WHERE a.event_id = e.id
+                     AND a.status = 'planned'))
+        """,
+    ),
+    (
+        "bleaching survey arithmetic",
+        """
+        SELECT 'bleaching survey ' || id || ' percent '
+            || bleached_percent || ' does not match its counts'
+        FROM bleaching_surveys
+        WHERE ABS(bleached_percent
+                  - 100.0 * colonies_bleached
+                    / colonies_surveyed) > 0.11
+        """,
+    ),
 )
