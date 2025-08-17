@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.82.0
+
+- Thermal stress and bleaching response (schema migration 73):
+  `thermal profile-set` records one active bleaching threshold per
+  tank, derived from the most heat-sensitive resident species when
+  not given explicitly, with a sensitivity class that scales the
+  stress bands. Daily maximum observations accumulate
+  degree-heating-weeks over the trailing eighty-four days; hotspot
+  opens a watch event and accumulated DHW escalates it through
+  warning and alert to severe. An event earns recovering only after
+  seven hotspot-free days, relapses if heat returns, and closes
+  only with a post-peak bleaching survey (colonies paled/bleached,
+  computed percentages and severity grade) and no planned response
+  actions outstanding. Response actions carry kind deadlines;
+  relocating sensitive animals needs a destination tank proven
+  cooler than the source threshold, and critical actions cannot be
+  skipped during an alert or severe event. `thermal due`/`report`
+  surface unprofiled occupied tanks, stale observations and
+  weighted bleached share. Import/validate gained active-profile,
+  hotspot-arithmetic, closure-evidence and survey-arithmetic
+  invariants.
+
 ## 0.81.0
 
 - Circulation and flow audits (schema migration 72):

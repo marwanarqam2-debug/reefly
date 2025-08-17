@@ -206,6 +206,19 @@ that a failing survey opens and only a passing re-survey closes.
 Uniformity is reported as the coefficient of variation across
 zones, and occupied tanks fall due for a survey every ninety days.
 
+## Thermal stress
+
+`thermal.py` accumulates heat instead of spot-reading it: one
+active bleaching threshold per tank (derived from the most
+heat-sensitive resident when not explicit), daily maxima whose
+hotspot over the threshold sums into degree-heating-weeks across
+the trailing eighty-four days, and an event that escalates
+watch -> warning -> alert -> severe on sensitivity-scaled bands.
+Recovery is earned with seven hotspot-free days and lost again to
+a relapse; closure additionally needs a post-peak bleaching survey
+and no planned response actions. Relocation actions must prove
+the destination tank is cooler than the source threshold.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

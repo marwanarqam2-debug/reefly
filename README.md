@@ -102,6 +102,13 @@ reefly circulation surveys --tank REEF-1
 reefly circulation actions --status open
 reefly circulation due
 reefly circulation report
+reefly thermal profile-set --tank REEF-1
+reefly thermal observe --tank REEF-1 --max-temp-c 29.2
+reefly thermal events --status alert
+reefly thermal action-plan 1 --kind shade
+reefly thermal survey 1 --colonies-surveyed 40 --colonies-bleached 12
+reefly thermal due
+reefly thermal report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
