@@ -7168,4 +7168,96 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        74,
+        """
+        CREATE TABLE structural_panels (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            material TEXT NOT NULL
+                CHECK (material IN ('acrylic', 'glass',
+                                    'polycarbonate')),
+            position TEXT NOT NULL
+                CHECK (position IN ('front', 'back', 'left',
+                                    'right', 'bottom', 'tunnel',
+                                    'dome')),
+            width_m REAL NOT NULL CHECK (width_m > 0),
+            height_m REAL NOT NULL CHECK (height_m > 0),
+            thickness_mm REAL NOT NULL CHECK (thickness_mm > 0),
+            water_depth_m REAL NOT NULL CHECK (water_depth_m > 0),
+            installed_on TEXT NOT NULL,
+            manufacturer TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'replaced',
+                                  'removed')),
+            successor_of TEXT REFERENCES structural_panels (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX panel_position_active_idx
+            ON structural_panels (tank_code, position)
+            WHERE status = 'in-service';
+        CREATE TABLE panel_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            panel_code TEXT NOT NULL
+                REFERENCES structural_panels (code),
+            inspected_on TEXT NOT NULL,
+            inspected_by TEXT NOT NULL,
+            crazing INTEGER NOT NULL DEFAULT 0
+                CHECK (crazing BETWEEN 0 AND 5),
+            scratching INTEGER NOT NULL DEFAULT 0
+                CHECK (scratching BETWEEN 0 AND 5),
+            seam INTEGER NOT NULL DEFAULT 0
+                CHECK (seam BETWEEN 0 AND 5),
+            deflection_mm REAL NOT NULL DEFAULT 0
+                CHECK (deflection_mm >= 0),
+            deflection_limit_mm REAL NOT NULL
+                CHECK (deflection_limit_mm > 0),
+            leak_signs INTEGER NOT NULL DEFAULT 0
+                CHECK (leak_signs IN (0, 1)),
+            condition_score INTEGER NOT NULL
+                CHECK (condition_score BETWEEN 0 AND 100),
+            grade TEXT NOT NULL
+                CHECK (grade IN ('sound', 'watch', 'repair',
+                                 'urgent')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX panel_inspections_panel_idx
+            ON panel_inspections (panel_code, inspected_on);
+        CREATE TABLE panel_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            panel_code TEXT NOT NULL
+                REFERENCES structural_panels (code),
+            inspection_id INTEGER
+                REFERENCES panel_inspections (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('polish', 'reseam',
+                                'structural-engineer', 'drain-down',
+                                'replace-panel')),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            work_notes TEXT NOT NULL DEFAULT '',
+            closed_on TEXT,
+            closed_by_inspection_id INTEGER
+                REFERENCES panel_inspections (id),
+            successor_panel_code TEXT
+                REFERENCES structural_panels (code),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= opened_on),
+            CHECK (status != 'closed' OR closed_on IS NOT NULL)
+        );
+        CREATE UNIQUE INDEX panel_action_open_idx
+            ON panel_actions (panel_code) WHERE status = 'open';
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]

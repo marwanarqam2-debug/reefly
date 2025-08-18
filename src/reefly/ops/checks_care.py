@@ -883,4 +883,49 @@ CHECKS: tuple[tuple[str, str], ...] = (
                     / colonies_surveyed) > 0.11
         """,
     ),
+    (
+        "panel open action uniqueness",
+        """
+        SELECT 'panel ' || panel_code || ' has ' || COUNT(*)
+            || ' open corrective actions'
+        FROM panel_actions
+        WHERE status = 'open'
+        GROUP BY panel_code
+        HAVING COUNT(*) > 1
+        """,
+    ),
+    (
+        "panel inspection score arithmetic",
+        """
+        SELECT 'panel inspection ' || id || ' score '
+            || condition_score || ' does not match its grades'
+        FROM panel_inspections
+        WHERE ABS(condition_score - MAX(0, MIN(100,
+              100 - crazing * 8 - seam * 10 - scratching * 3
+              - CASE WHEN deflection_mm > deflection_limit_mm
+                     THEN MIN(25, 25 * (deflection_mm
+                          / deflection_limit_mm - 1))
+                     ELSE 0 END
+              - leak_signs * 40))) > 1
+           OR (leak_signs = 1 AND grade != 'urgent')
+        """,
+    ),
+    (
+        "panel action closure evidence",
+        """
+        SELECT 'panel action ' || a.id || ' closed without'
+            || ' evidence'
+        FROM panel_actions a
+        WHERE a.status = 'closed'
+          AND ((a.kind != 'replace-panel' AND NOT EXISTS (
+                   SELECT 1 FROM panel_inspections i
+                   WHERE i.id = a.closed_by_inspection_id
+                     AND i.panel_code = a.panel_code
+                     AND i.grade IN ('sound', 'watch')))
+               OR (a.kind = 'replace-panel' AND NOT EXISTS (
+                   SELECT 1 FROM structural_panels p
+                   WHERE p.code = a.successor_panel_code
+                     AND p.successor_of = a.panel_code)))
+        """,
+    ),
 )
