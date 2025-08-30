@@ -53,6 +53,7 @@ from reefly.cli import (
     seawater_training,
     signage_chemicals,
     stocking,
+    structure,
     systems,
     thermal,
     visitors,
@@ -99,6 +100,7 @@ _AREAS = (
     experiences,
     accessibility,
     stocking,
+    structure,
     ops,
 )
 
