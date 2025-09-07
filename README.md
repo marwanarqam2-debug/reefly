@@ -109,6 +109,12 @@ reefly thermal action-plan 1 --kind shade
 reefly thermal survey 1 --colonies-surveyed 40 --colonies-bleached 12
 reefly thermal due
 reefly thermal report
+reefly structure panel-create PANEL-1 --tank REEF-1 --material acrylic --position front --width-m 4 --height-m 2 --thickness-mm 80 --water-depth-m 2
+reefly structure inspect PANEL-1 --crazing 1 --seam 1 --deflection-mm 4
+reefly structure panels --tank REEF-1
+reefly structure actions --status open
+reefly structure due
+reefly structure report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

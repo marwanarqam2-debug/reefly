@@ -219,6 +219,20 @@ a relapse; closure additionally needs a post-peak bleaching survey
 and no planned response actions. Relocation actions must prove
 the destination tank is cooler than the source threshold.
 
+## Structural panels
+
+`structure.py` treats each viewing panel as a pressure vessel:
+registration computes hydrostatic foot pressure and resultant
+force from the tank's salinity class and a required-thickness
+screening heuristic, refusing panels under eighty percent of
+required thickness. Inspections compute a condition score from
+crazing, scratching, seam grade, deflection against a span limit
+and leak signs; repair or urgent grades open one corrective
+action per panel that closes only on a sound/watch
+re-inspection -- or, for replacement, on registering the
+successor panel at the same position. Intervals follow material
+and halve once a panel passes fifteen years.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

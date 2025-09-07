@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.83.0
+
+- Structural panel integrity (schema migration 74): `structure
+  panel-create` registers a viewing panel (material, position,
+  dimensions, thickness, water depth) and computes area, foot
+  pressure and resultant force from the tank's salinity class,
+  plus a required-thickness screening heuristic and safety factor;
+  panels under eighty percent of required thickness are refused.
+  Registering a successor at the same tank and position retires
+  the old panel. Inspections grade crazing, scratching and seam
+  condition, measure deflection against a span limit, and compute
+  a condition score and grade -- leak signs or a failing seam are
+  urgent regardless of arithmetic. Repair/urgent inspections open
+  one corrective action per panel (polish, reseam,
+  structural-engineer, drain-down, replace-panel) that closes only
+  on a later sound/watch re-inspection, except replacement, which
+  closes when the successor panel is registered. Inspection
+  intervals follow material and halve after fifteen years;
+  `structure due`/`report` surface overdue inspections and
+  actions, urgent panels and occupied tanks with no panel.
+  Import/validate gained open-action, inspection-score and
+  closure-evidence invariants.
+
 ## 0.82.0
 
 - Thermal stress and bleaching response (schema migration 73):
