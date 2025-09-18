@@ -928,4 +928,54 @@ CHECKS: tuple[tuple[str, str], ...] = (
                      AND p.successor_of = a.panel_code)))
         """,
     ),
+    (
+        "ozone trip incident pairing",
+        """
+        SELECT 'ozone system ' || s.code || ' is ' || s.status
+            || ' with inconsistent open incidents'
+        FROM ozone_systems s
+        WHERE (s.status = 'tripped' AND NOT EXISTS (
+                   SELECT 1 FROM ozone_incidents i
+                   WHERE i.system_code = s.code
+                     AND i.status = 'open'))
+           OR (s.status NOT IN ('tripped', 'decommissioned')
+               AND EXISTS (
+                   SELECT 1 FROM ozone_incidents i
+                   WHERE i.system_code = s.code
+                     AND i.status = 'open'))
+        """,
+    ),
+    (
+        "ozone reading verdict arithmetic",
+        """
+        SELECT 'ozone reading ' || r.id || ' verdict ' || r.verdict
+            || ' does not match its residual and ORP'
+        FROM ozone_readings r
+        JOIN ozone_systems s ON s.code = r.system_code
+        WHERE (r.verdict = 'trip') != (r.residual_mg_l > 0.10
+              OR r.orp_mv > s.orp_max_mv + 50)
+           OR r.dose_g_h > s.capacity_g_h
+        """,
+    ),
+    (
+        "ozone restart evidence",
+        """
+        SELECT 'ozone incident ' || i.id || ' closed without a'
+            || ' passed interlock test and safe reading since the'
+            || ' trip'
+        FROM ozone_incidents i
+        WHERE i.status = 'closed'
+          AND (NOT EXISTS (
+                   SELECT 1 FROM ozone_interlock_tests t
+                   WHERE t.system_code = i.system_code
+                     AND t.passed = 1
+                     AND t.tested_on >= i.tripped_on)
+               OR NOT EXISTS (
+                   SELECT 1 FROM ozone_readings r
+                   WHERE r.system_code = i.system_code
+                     AND r.read_on >= i.tripped_on
+                     AND r.residual_mg_l <= 0.05
+                     AND r.dose_g_h = 0))
+        """,
+    ),
 )

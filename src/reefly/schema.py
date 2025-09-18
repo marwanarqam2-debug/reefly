@@ -7260,4 +7260,99 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        75,
+        """
+        CREATE TABLE ozone_systems (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            capacity_g_h REAL NOT NULL CHECK (capacity_g_h > 0),
+            contactor_litres REAL NOT NULL
+                CHECK (contactor_litres > 0),
+            carbon_polishing INTEGER NOT NULL DEFAULT 1
+                CHECK (carbon_polishing IN (0, 1)),
+            orp_min_mv REAL NOT NULL,
+            orp_max_mv REAL NOT NULL,
+            status TEXT NOT NULL DEFAULT 'standby'
+                CHECK (status IN ('running', 'standby', 'tripped',
+                                  'maintenance', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (orp_min_mv < orp_max_mv)
+        );
+        CREATE INDEX ozone_systems_tank_idx
+            ON ozone_systems (tank_code, status);
+        CREATE TABLE ozone_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            system_code TEXT NOT NULL
+                REFERENCES ozone_systems (code),
+            read_on TEXT NOT NULL,
+            read_by TEXT NOT NULL,
+            orp_mv REAL NOT NULL CHECK (orp_mv >= 0),
+            residual_mg_l REAL NOT NULL CHECK (residual_mg_l >= 0),
+            dose_g_h REAL NOT NULL DEFAULT 0
+                CHECK (dose_g_h >= 0),
+            dose_mg_l_h REAL NOT NULL DEFAULT 0
+                CHECK (dose_mg_l_h >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('in-band', 'orp-low', 'orp-high',
+                                   'residual-high', 'trip')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX ozone_readings_system_idx
+            ON ozone_readings (system_code, read_on);
+        CREATE TABLE ozone_interlock_tests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            system_code TEXT NOT NULL
+                REFERENCES ozone_systems (code),
+            tested_on TEXT NOT NULL,
+            tested_by TEXT NOT NULL,
+            flow_switch INTEGER NOT NULL CHECK (flow_switch IN (0, 1)),
+            residual_sensor INTEGER NOT NULL
+                CHECK (residual_sensor IN (0, 1)),
+            carbon_bed INTEGER NOT NULL CHECK (carbon_bed IN (0, 1)),
+            vent_destruct INTEGER NOT NULL
+                CHECK (vent_destruct IN (0, 1)),
+            passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+            failed_checks TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (passed = (flow_switch AND residual_sensor
+                             AND carbon_bed AND vent_destruct))
+        );
+        CREATE INDEX ozone_tests_system_idx
+            ON ozone_interlock_tests (system_code, tested_on);
+        CREATE TABLE ozone_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            system_code TEXT NOT NULL
+                REFERENCES ozone_systems (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            tripped_on TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            reading_id INTEGER REFERENCES ozone_readings (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            root_cause TEXT NOT NULL DEFAULT '',
+            restarted_on TEXT,
+            approved_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (restarted_on IS NOT NULL
+                       AND approved_by != ''
+                       AND root_cause != '')),
+            CHECK (restarted_on IS NULL
+                   OR restarted_on >= tripped_on)
+        );
+        CREATE UNIQUE INDEX ozone_incident_open_idx
+            ON ozone_incidents (system_code) WHERE status = 'open';
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
