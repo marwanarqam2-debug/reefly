@@ -57,6 +57,7 @@ from reefly.cli import (
     structure,
     systems,
     thermal,
+    uv,
     visitors,
     watercare,
 )
@@ -72,6 +73,7 @@ _AREAS = (
     health,
     mortality,
     ozone,
+    uv,
     visitors,
     breeding_people,
     giving,
