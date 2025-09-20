@@ -625,4 +625,89 @@ CHECKS: tuple[tuple[str, str], ...] = (
                                   WHERE b.id = i.reading_id))))))
         """,
     ),
+    (
+        "rodi incident pairing",
+        """
+        SELECT 'rodi unit ' || u.code || ' is ' || u.status
+            || ' with inconsistent open incidents'
+        FROM rodi_units u
+        WHERE (u.status = 'degraded' AND NOT EXISTS (
+                   SELECT 1 FROM rodi_incidents i
+                   WHERE i.unit_code = u.code AND i.status = 'open'))
+           OR (u.status NOT IN ('degraded', 'decommissioned')
+               AND EXISTS (
+                   SELECT 1 FROM rodi_incidents i
+                   WHERE i.unit_code = u.code AND i.status = 'open'))
+        """,
+    ),
+    (
+        "rodi reading arithmetic",
+        """
+        SELECT 'rodi reading ' || r.id || ' verdict ' || r.verdict
+            || ' does not match its TDS, flows and consumables'
+        FROM rodi_readings r
+        JOIN rodi_units u ON u.code = r.unit_code
+        WHERE ABS(r.rejection_percent
+                  - (1.0 - r.product_tds_ppm / r.feed_tds_ppm)
+                    * 100.0) > 0.01
+           OR ABS(r.normalized_flow_lph
+                  - r.product_flow_lph
+                    / pow(1.03, r.temperature_c - 25.0)) > 0.1
+           OR ABS(r.resin_consumed_eq
+                  - r.product_tds_ppm * r.product_volume_litres
+                    / 50000.0) > 0.0001
+           OR (r.feed_flow_lph IS NOT NULL
+               AND ABS(r.recovery_percent
+                       - r.product_flow_lph / r.feed_flow_lph
+                         * 100.0) > 0.1)
+           OR r.verdict != CASE
+                WHEN r.rejection_percent < CASE u.membrane_class
+                         WHEN 'seawater' THEN 98.5
+                         WHEN 'brackish' THEN 97.0
+                         ELSE 95.0 END
+                    THEN 'membrane-failure'
+                WHEN r.di_tds_ppm > 2.0 THEN 'resin-breakthrough'
+                WHEN r.carbon_remaining_percent <= 0
+                     AND COALESCE(r.feed_chlorine_mg_l, 0) > 0
+                    THEN 'chlorine-breakthrough'
+                WHEN COALESCE(r.prefilter_pressure_drop_bar, 0) > 0.7
+                    THEN 'prefilter-clogged'
+                WHEN r.di_tds_ppm > 1.0
+                     OR r.rejection_percent < CASE u.membrane_class
+                            WHEN 'seawater' THEN 99.0
+                            WHEN 'brackish' THEN 97.5
+                            ELSE 95.5 END
+                     OR r.resin_remaining_percent < 20.0
+                     OR r.carbon_remaining_percent < 20.0
+                    THEN 'marginal'
+                ELSE 'fit' END
+        """,
+    ),
+    (
+        "rodi incident closure evidence",
+        """
+        SELECT 'rodi incident ' || i.id || ' (' || i.kind
+            || ') closed without its evidence'
+        FROM rodi_incidents i
+        WHERE i.status = 'closed'
+          AND (NOT EXISTS (
+                   SELECT 1 FROM rodi_readings r
+                   WHERE r.unit_code = i.unit_code
+                     AND r.read_on >= i.opened_on
+                     AND r.verdict = 'fit')
+               OR NOT EXISTS (
+                   SELECT 1 FROM rodi_events e
+                   WHERE e.unit_code = i.unit_code
+                     AND e.event_on >= i.opened_on
+                     AND ((i.kind = 'resin-breakthrough'
+                           AND e.kind = 'resin-change')
+                       OR (i.kind = 'membrane-failure'
+                           AND e.kind IN ('membrane-cleaning',
+                                          'membrane-replacement'))
+                       OR (i.kind = 'prefilter-clogged'
+                           AND e.kind = 'prefilter-change')
+                       OR (i.kind = 'chlorine-breakthrough'
+                           AND e.kind = 'carbon-change'))))
+        """,
+    ),
 )

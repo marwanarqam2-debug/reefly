@@ -7468,4 +7468,183 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        77,
+        """
+        CREATE TABLE rodi_units (
+            code TEXT PRIMARY KEY,
+            membrane_class TEXT NOT NULL
+                CHECK (membrane_class IN ('tap-water', 'brackish',
+                                          'seawater')),
+            membrane_count INTEGER NOT NULL
+                CHECK (membrane_count BETWEEN 1 AND 64),
+            membrane_size_inches REAL NOT NULL
+                CHECK (membrane_size_inches BETWEEN 1 AND 12),
+            rated_flow_lph REAL NOT NULL CHECK (rated_flow_lph > 0),
+            rated_recovery_percent REAL NOT NULL
+                CHECK (rated_recovery_percent BETWEEN 5 AND 90),
+            sediment_micron REAL NOT NULL
+                CHECK (sediment_micron BETWEEN 0.1 AND 100),
+            carbon_micron REAL NOT NULL
+                CHECK (carbon_micron BETWEEN 0.1 AND 100),
+            carbon_volume_litres REAL NOT NULL
+                CHECK (carbon_volume_litres > 0),
+            resin_volume_litres REAL NOT NULL
+                CHECK (resin_volume_litres > 0),
+            resin_capacity_eq REAL NOT NULL
+                CHECK (resin_capacity_eq > 0),
+            resin_consumed_eq REAL NOT NULL DEFAULT 0
+                CHECK (resin_consumed_eq >= 0),
+            carbon_chlorine_consumed_g REAL NOT NULL DEFAULT 0
+                CHECK (carbon_chlorine_consumed_g >= 0),
+            storage_capacity_litres REAL NOT NULL
+                CHECK (storage_capacity_litres > 0),
+            storage_level_litres REAL NOT NULL DEFAULT 0
+                CHECK (storage_level_litres >= 0),
+            baseline_rejection_percent REAL
+                CHECK (baseline_rejection_percent BETWEEN 50 AND 100),
+            total_product_litres REAL NOT NULL DEFAULT 0
+                CHECK (total_product_litres >= 0),
+            status TEXT NOT NULL DEFAULT 'standby'
+                CHECK (status IN ('running', 'standby', 'degraded',
+                                  'maintenance', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            membrane_installed_on TEXT NOT NULL,
+            resin_installed_on TEXT NOT NULL,
+            prefilter_installed_on TEXT NOT NULL,
+            carbon_installed_on TEXT NOT NULL,
+            last_sanitized_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (storage_level_litres <= storage_capacity_litres),
+            CHECK (membrane_class != 'seawater'
+                   OR rated_recovery_percent BETWEEN 25 AND 55),
+            CHECK (membrane_class != 'brackish'
+                   OR rated_recovery_percent BETWEEN 50 AND 85),
+            CHECK (membrane_class != 'tap-water'
+                   OR rated_recovery_percent BETWEEN 15 AND 75)
+        );
+        CREATE INDEX rodi_units_status_idx ON rodi_units (status);
+        CREATE TABLE rodi_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES rodi_units (code),
+            read_on TEXT NOT NULL,
+            read_by TEXT NOT NULL,
+            feed_tds_ppm REAL NOT NULL CHECK (feed_tds_ppm > 0),
+            product_tds_ppm REAL NOT NULL
+                CHECK (product_tds_ppm >= 0),
+            di_tds_ppm REAL NOT NULL CHECK (di_tds_ppm >= 0),
+            feed_pressure_bar REAL NOT NULL
+                CHECK (feed_pressure_bar > 0),
+            prefilter_pressure_drop_bar REAL
+                CHECK (prefilter_pressure_drop_bar >= 0),
+            temperature_c REAL NOT NULL
+                CHECK (temperature_c BETWEEN 0 AND 45),
+            product_flow_lph REAL NOT NULL
+                CHECK (product_flow_lph > 0),
+            feed_flow_lph REAL CHECK (feed_flow_lph > 0),
+            product_volume_litres REAL NOT NULL
+                CHECK (product_volume_litres >= 0),
+            feed_chlorine_mg_l REAL
+                CHECK (feed_chlorine_mg_l >= 0),
+            rejection_percent REAL NOT NULL
+                CHECK (rejection_percent BETWEEN 0 AND 100),
+            normalized_flow_lph REAL NOT NULL
+                CHECK (normalized_flow_lph > 0),
+            recovery_percent REAL
+                CHECK (recovery_percent BETWEEN 0 AND 100),
+            resin_consumed_eq REAL NOT NULL
+                CHECK (resin_consumed_eq >= 0),
+            resin_remaining_percent REAL NOT NULL
+                CHECK (resin_remaining_percent BETWEEN 0 AND 100),
+            carbon_remaining_percent REAL NOT NULL
+                CHECK (carbon_remaining_percent BETWEEN 0 AND 100),
+            storage_level_after_litres REAL NOT NULL
+                CHECK (storage_level_after_litres >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('fit', 'marginal',
+                                   'resin-breakthrough',
+                                   'membrane-failure',
+                                   'prefilter-clogged',
+                                   'chlorine-breakthrough')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (product_tds_ppm <= feed_tds_ppm),
+            CHECK (di_tds_ppm <= product_tds_ppm + 0.5)
+        );
+        CREATE INDEX rodi_readings_unit_idx
+            ON rodi_readings (unit_code, read_on);
+        CREATE TABLE rodi_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES rodi_units (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('resin-change',
+                                'membrane-replacement',
+                                'membrane-cleaning',
+                                'prefilter-change',
+                                'carbon-change',
+                                'sanitization')),
+            event_on TEXT NOT NULL,
+            event_by TEXT NOT NULL,
+            normalized_flow_before_lph REAL
+                CHECK (normalized_flow_before_lph > 0),
+            normalized_flow_after_lph REAL
+                CHECK (normalized_flow_after_lph > 0),
+            flow_recovery_percent REAL
+                CHECK (flow_recovery_percent > 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind != 'membrane-cleaning'
+                   OR (normalized_flow_before_lph IS NOT NULL
+                       AND normalized_flow_after_lph IS NOT NULL
+                       AND flow_recovery_percent IS NOT NULL))
+        );
+        CREATE INDEX rodi_events_unit_idx
+            ON rodi_events (unit_code, event_on);
+        CREATE TABLE rodi_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES rodi_units (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('resin-breakthrough',
+                                'membrane-failure',
+                                'prefilter-clogged',
+                                'chlorine-breakthrough')),
+            opened_on TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            reading_id INTEGER REFERENCES rodi_readings (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            resolution TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (resolved_on IS NOT NULL AND resolution != '')),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX rodi_incident_open_idx
+            ON rodi_incidents (unit_code) WHERE status = 'open';
+        CREATE TABLE rodi_draws (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES rodi_units (code),
+            drawn_on TEXT NOT NULL,
+            drawn_by TEXT NOT NULL,
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('salt-mixing', 'top-off',
+                                   'rinse', 'other')),
+            volume_litres REAL NOT NULL CHECK (volume_litres > 0),
+            level_after_litres REAL NOT NULL
+                CHECK (level_after_litres >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX rodi_draws_unit_idx
+            ON rodi_draws (unit_code, drawn_on);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
