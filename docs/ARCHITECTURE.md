@@ -233,6 +233,21 @@ re-inspection -- or, for replacement, on registering the
 successor panel at the same position. Intervals follow material
 and halve once a panel passes fifteen years.
 
+## Ozone and ORP
+
+`ozone.py` runs ozone as a safety-instrumented system: a banded
+ORP target per tank, carbon polishing required where animals
+live, and readings that judge dose and residual together.
+Residual over the trip limit or ORP far over the band trips the
+system and opens an incident in the same transaction; monthly
+interlock tests (flow switch, residual sensor, carbon bed,
+vent-gas destruct) trip a running system on failure. Restart is
+gated on a recorded cause, a passed interlock test and a safe
+zero-dose residual reading since the trip, and senior approval
+from someone other than whoever recorded the tripping reading.
+Dose plans scale with the ORP deficit to mid-band under capacity
+and tank-volume caps.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.84.0
+
+- Ozone and ORP control (schema migration 75): `ozone
+  system-create` registers a generator against a tank with an ORP
+  band inside the plausible aquarium range, refusing systems
+  without carbon polishing on occupied tanks and generators
+  oversized for the tank volume. Readings judge ORP, residual
+  ozone and dose together; residual over the trip limit or ORP far
+  over the band trips the system in the same transaction and
+  opens an incident, and dosing readings are refused while tripped
+  (zero-dose residual checks are how you prove the water clear).
+  Monthly interlock tests (flow switch, residual sensor, carbon
+  bed, vent-gas destruct) trip a running system on any failure.
+  Restart requires a recorded root cause, a passed interlock test
+  and a safe residual reading since the trip, and approval by an
+  active senior-keeper, manager or vet-tech other than whoever
+  recorded the tripping reading. `ozone dose-plan` suggests a
+  dose from the ORP deficit to mid-band, capped by generator
+  capacity and the tank-volume ceiling. `ozone due`/`report`
+  surface tripped systems, overdue interlock tests and stale
+  readings. Import/validate gained trip/incident pairing, reading
+  verdict arithmetic and restart-evidence invariants.
+
 ## 0.83.0
 
 - Structural panel integrity (schema migration 74): `structure

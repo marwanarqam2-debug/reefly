@@ -115,6 +115,13 @@ reefly structure panels --tank REEF-1
 reefly structure actions --status open
 reefly structure due
 reefly structure report
+reefly ozone system-create OZ-1 --tank REEF-1 --capacity-g-h 5 --contactor-litres 2000
+reefly ozone status OZ-1 running
+reefly ozone reading OZ-1 --orp-mv 350 --residual-mg-l 0.01 --dose-g-h 2
+reefly ozone dose-plan OZ-1
+reefly ozone interlock-test OZ-1 --flow-switch pass --residual-sensor pass --carbon-bed pass --vent-destruct pass
+reefly ozone due
+reefly ozone report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
