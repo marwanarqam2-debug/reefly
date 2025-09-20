@@ -3,6 +3,40 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.85.0
+
+- UV sterilization dose control (schema migration 76): `uv
+  unit-create` registers a unit against a tank with a target dose
+  class (clarifying 30, disinfection 60, protozoa 120 mJ/cm2),
+  refusing units whose best possible dose at minimum flow cannot
+  reach their class, protozoa-class units without pre-filtration,
+  and rated flows unsupported at end of lamp life. Readings
+  compute delivered dose from lamp watts, lamp-output ageing
+  (100% new decaying to 70% at rated life), quartz-sleeve fouling
+  since the last cleaning (salinity-dependent, doubled without a
+  sleeve), water UV transmittance and flow, freezing factors,
+  dose and verdict (meets/marginal/under-dosed) on the row. An
+  under-dosed reading on an occupied tank degrades the unit and
+  opens an incident in the same transaction; recovery requires a
+  meets-target reading after a corrective action (sleeve
+  cleaning, lamp replacement or a flow reduction). Lamps lit
+  under minimum flow trip the unit; restart requires a recorded
+  cause, a safe lamps-off reading at or over minimum flow since
+  the trip, and approval by an active senior-keeper, manager or
+  vet-tech other than whoever recorded the tripping reading. The
+  lamp-hours counter is monotonic and calendar-checked; lamp
+  replacement resets it and requires the mercury lamps'
+  hazardous-waste disposal reference, and is refused on running
+  or tripped units. `uv dose-plan`/`flow-plan` give the maximum
+  flow still meeting target at current ageing/fouling/UVT and the
+  projected date dose falls under target at the current flow.
+  `uv due`/`report` surface lamps near or past rated life,
+  overdue sleeve cleanings, degraded/tripped units, stale
+  readings, occupied tanks with no UV cover and units projected
+  to have drifted under target since their last reading.
+  Import/validate gained incident pairing, reading dose
+  arithmetic and incident-closure evidence invariants.
+
 ## 0.84.0
 
 - Ozone and ORP control (schema migration 75): `ozone

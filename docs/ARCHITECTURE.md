@@ -248,6 +248,29 @@ from someone other than whoever recorded the tripping reading.
 Dose plans scale with the ORP deficit to mid-band under capacity
 and tank-volume caps.
 
+## UV sterilization
+
+`uv.py` manages delivered UV dose rather than the nameplate flow:
+each unit is sized against a dose class (clarifying 30,
+disinfection 60, protozoa 120 mJ/cm2), refusing units that cannot
+reach their class even at minimum flow, protozoa units without
+pre-filtration, and manufacturer rated flows the physics cannot
+support at end of lamp life. Readings compute dose from lamp
+watts, lamp-output ageing (100% new to 70% at rated life), sleeve
+fouling since the last cleaning (fastest in marine water, twice
+as fast without a quartz sleeve), water UV transmittance and
+flow, and freeze the factors, dose and verdict on the row. An
+under-dosed reading on an occupied tank degrades the unit and
+opens an incident; recovery needs a meets-target reading after a
+corrective action (cleaning, lamp replacement or a flow cut).
+Lamps lit under minimum flow trip the unit, and restart needs a
+cause, a safe lamps-off flow reading and senior approval from
+someone other than whoever recorded the trip. Lamp hours are a
+monotonic counter, lamp replacement requires the mercury lamps'
+hazardous-waste disposal reference, and the dose plan gives the
+maximum compliant flow today plus the projected date drift breaks
+target.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

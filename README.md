@@ -122,6 +122,13 @@ reefly ozone dose-plan OZ-1
 reefly ozone interlock-test OZ-1 --flow-switch pass --residual-sensor pass --carbon-bed pass --vent-destruct pass
 reefly ozone due
 reefly ozone report
+reefly uv unit-create UV-1 --tank REEF-1 --lamp-count 4 --lamp-watts 40 --chamber-litres 80 --min-flow-lph 2000 --pre-filtration
+reefly uv status UV-1 running
+reefly uv reading UV-1 --flow-lph 5000 --uvt-percent 90 --lamp-hours 1200
+reefly uv dose-plan UV-1
+reefly uv clean-sleeve UV-1
+reefly uv due
+reefly uv report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
