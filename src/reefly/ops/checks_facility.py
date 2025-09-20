@@ -553,4 +553,76 @@ CHECKS: tuple[tuple[str, str], ...] = (
         WHERE s.scheduled_on < p.starts_on
         """,
     ),
+    (
+        "uv incident pairing",
+        """
+        SELECT 'uv unit ' || u.code || ' is ' || u.status
+            || ' with inconsistent open incidents'
+        FROM uv_units u
+        WHERE (u.status IN ('degraded', 'tripped') AND NOT EXISTS (
+                   SELECT 1 FROM uv_incidents i
+                   WHERE i.unit_code = u.code AND i.status = 'open'))
+           OR (u.status NOT IN ('degraded', 'tripped', 'decommissioned')
+               AND EXISTS (
+                   SELECT 1 FROM uv_incidents i
+                   WHERE i.unit_code = u.code AND i.status = 'open'))
+        """,
+    ),
+    (
+        "uv reading dose arithmetic",
+        """
+        SELECT 'uv reading ' || r.id || ' verdict ' || r.verdict
+            || ' dose ' || r.delivered_dose_mj_cm2
+            || ' does not match its flow, factors and UVT'
+        FROM uv_readings r
+        JOIN uv_units u ON u.code = r.unit_code
+        WHERE (r.verdict = 'trip')
+                != (r.lamps_on = 1 AND r.flow_lph < u.min_flow_lph)
+           OR (r.lamps_on = 1 AND r.flow_lph >= u.min_flow_lph AND (
+                ABS(r.delivered_dose_mj_cm2
+                    - 90.0 * (u.lamp_count * u.lamp_watts_each / 40.0)
+                      * (1000.0 / r.flow_lph) * r.lamp_age_factor
+                      * r.fouling_factor * (r.uvt_percent / 90.0)) > 0.5
+                OR (r.verdict = 'meets')
+                     != (r.delivered_dose_mj_cm2 >= r.target_dose_mj_cm2)
+                OR (r.verdict = 'under-dosed')
+                     != (r.delivered_dose_mj_cm2
+                         < r.target_dose_mj_cm2 * 0.8)))
+           OR (r.lamps_on = 0 AND r.delivered_dose_mj_cm2 != 0)
+        """,
+    ),
+    (
+        "uv incident closure evidence",
+        """
+        SELECT 'uv incident ' || i.id || ' (' || i.kind
+            || ') closed without its evidence'
+        FROM uv_incidents i
+        JOIN uv_units u ON u.code = i.unit_code
+        WHERE i.status = 'closed'
+          AND ((i.kind = 'flow-trip' AND NOT EXISTS (
+                   SELECT 1 FROM uv_readings r
+                   WHERE r.unit_code = i.unit_code
+                     AND r.read_on >= i.opened_on
+                     AND r.lamps_on = 0
+                     AND r.flow_lph >= u.min_flow_lph))
+               OR (i.kind = 'under-dose' AND (
+                   NOT EXISTS (
+                       SELECT 1 FROM uv_readings r
+                       WHERE r.unit_code = i.unit_code
+                         AND r.read_on >= i.opened_on
+                         AND r.verdict = 'meets')
+                   OR NOT EXISTS (
+                       SELECT 1 FROM uv_readings r
+                       WHERE r.unit_code = i.unit_code
+                         AND r.read_on >= i.opened_on
+                         AND r.verdict = 'meets'
+                         AND (EXISTS (
+                                  SELECT 1 FROM uv_events e
+                                  WHERE e.unit_code = i.unit_code
+                                    AND e.event_on >= i.opened_on)
+                              OR r.flow_lph < (
+                                  SELECT b.flow_lph FROM uv_readings b
+                                  WHERE b.id = i.reading_id))))))
+        """,
+    ),
 )

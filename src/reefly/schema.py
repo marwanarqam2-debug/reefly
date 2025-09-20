@@ -7355,4 +7355,117 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        76,
+        """
+        CREATE TABLE uv_units (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            lamp_count INTEGER NOT NULL
+                CHECK (lamp_count BETWEEN 1 AND 64),
+            lamp_watts_each REAL NOT NULL CHECK (lamp_watts_each > 0),
+            chamber_litres REAL NOT NULL CHECK (chamber_litres > 0),
+            min_flow_lph REAL NOT NULL CHECK (min_flow_lph > 0),
+            rated_flow_lph REAL CHECK (rated_flow_lph > 0),
+            target_class TEXT NOT NULL
+                CHECK (target_class IN ('clarifying', 'disinfection',
+                                        'protozoa')),
+            target_dose_mj_cm2 REAL NOT NULL
+                CHECK (target_dose_mj_cm2 > 0),
+            pre_filtration INTEGER NOT NULL DEFAULT 0
+                CHECK (pre_filtration IN (0, 1)),
+            quartz_sleeve INTEGER NOT NULL DEFAULT 1
+                CHECK (quartz_sleeve IN (0, 1)),
+            ballast_type TEXT NOT NULL DEFAULT 'electronic'
+                CHECK (ballast_type IN ('electronic', 'magnetic')),
+            rated_lamp_life_hours INTEGER NOT NULL
+                CHECK (rated_lamp_life_hours > 0),
+            design_uvt_percent REAL NOT NULL
+                CHECK (design_uvt_percent BETWEEN 1 AND 100),
+            status TEXT NOT NULL DEFAULT 'standby'
+                CHECK (status IN ('running', 'standby', 'degraded',
+                                  'tripped', 'maintenance',
+                                  'decommissioned')),
+            installed_on TEXT NOT NULL,
+            lamp_installed_on TEXT NOT NULL,
+            lamp_hours REAL NOT NULL DEFAULT 0 CHECK (lamp_hours >= 0),
+            last_sleeve_cleaned_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (target_class != 'protozoa' OR pre_filtration = 1)
+        );
+        CREATE INDEX uv_units_tank_idx ON uv_units (tank_code, status);
+        CREATE TABLE uv_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES uv_units (code),
+            read_on TEXT NOT NULL,
+            read_by TEXT NOT NULL,
+            flow_lph REAL NOT NULL CHECK (flow_lph >= 0),
+            uvt_percent REAL NOT NULL
+                CHECK (uvt_percent BETWEEN 1 AND 100),
+            lamp_hours REAL NOT NULL CHECK (lamp_hours >= 0),
+            lamps_on INTEGER NOT NULL CHECK (lamps_on IN (0, 1)),
+            lamp_age_factor REAL NOT NULL
+                CHECK (lamp_age_factor BETWEEN 0 AND 1),
+            fouling_factor REAL NOT NULL
+                CHECK (fouling_factor BETWEEN 0 AND 1),
+            delivered_dose_mj_cm2 REAL NOT NULL
+                CHECK (delivered_dose_mj_cm2 >= 0),
+            target_dose_mj_cm2 REAL NOT NULL
+                CHECK (target_dose_mj_cm2 > 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('meets', 'marginal', 'under-dosed',
+                                   'trip', 'lamps-off')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((lamps_on = 0) = (verdict = 'lamps-off'))
+        );
+        CREATE INDEX uv_readings_unit_idx
+            ON uv_readings (unit_code, read_on);
+        CREATE TABLE uv_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES uv_units (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('sleeve-cleaning', 'lamp-replacement')),
+            event_on TEXT NOT NULL,
+            event_by TEXT NOT NULL,
+            lamp_hours_before REAL NOT NULL
+                CHECK (lamp_hours_before >= 0),
+            disposal_ref TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind != 'lamp-replacement' OR disposal_ref != '')
+        );
+        CREATE INDEX uv_events_unit_idx ON uv_events (unit_code, event_on);
+        CREATE TABLE uv_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES uv_units (code),
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('under-dose', 'flow-trip')),
+            opened_on TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            reading_id INTEGER REFERENCES uv_readings (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            resolution TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            approved_by TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (resolved_on IS NOT NULL AND resolution != '')),
+            CHECK (status != 'closed' OR kind != 'flow-trip'
+                   OR approved_by != ''),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX uv_incident_open_idx
+            ON uv_incidents (unit_code) WHERE status = 'open';
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
