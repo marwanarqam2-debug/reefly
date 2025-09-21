@@ -129,6 +129,13 @@ reefly uv dose-plan UV-1
 reefly uv clean-sleeve UV-1
 reefly uv due
 reefly uv report
+reefly rodi unit-create RO-1 --membrane-count 2 --membrane-size-inches 4 --rated-flow-lph 800 --rated-recovery-percent 50 --carbon-volume-litres 10 --resin-volume-litres 20 --storage-capacity-litres 5000
+reefly rodi status RO-1 running
+reefly rodi reading RO-1 --feed-tds-ppm 400 --product-tds-ppm 8 --di-tds-ppm 0.2 --feed-pressure-bar 4 --temperature-c 25 --product-flow-lph 800 --product-volume-litres 1000
+reefly rodi draw RO-1 --purpose salt-mixing --volume-litres 250
+reefly rodi plan RO-1
+reefly rodi due
+reefly rodi report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

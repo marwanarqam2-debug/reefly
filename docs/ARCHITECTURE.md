@@ -271,6 +271,33 @@ hazardous-waste disposal reference, and the dose plan gives the
 maximum compliant flow today plus the projected date drift breaks
 target.
 
+## RO/DI water production
+
+`rodi.py` runs the purified-water plant by its physics: a unit is
+sized by membrane class (tap-water, brackish, seawater), each
+with a sane rated-recovery band, a rejection floor and a
+plausible feed-TDS range, and a rated flow the membrane count
+and size cannot support is refused at registration. Readings
+freeze salt rejection, temperature-normalized product flow
+(corrected to 25 C at ~3%/C, so warm feed cannot flatter a
+fouled membrane), recovery, the DI resin equivalents the ionic
+load consumed and the carbon chlorine load. Quality gates
+degrade the unit and open an incident in the same transaction:
+post-DI TDS over the breakthrough gate (resin exhausted, product
+unfit, draws refused), rejection under the class floor,
+prefilter pressure drop past the clog limit, and production
+through exhausted carbon with chlorine in the feed, which
+destroys polyamide membranes. Recovery needs the matching
+corrective event plus a fit reading. Consumables are lifecycles,
+not dates: resin exhaustion is projected from the recent burn
+rate, carbon from throughput x chlorine, membrane cleaning
+records normalized-flow recovery, and membrane replacement
+resets the rejection baseline. Production credits the
+purified-water store with overflow refused; draws debit it. The
+plan gives resin days left, membrane health (the worse of
+rejection against baseline and normalized flow against rated)
+and the next consumable due.
+
 ## Giving
 
 Donations, pledge instalments and sponsorship payments all write a

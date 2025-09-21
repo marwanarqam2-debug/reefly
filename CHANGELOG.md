@@ -3,6 +3,40 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.86.0
+
+- RO/DI water production plant (schema migration 77): `rodi
+  unit-create` registers a purified-water unit by membrane class
+  (tap-water, brackish, seawater), refusing rated recoveries
+  outside the class band, rated flows the membrane count and size
+  cannot support, coarse sediment stages and baselines already
+  under the class rejection floor. Readings freeze salt rejection
+  (1 - product/feed), temperature-normalized product flow
+  (corrected to 25 C at ~3%/C), recovery, DI resin equivalents
+  consumed by the ionic load (post-membrane TDS x volume), carbon
+  chlorine load (feed throughput x feed chlorine) and a verdict.
+  Post-DI TDS over the breakthrough gate, rejection under the
+  class floor, a clogged-prefilter pressure drop, or production
+  through exhausted carbon with chlorine in the feed degrades the
+  unit and opens an incident in the same transaction; stored
+  product water is flagged unfit and draws are refused.
+  Recovery requires the matching corrective event (resin change,
+  membrane cleaning/replacement, prefilter change, carbon
+  change) followed by a fit reading. Membrane cleaning records
+  before/after normalized flow and its recovery; membrane
+  replacement resets the rejection baseline the next fit reading
+  re-establishes. Production credits the purified-water store
+  (overflow refused); draws for salt mixing and top-off debit it
+  and are refused beyond the level. `rodi plan` gives resin days
+  left and projected exhaustion, membrane health against baseline
+  and rated flow, carbon remaining, storage cover and the next
+  consumable due; `rodi due`/`report` surface resin and carbon
+  near exhaustion, overdue prefilters and sanitizations,
+  rejection trending down from baseline, degraded units, stale
+  readings and low storage. Import/validate gained incident
+  pairing, reading arithmetic/verdict and incident-closure
+  evidence invariants.
+
 ## 0.85.0
 
 - UV sterilization dose control (schema migration 76): `uv
