@@ -7646,5 +7646,125 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        78,
+        """
+        CREATE TABLE skimmer_units (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('needle-wheel', 'venturi', 'beckett',
+                                'air-stone')),
+            rated_tank_volume_litres REAL NOT NULL
+                CHECK (rated_tank_volume_litres > 0),
+            neck_diameter_cm REAL NOT NULL CHECK (neck_diameter_cm > 0),
+            body_diameter_cm REAL NOT NULL CHECK (body_diameter_cm > 0),
+            pump_flow_lph REAL NOT NULL CHECK (pump_flow_lph > 0),
+            rated_air_lph REAL NOT NULL CHECK (rated_air_lph > 0),
+            cup_capacity_litres REAL NOT NULL
+                CHECK (cup_capacity_litres > 0),
+            cup_level_litres REAL NOT NULL DEFAULT 0
+                CHECK (cup_level_litres >= 0),
+            target_foam_height_cm REAL NOT NULL
+                CHECK (target_foam_height_cm > 0),
+            status TEXT NOT NULL DEFAULT 'standby'
+                CHECK (status IN ('standby', 'running', 'degraded',
+                                  'maintenance', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            last_cup_emptied_on TEXT NOT NULL,
+            last_neck_cleaned_on TEXT NOT NULL,
+            last_airline_cleaned_on TEXT NOT NULL,
+            last_pump_serviced_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (neck_diameter_cm < body_diameter_cm),
+            CHECK (cup_level_litres <= cup_capacity_litres)
+        );
+        CREATE INDEX skimmer_units_tank_idx
+            ON skimmer_units (tank_code);
+        CREATE INDEX skimmer_units_status_idx
+            ON skimmer_units (status);
+        CREATE TABLE skimmer_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES skimmer_units (code),
+            read_on TEXT NOT NULL,
+            read_by TEXT NOT NULL,
+            air_lph REAL NOT NULL CHECK (air_lph >= 0),
+            water_flow_lph REAL NOT NULL CHECK (water_flow_lph >= 0),
+            skimmate_litres REAL NOT NULL CHECK (skimmate_litres >= 0),
+            period_days REAL NOT NULL CHECK (period_days > 0),
+            salinity_ppt REAL NOT NULL
+                CHECK (salinity_ppt BETWEEN 0 AND 60),
+            foam_height_cm REAL NOT NULL CHECK (foam_height_cm >= 0),
+            target_foam_height_cm REAL NOT NULL
+                CHECK (target_foam_height_cm > 0),
+            air_water_ratio REAL NOT NULL CHECK (air_water_ratio >= 0),
+            turnover_per_day REAL NOT NULL CHECK (turnover_per_day >= 0),
+            skimmate_rate_litres_day REAL NOT NULL
+                CHECK (skimmate_rate_litres_day >= 0),
+            salt_loss_kg REAL NOT NULL CHECK (salt_loss_kg >= 0),
+            neck_loading_lph_cm2 REAL NOT NULL
+                CHECK (neck_loading_lph_cm2 >= 0),
+            air_health_percent REAL NOT NULL
+                CHECK (air_health_percent >= 0),
+            cup_level_after REAL NOT NULL CHECK (cup_level_after >= 0),
+            overflow_litres REAL NOT NULL CHECK (overflow_litres >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('fit', 'marginal', 'air-loss',
+                                   'cup-overflow', 'over-skimming',
+                                   'under-skimming')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((overflow_litres > 0) = (verdict = 'cup-overflow'))
+        );
+        CREATE INDEX skimmer_readings_unit_idx
+            ON skimmer_readings (unit_code, read_on);
+        CREATE TABLE skimmer_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES skimmer_units (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('cup-empty', 'neck-clean',
+                                'pump-service', 'airline-clean',
+                                'adjustment')),
+            event_on TEXT NOT NULL,
+            event_by TEXT NOT NULL,
+            cup_level_before REAL NOT NULL CHECK (cup_level_before >= 0),
+            foam_height_after_cm REAL
+                CHECK (foam_height_after_cm IS NULL
+                       OR foam_height_after_cm > 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind != 'adjustment'
+                   OR foam_height_after_cm IS NOT NULL)
+        );
+        CREATE INDEX skimmer_events_unit_idx
+            ON skimmer_events (unit_code, event_on);
+        CREATE TABLE skimmer_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES skimmer_units (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('air-loss', 'cup-overflow',
+                                'over-skimming', 'under-skimming')),
+            opened_on TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            reading_id INTEGER REFERENCES skimmer_readings (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            resolution TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (resolved_on IS NOT NULL AND resolution != '')),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX skimmer_incident_open_idx
+            ON skimmer_incidents (unit_code) WHERE status = 'open';
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]

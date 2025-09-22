@@ -710,4 +710,83 @@ CHECKS: tuple[tuple[str, str], ...] = (
                            AND e.kind = 'carbon-change'))))
         """,
     ),
+    (
+        "skimmer incident pairing",
+        """
+        SELECT 'skimmer ' || u.code || ' is ' || u.status
+            || ' with inconsistent open incidents'
+        FROM skimmer_units u
+        WHERE (u.status = 'degraded' AND NOT EXISTS (
+                   SELECT 1 FROM skimmer_incidents i
+                   WHERE i.unit_code = u.code AND i.status = 'open'))
+           OR (u.status NOT IN ('degraded', 'decommissioned')
+               AND EXISTS (
+                   SELECT 1 FROM skimmer_incidents i
+                   WHERE i.unit_code = u.code AND i.status = 'open'))
+        """,
+    ),
+    (
+        "skimmer reading arithmetic",
+        """
+        SELECT 'skimmer reading ' || r.id || ' verdict ' || r.verdict
+            || ' does not match its air, skimmate and cup'
+        FROM skimmer_readings r
+        JOIN skimmer_units u ON u.code = r.unit_code
+        JOIN tanks t ON t.code = u.tank_code
+        WHERE ABS(r.salt_loss_kg
+                  - r.skimmate_litres * r.salinity_ppt / 1000.0) > 0.001
+           OR ABS(r.skimmate_rate_litres_day
+                  - r.skimmate_litres / r.period_days) > 0.001
+           OR ABS(r.air_health_percent
+                  - r.air_lph / u.rated_air_lph * 100.0) > 0.1
+           OR r.verdict != CASE
+                WHEN r.overflow_litres > 0 THEN 'cup-overflow'
+                WHEN r.air_health_percent < 55.0 THEN 'air-loss'
+                WHEN r.skimmate_rate_litres_day / t.volume_litres
+                         * 100.0 > 0.02
+                    THEN 'over-skimming'
+                WHEN r.skimmate_rate_litres_day / t.volume_litres
+                         * 100.0 < 0.0005
+                     AND r.foam_height_cm
+                         < r.target_foam_height_cm * 0.5
+                    THEN 'under-skimming'
+                WHEN r.air_health_percent < 75.0
+                     OR r.cup_level_after / u.cup_capacity_litres
+                            * 100.0 > 80.0
+                     OR r.foam_height_cm
+                            < r.target_foam_height_cm * 0.5
+                     OR r.foam_height_cm
+                            > r.target_foam_height_cm * 1.5
+                    THEN 'marginal'
+                ELSE 'fit' END
+        """,
+    ),
+    (
+        "skimmer incident closure evidence",
+        """
+        SELECT 'skimmer incident ' || i.id || ' (' || i.kind
+            || ') closed without its evidence'
+        FROM skimmer_incidents i
+        WHERE i.status = 'closed'
+          AND (NOT EXISTS (
+                   SELECT 1 FROM skimmer_readings r
+                   WHERE r.unit_code = i.unit_code
+                     AND r.read_on >= i.opened_on
+                     AND r.verdict = 'fit')
+               OR NOT EXISTS (
+                   SELECT 1 FROM skimmer_events e
+                   WHERE e.unit_code = i.unit_code
+                     AND e.event_on >= i.opened_on
+                     AND ((i.kind = 'air-loss'
+                           AND e.kind IN ('airline-clean',
+                                          'pump-service'))
+                       OR (i.kind = 'cup-overflow'
+                           AND e.kind = 'cup-empty')
+                       OR (i.kind = 'over-skimming'
+                           AND e.kind = 'adjustment')
+                       OR (i.kind = 'under-skimming'
+                           AND e.kind IN ('neck-clean',
+                                          'adjustment')))))
+        """,
+    ),
 )
