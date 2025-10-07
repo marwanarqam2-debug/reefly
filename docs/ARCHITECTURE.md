@@ -925,3 +925,22 @@ same transaction. Import/validate gained a feed-lot stock invariant:
 stock equals lot remaining, depleted/active remaining rules,
 allocation sums match event grams, and no lot was fed after its
 recall date.
+
+## Protein skimming
+
+`skimmer.py` manages foam fractionation by its physics. Sizing is
+checked against the tank served: freshwater tanks are refused (no
+stable foam head), the rated tank volume must sit within a sane
+ratio of the actual tank, and rated air per neck cross-section and
+pump turnover are held to plausible bands. Readings freeze the
+air:water ratio, turnover, skimmate rate, neck loading, air health
+against the rating and the salt mass exported in the skimmate.
+Air-draw collapse, cup overflow (measured, not spilled silently),
+wet skimming fast enough to drag salinity down under purified
+top-off, and a dry neck producing almost nothing despite healthy
+air each degrade the unit and open an incident in the same
+transaction; recovery needs the matching corrective event (airline
+cleaning or pump service, cup emptying, foam adjustment, neck
+cleaning) plus a fit reading. The plan projects cup fill at the
+recent skimmate rate, salt loss and salinity drift per week, and
+the next service due.

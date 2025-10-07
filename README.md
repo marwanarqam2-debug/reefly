@@ -136,6 +136,12 @@ reefly rodi draw RO-1 --purpose salt-mixing --volume-litres 250
 reefly rodi plan RO-1
 reefly rodi due
 reefly rodi report
+reefly skimmer unit-create SK-1 --tank REEF-1 --rated-tank-volume-litres 150000 --neck-diameter-cm 30 --body-diameter-cm 60 --pump-flow-lph 10000 --rated-air-lph 6000 --cup-capacity-litres 200
+reefly skimmer status SK-1 running
+reefly skimmer reading SK-1 --air-lph 5700 --water-flow-lph 10000 --skimmate-litres 14 --salinity-ppt 35 --foam-height-cm 10 --period-days 7
+reefly skimmer plan SK-1
+reefly skimmer due
+reefly skimmer report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

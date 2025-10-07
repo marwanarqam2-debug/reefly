@@ -3,6 +3,24 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.87.0
+
+- Protein skimming / foam fractionation (schema migration 78):
+  `skimmer unit-create` sizes a unit against the tank it serves,
+  refusing freshwater tanks, rated volumes outside a sane ratio of
+  the tank, implausible air-per-neck-area and pump turnover.
+  Readings freeze air:water ratio, turnover, skimmate rate, neck
+  loading, air health and salt mass exported. Air-draw collapse,
+  cup overflow (excess measured), wet skimming that would drag
+  salinity down, and a dry neck with healthy air degrade the unit
+  and open an incident; recovery needs the matching corrective
+  event (airline clean, pump service, cup empty, foam adjustment,
+  neck clean) plus a fit reading. `skimmer plan` projects cup fill,
+  weekly salt loss and salinity drift; `due`/`report` surface full
+  cups, overdue service, weak air and stale readings.
+  Import/validate gained incident pairing, reading arithmetic and
+  closure-evidence invariants.
+
 ## 0.86.0
 
 - RO/DI water production plant (schema migration 77): `rodi
