@@ -789,4 +789,73 @@ CHECKS: tuple[tuple[str, str], ...] = (
                                           'adjustment')))))
         """,
     ),
+    (
+        "alkalinity incident pairing",
+        """
+        SELECT 'alkalinity system ' || s.code || ' is ' || s.status
+            || ' with inconsistent open incidents'
+        FROM alkalinity_systems s
+        WHERE (s.status = 'degraded' AND NOT EXISTS (
+                   SELECT 1 FROM alkalinity_incidents i
+                   WHERE i.system_code = s.code AND i.status = 'open'))
+           OR (s.status NOT IN ('degraded', 'decommissioned')
+               AND EXISTS (
+                   SELECT 1 FROM alkalinity_incidents i
+                   WHERE i.system_code = s.code AND i.status = 'open'))
+        """,
+    ),
+    (
+        "alkalinity reading arithmetic",
+        """
+        SELECT 'alkalinity reading ' || r.id || ' verdict ' || r.verdict
+            || ' does not match its delivery and balance'
+        FROM alkalinity_readings r
+        JOIN alkalinity_systems s ON s.code = r.system_code
+        JOIN tanks t ON t.code = s.tank_code
+        WHERE ABS(r.balance_dkh_day
+                  - (r.delivery_dkh_day - r.demand_dkh_day)) > 0.001
+           OR ABS(r.projected_alk_7d_dkh
+                  - (r.alk_dkh + r.balance_dkh_day * 7.0)) > 0.01
+           OR ABS(r.delivery_dkh_day - CASE s.method
+                WHEN 'calcium-reactor' THEN
+                    r.effluent_flow_lph * 24.0
+                    * (r.effluent_alk_dkh - r.alk_dkh) * 0.357
+                    / (t.volume_litres * 0.357)
+                WHEN 'kalkwasser' THEN
+                    r.dose_litres_day * 40.0
+                    / (t.volume_litres * 0.357)
+                ELSE r.dose_litres_day * s.solution_meq_per_litre
+                    / (t.volume_litres * 0.357) END) > 0.001
+        """,
+    ),
+    (
+        "alkalinity incident closure evidence",
+        """
+        SELECT 'alkalinity incident ' || i.id || ' (' || i.kind
+            || ') closed without its evidence'
+        FROM alkalinity_incidents i
+        WHERE i.status = 'closed'
+          AND (NOT EXISTS (
+                   SELECT 1 FROM alkalinity_readings r
+                   WHERE r.system_code = i.system_code
+                     AND r.read_on >= i.opened_on
+                     AND r.verdict = 'fit')
+               OR NOT EXISTS (
+                   SELECT 1 FROM alkalinity_events e
+                   WHERE e.system_code = i.system_code
+                     AND e.event_on >= i.opened_on
+                     AND ((i.kind = 'under-delivery'
+                           AND e.kind IN ('refill', 'co2-change',
+                                          'pump-calibration',
+                                          'adjustment'))
+                       OR (i.kind = 'over-delivery'
+                           AND e.kind IN ('adjustment',
+                                          'pump-calibration'))
+                       OR (i.kind = 'consumable-exhausted'
+                           AND e.kind IN ('refill', 'co2-change'))
+                       OR (i.kind = 'ph-risk'
+                           AND e.kind IN ('adjustment',
+                                          'probe-calibration')))))
+        """,
+    ),
 )

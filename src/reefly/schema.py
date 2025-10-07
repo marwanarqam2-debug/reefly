@@ -7766,5 +7766,153 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        79,
+        """
+        CREATE TABLE alkalinity_systems (
+            code TEXT PRIMARY KEY,
+            tank_code TEXT NOT NULL REFERENCES tanks (code),
+            method TEXT NOT NULL
+                CHECK (method IN ('calcium-reactor', 'kalkwasser',
+                                  'two-part')),
+            target_alk_dkh REAL NOT NULL
+                CHECK (target_alk_dkh BETWEEN 6 AND 12),
+            target_calcium_ppm REAL NOT NULL
+                CHECK (target_calcium_ppm BETWEEN 350 AND 500),
+            demand_dkh_day REAL NOT NULL CHECK (demand_dkh_day > 0),
+            consumable_kind TEXT NOT NULL
+                CHECK (consumable_kind IN ('media', 'kalk', 'solution')),
+            consumable_unit TEXT NOT NULL
+                CHECK (consumable_unit IN ('kg', 'litres')),
+            consumable_capacity REAL NOT NULL
+                CHECK (consumable_capacity > 0),
+            consumable_level REAL NOT NULL CHECK (consumable_level >= 0),
+            chamber_volume_litres REAL
+                CHECK (chamber_volume_litres IS NULL
+                       OR chamber_volume_litres > 0),
+            co2_cylinder_kg REAL
+                CHECK (co2_cylinder_kg IS NULL OR co2_cylinder_kg > 0),
+            co2_remaining_kg REAL
+                CHECK (co2_remaining_kg IS NULL
+                       OR co2_remaining_kg >= 0),
+            evaporation_litres_day REAL
+                CHECK (evaporation_litres_day IS NULL
+                       OR evaporation_litres_day > 0),
+            solution_meq_per_litre REAL
+                CHECK (solution_meq_per_litre IS NULL
+                       OR solution_meq_per_litre > 0),
+            status TEXT NOT NULL DEFAULT 'standby'
+                CHECK (status IN ('standby', 'running', 'degraded',
+                                  'maintenance', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            last_refill_on TEXT NOT NULL,
+            last_probe_calibrated_on TEXT NOT NULL,
+            last_pump_calibrated_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (consumable_level <= consumable_capacity),
+            CHECK (method != 'calcium-reactor'
+                   OR (chamber_volume_litres IS NOT NULL
+                       AND co2_cylinder_kg IS NOT NULL)),
+            CHECK (method != 'kalkwasser'
+                   OR evaporation_litres_day IS NOT NULL),
+            CHECK (method != 'two-part'
+                   OR solution_meq_per_litre IS NOT NULL)
+        );
+        CREATE INDEX alkalinity_systems_tank_idx
+            ON alkalinity_systems (tank_code);
+        CREATE INDEX alkalinity_systems_status_idx
+            ON alkalinity_systems (status);
+        CREATE TABLE alkalinity_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            system_code TEXT NOT NULL REFERENCES alkalinity_systems (code),
+            read_on TEXT NOT NULL,
+            read_by TEXT NOT NULL,
+            alk_dkh REAL NOT NULL CHECK (alk_dkh >= 0),
+            calcium_ppm REAL NOT NULL CHECK (calcium_ppm >= 0),
+            magnesium_ppm REAL
+                CHECK (magnesium_ppm IS NULL OR magnesium_ppm >= 0),
+            ph REAL NOT NULL CHECK (ph BETWEEN 5 AND 10),
+            effluent_alk_dkh REAL
+                CHECK (effluent_alk_dkh IS NULL
+                       OR effluent_alk_dkh >= 0),
+            effluent_flow_lph REAL
+                CHECK (effluent_flow_lph IS NULL
+                       OR effluent_flow_lph >= 0),
+            chamber_ph REAL
+                CHECK (chamber_ph IS NULL
+                       OR chamber_ph BETWEEN 4 AND 10),
+            co2_bubbles_per_min REAL
+                CHECK (co2_bubbles_per_min IS NULL
+                       OR co2_bubbles_per_min >= 0),
+            dose_litres_day REAL
+                CHECK (dose_litres_day IS NULL
+                       OR dose_litres_day >= 0),
+            period_days REAL NOT NULL CHECK (period_days > 0),
+            demand_dkh_day REAL NOT NULL CHECK (demand_dkh_day > 0),
+            target_alk_dkh REAL NOT NULL CHECK (target_alk_dkh > 0),
+            delivery_dkh_day REAL NOT NULL,
+            balance_dkh_day REAL NOT NULL,
+            projected_alk_7d_dkh REAL NOT NULL,
+            consumable_used REAL NOT NULL CHECK (consumable_used >= 0),
+            co2_used_kg REAL NOT NULL CHECK (co2_used_kg >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('fit', 'marginal', 'under-delivery',
+                                   'over-delivery',
+                                   'consumable-exhausted', 'ph-risk')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX alkalinity_readings_system_idx
+            ON alkalinity_readings (system_code, read_on);
+        CREATE TABLE alkalinity_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            system_code TEXT NOT NULL REFERENCES alkalinity_systems (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('refill', 'co2-change',
+                                'probe-calibration',
+                                'pump-calibration', 'adjustment')),
+            event_on TEXT NOT NULL,
+            event_by TEXT NOT NULL,
+            amount REAL CHECK (amount IS NULL OR amount > 0),
+            level_before REAL NOT NULL CHECK (level_before >= 0),
+            new_demand_dkh_day REAL
+                CHECK (new_demand_dkh_day IS NULL
+                       OR new_demand_dkh_day > 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind != 'refill' OR amount IS NOT NULL),
+            CHECK (kind != 'adjustment'
+                   OR new_demand_dkh_day IS NOT NULL)
+        );
+        CREATE INDEX alkalinity_events_system_idx
+            ON alkalinity_events (system_code, event_on);
+        CREATE TABLE alkalinity_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            system_code TEXT NOT NULL REFERENCES alkalinity_systems (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('under-delivery', 'over-delivery',
+                                'consumable-exhausted', 'ph-risk')),
+            opened_on TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            reading_id INTEGER REFERENCES alkalinity_readings (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            resolution TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (resolved_on IS NOT NULL AND resolution != '')),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX alkalinity_incident_open_idx
+            ON alkalinity_incidents (system_code) WHERE status = 'open';
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]
