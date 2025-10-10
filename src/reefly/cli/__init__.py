@@ -22,6 +22,7 @@ import sys
 from reefly import __version__
 from reefly.cli import (
     accessibility,
+    alkalinity,
     animals,
     biosecurity_transport,
     breeding_people,
@@ -78,6 +79,7 @@ _AREAS = (
     uv,
     rodi,
     skimmer,
+    alkalinity,
     visitors,
     breeding_people,
     giving,
