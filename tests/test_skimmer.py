@@ -64,10 +64,16 @@ def test_create_and_decorate() -> None:
     assert skimmer.list_units(store, tank_code="REEF-1")[0]["code"] == "SK-1"
     with pytest.raises(ConflictError) as exc:
         skimmer.create_unit(
-            store, ACTOR, code="SK-1", tank_code="REEF-1",
-            rated_tank_volume_litres=150_000, neck_diameter_cm=30,
-            body_diameter_cm=60, pump_flow_lph=10_000,
-            rated_air_lph=6_000, cup_capacity_litres=200,
+            store,
+            ACTOR,
+            code="SK-1",
+            tank_code="REEF-1",
+            rated_tank_volume_litres=150_000,
+            neck_diameter_cm=30,
+            body_diameter_cm=60,
+            pump_flow_lph=10_000,
+            rated_air_lph=6_000,
+            cup_capacity_litres=200,
         )
     assert exc.value.code == "unit_exists"
     with pytest.raises(NotFoundError):
