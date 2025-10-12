@@ -142,6 +142,12 @@ reefly skimmer reading SK-1 --air-lph 5700 --water-flow-lph 10000 --skimmate-lit
 reefly skimmer plan SK-1
 reefly skimmer due
 reefly skimmer report
+reefly alkalinity system-create CR-1 --tank REEF-1 --method calcium-reactor --demand-dkh-day 1.0 --consumable-capacity 200 --chamber-volume-litres 100 --co2-cylinder-kg 30
+reefly alkalinity status CR-1 running
+reefly alkalinity reading CR-1 --alk-dkh 8.0 --calcium-ppm 420 --ph 8.1 --effluent-alk-dkh 25 --effluent-flow-lph 294 --chamber-ph 6.6 --period-days 7
+reefly alkalinity plan CR-1
+reefly alkalinity due
+reefly alkalinity report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

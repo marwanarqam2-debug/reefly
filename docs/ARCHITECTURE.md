@@ -944,3 +944,22 @@ cleaning or pump service, cup emptying, foam adjustment, neck
 cleaning) plus a fit reading. The plan projects cup fill at the
 recent skimmate rate, salt loss and salinity drift per week, and
 the next service due.
+
+## Alkalinity and calcium dosing
+
+`alkalinity.py` feeds reef calcification by milliequivalent arithmetic
+across the three standard methods. Each system carries measured
+demand in dKH/day; a reading computes delivery in the same units
+from the method's physics -- reactor effluent flow x (effluent -
+tank alkalinity), saturated kalkwasser strength, or two-part
+solution concentration -- and freezes the balance and seven-day
+alkalinity projection. Method limits are enforced: kalkwasser
+whose evaporation ceiling cannot meet demand is refused at
+registration and a dose beyond evaporation is a pH/dilution
+incident; a reactor chamber run too acidic (media to mush) and
+tank pH over the ceiling are pH-risk incidents. Consumables
+deplete by stoichiometry (media 50 mg/meq, CO2 22 mg/meq, kalk at
+saturation, solution by volume), exhaustion degrades the system,
+and recovery needs the matching corrective event plus a fit
+reading. The plan solves for the effluent flow or daily dose that
+exactly meets demand and, for two-part, the sodium-chloride creep.

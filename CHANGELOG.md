@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.88.0
+
+- Alkalinity and calcium dosing (schema migration 79): `alkalinity
+  system-create` registers a calcium reactor, kalkwasser or
+  two-part system against measured demand in dKH/day, refusing
+  freshwater tanks, incomplete reactor specs, and kalkwasser whose
+  evaporation ceiling cannot meet demand. Readings compute delivery
+  from method physics (effluent flow x alkalinity lift, saturated
+  limewater strength, solution concentration), freeze the balance
+  and seven-day projection, and deplete consumables by
+  stoichiometry (media 50 mg/meq, CO2 22 mg/meq). Under- and
+  over-delivery, consumable exhaustion and pH risk (tank ceiling,
+  chamber floor, kalk dose beyond evaporation) degrade the system;
+  recovery needs the matching corrective event plus a fit reading.
+  `alkalinity plan` solves for the effluent flow or dose that meets
+  demand, consumable/CO2 days left and two-part salt creep;
+  `due`/`report` surface low consumables and overdue calibrations.
+  Import/validate gained pairing, arithmetic and closure-evidence
+  invariants.
+
 ## 0.87.0
 
 - Protein skimming / foam fractionation (schema migration 78):
