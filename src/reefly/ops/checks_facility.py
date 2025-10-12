@@ -858,4 +858,79 @@ CHECKS: tuple[tuple[str, str], ...] = (
                                           'probe-calibration')))))
         """,
     ),
+    (
+        "power incident pairing",
+        """
+        SELECT 'generator ' || g.code || ' is ' || g.status
+            || ' with inconsistent open incidents'
+        FROM generators g
+        WHERE (g.status = 'degraded' AND NOT EXISTS (
+                   SELECT 1 FROM power_incidents i
+                   WHERE i.generator_code = g.code AND i.status = 'open'))
+           OR (g.status NOT IN ('degraded', 'decommissioned')
+               AND EXISTS (
+                   SELECT 1 FROM power_incidents i
+                   WHERE i.generator_code = g.code AND i.status = 'open'))
+        """,
+    ),
+    (
+        "power committed load within derated capacity",
+        """
+        SELECT 'generator ' || g.code || ' committed load exceeds'
+            || ' derated capacity'
+        FROM generators g
+        WHERE (SELECT COALESCE(SUM(l.kw), 0) FROM power_loads l
+               WHERE l.generator_code = g.code
+                 AND l.priority IN ('critical', 'essential'))
+              > g.rated_kw * (1.0 - g.derating_percent / 100.0) + 0.001
+        """,
+    ),
+    (
+        "generator test verdict arithmetic",
+        """
+        SELECT 'generator test ' || t.id || ' verdict ' || t.verdict
+            || ' does not match its measurements'
+        FROM generator_tests t
+        JOIN generators g ON g.code = t.generator_code
+        WHERE ABS(t.load_percent - t.load_kw
+                  / (g.rated_kw * (1.0 - g.derating_percent / 100.0))
+                  * 100.0) > 0.1
+           OR t.verdict != CASE
+                WHEN t.start_seconds > 30.0
+                     OR ABS(t.voltage_v - g.nominal_voltage_v)
+                            > g.nominal_voltage_v * 0.10
+                     OR ABS(t.frequency_hz - g.nominal_frequency_hz)
+                            > 2.0
+                     OR COALESCE(t.coolant_temp_c, 0) > 105.0
+                     OR (t.oil_pressure_bar IS NOT NULL
+                         AND t.oil_pressure_bar < 1.5)
+                     OR t.load_kw > g.rated_kw
+                            * (1.0 - g.derating_percent / 100.0)
+                    THEN 'fail'
+                WHEN (g.fuel_type = 'diesel' AND t.load_percent < 30.0)
+                     OR t.duration_minutes < 30.0
+                    THEN 'marginal'
+                ELSE 'pass' END
+        """,
+    ),
+    (
+        "power incident closure evidence",
+        """
+        SELECT 'power incident ' || i.id || ' (' || i.kind
+            || ') closed without its evidence'
+        FROM power_incidents i
+        WHERE i.status = 'closed'
+          AND (NOT EXISTS (
+                   SELECT 1 FROM generator_tests t
+                   WHERE t.generator_code = i.generator_code
+                     AND t.tested_on >= i.opened_on
+                     AND t.verdict = 'pass')
+               OR NOT EXISTS (
+                   SELECT 1 FROM power_events e
+                   WHERE e.generator_code = i.generator_code
+                     AND e.event_on >= i.opened_on
+                     AND e.kind IN ('service',
+                                    'battery-replacement')))
+        """,
+    ),
 )

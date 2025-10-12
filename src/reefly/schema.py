@@ -7914,5 +7914,163 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        80,
+        """
+        CREATE TABLE generators (
+            code TEXT PRIMARY KEY,
+            fuel_type TEXT NOT NULL
+                CHECK (fuel_type IN ('diesel', 'natural-gas', 'propane')),
+            rated_kw REAL NOT NULL CHECK (rated_kw > 0),
+            derating_percent REAL NOT NULL DEFAULT 0
+                CHECK (derating_percent BETWEEN 0 AND 60),
+            nominal_voltage_v REAL NOT NULL CHECK (nominal_voltage_v > 0),
+            nominal_frequency_hz REAL NOT NULL
+                CHECK (nominal_frequency_hz > 0),
+            fuel_capacity_litres REAL
+                CHECK (fuel_capacity_litres IS NULL
+                       OR fuel_capacity_litres > 0),
+            fuel_level_litres REAL
+                CHECK (fuel_level_litres IS NULL
+                       OR fuel_level_litres >= 0),
+            consumption_litres_per_kwh REAL NOT NULL
+                CHECK (consumption_litres_per_kwh >= 0),
+            ups_kwh REAL NOT NULL DEFAULT 0 CHECK (ups_kwh >= 0),
+            run_hours REAL NOT NULL DEFAULT 0 CHECK (run_hours >= 0),
+            last_service_run_hours REAL NOT NULL DEFAULT 0
+                CHECK (last_service_run_hours >= 0),
+            status TEXT NOT NULL DEFAULT 'standby'
+                CHECK (status IN ('standby', 'running', 'degraded',
+                                  'maintenance', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            last_exercised_on TEXT NOT NULL,
+            last_fuel_polished_on TEXT NOT NULL,
+            battery_installed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (fuel_level_litres IS NULL
+                   OR fuel_capacity_litres IS NULL
+                   OR fuel_level_litres <= fuel_capacity_litres),
+            CHECK (fuel_type = 'natural-gas'
+                   OR fuel_capacity_litres IS NOT NULL)
+        );
+        CREATE INDEX generators_status_idx ON generators (status);
+        CREATE TABLE power_loads (
+            code TEXT PRIMARY KEY,
+            generator_code TEXT NOT NULL REFERENCES generators (code),
+            tank_code TEXT REFERENCES tanks (code),
+            name TEXT NOT NULL,
+            kw REAL NOT NULL CHECK (kw > 0),
+            priority TEXT NOT NULL
+                CHECK (priority IN ('critical', 'essential',
+                                    'deferrable')),
+            on_ups INTEGER NOT NULL DEFAULT 0 CHECK (on_ups IN (0, 1)),
+            max_outage_minutes REAL
+                CHECK (max_outage_minutes IS NULL
+                       OR max_outage_minutes >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX power_loads_generator_idx
+            ON power_loads (generator_code);
+        CREATE TABLE generator_tests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            generator_code TEXT NOT NULL REFERENCES generators (code),
+            tested_on TEXT NOT NULL,
+            tested_by TEXT NOT NULL,
+            duration_minutes REAL NOT NULL CHECK (duration_minutes > 0),
+            load_kw REAL NOT NULL CHECK (load_kw >= 0),
+            load_percent REAL NOT NULL CHECK (load_percent >= 0),
+            start_seconds REAL NOT NULL CHECK (start_seconds >= 0),
+            voltage_v REAL NOT NULL CHECK (voltage_v >= 0),
+            frequency_hz REAL NOT NULL CHECK (frequency_hz >= 0),
+            coolant_temp_c REAL
+                CHECK (coolant_temp_c IS NULL OR coolant_temp_c >= 0),
+            oil_pressure_bar REAL
+                CHECK (oil_pressure_bar IS NULL
+                       OR oil_pressure_bar >= 0),
+            fuel_used_litres REAL NOT NULL CHECK (fuel_used_litres >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('pass', 'marginal', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX generator_tests_generator_idx
+            ON generator_tests (generator_code, tested_on);
+        CREATE TABLE power_outages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            generator_code TEXT NOT NULL REFERENCES generators (code),
+            started_on TEXT NOT NULL,
+            duration_minutes REAL NOT NULL CHECK (duration_minutes > 0),
+            cause TEXT NOT NULL
+                CHECK (cause IN ('grid-failure', 'planned',
+                                 'equipment-fault', 'storm')),
+            generator_started INTEGER NOT NULL
+                CHECK (generator_started IN (0, 1)),
+            load_served_kw REAL NOT NULL CHECK (load_served_kw >= 0),
+            critical_kw REAL NOT NULL CHECK (critical_kw >= 0),
+            fuel_used_litres REAL NOT NULL CHECK (fuel_used_litres >= 0),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('served', 'partial', 'failed')),
+            recorded_by TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((generator_started = 0) = (outcome = 'failed')),
+            CHECK (outcome != 'partial'
+                   OR load_served_kw < critical_kw),
+            CHECK (outcome != 'served'
+                   OR load_served_kw >= critical_kw)
+        );
+        CREATE INDEX power_outages_generator_idx
+            ON power_outages (generator_code, started_on);
+        CREATE TABLE power_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            generator_code TEXT NOT NULL REFERENCES generators (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('service', 'fuel-delivery',
+                                'fuel-polish', 'battery-replacement',
+                                'load-bank-test')),
+            event_on TEXT NOT NULL,
+            event_by TEXT NOT NULL,
+            amount_litres REAL
+                CHECK (amount_litres IS NULL OR amount_litres > 0),
+            fuel_level_before REAL
+                CHECK (fuel_level_before IS NULL
+                       OR fuel_level_before >= 0),
+            run_hours_at_event REAL NOT NULL
+                CHECK (run_hours_at_event >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind != 'fuel-delivery'
+                   OR amount_litres IS NOT NULL)
+        );
+        CREATE INDEX power_events_generator_idx
+            ON power_events (generator_code, event_on);
+        CREATE TABLE power_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            generator_code TEXT NOT NULL REFERENCES generators (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('test-failure', 'failed-start')),
+            opened_on TEXT NOT NULL,
+            cause TEXT NOT NULL,
+            test_id INTEGER REFERENCES generator_tests (id),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            resolution TEXT NOT NULL DEFAULT '',
+            resolved_on TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'closed'
+                   OR (resolved_on IS NOT NULL AND resolution != '')),
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX power_incident_open_idx
+            ON power_incidents (generator_code) WHERE status = 'open';
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]
