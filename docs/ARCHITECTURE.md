@@ -963,3 +963,21 @@ saturation, solution by volume), exhaustion degrades the system,
 and recovery needs the matching corrective event plus a fit
 reading. The plan solves for the effluent flow or daily dose that
 exactly meets demand and, for two-part, the sodium-chloride creep.
+
+## Backup power
+
+`power.py` manages generators as a capacity-and-fuel problem.
+Loads are classified critical, essential or deferrable before the
+outage, optionally tied to the tank they keep alive and flagged
+for UPS bridging; registering critical or essential load beyond
+derated capacity is refused. Exercise tests freeze load percent
+against derated capacity and judge start time, voltage, frequency,
+coolant and oil pressure -- failures degrade the generator and
+open an incident, a chronically underloaded diesel is marginal
+(wet stacking), and recovery needs service plus a passing test.
+Fuel burn from tests and outages decrements the tank, and the
+plan converts what remains into autonomy hours at committed load,
+UPS bridge minutes, headroom and the next exercise, service,
+fuel-polish or battery due. Outages record whether the machine
+started and load actually served, with the outcome computed
+against critical load, so reliability is measured from evidence.

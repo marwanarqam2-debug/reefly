@@ -148,6 +148,12 @@ reefly alkalinity reading CR-1 --alk-dkh 8.0 --calcium-ppm 420 --ph 8.1 --efflue
 reefly alkalinity plan CR-1
 reefly alkalinity due
 reefly alkalinity report
+reefly power generator-create GEN-1 --rated-kw 200 --derating-percent 10 --fuel-capacity-litres 2000 --fuel-level-litres 1600 --ups-kwh 20
+reefly power load-add GEN-1 PUMPS --name "Life-support pumps" --kw 80 --priority critical --tank REEF-1 --on-ups
+reefly power test GEN-1 --duration-minutes 60 --load-kw 120 --start-seconds 8 --voltage-v 400 --frequency-hz 50
+reefly power plan GEN-1
+reefly power due
+reefly power report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

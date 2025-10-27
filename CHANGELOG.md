@@ -3,6 +3,25 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.89.0
+
+- Backup power (schema migration 80): `power generator-create`
+  registers a diesel, natural-gas or propane generator with
+  derating, fuel tank and UPS; `power load-add` classifies loads
+  critical, essential or deferrable (optionally per tank, UPS
+  flagged) and refuses committed load beyond derated capacity.
+  Exercise tests freeze load percent and judge start time, voltage,
+  frequency, coolant and oil pressure; failures degrade the machine
+  and open an incident, underloaded diesel tests are marginal (wet
+  stacking), and recovery needs service plus a passing test. Fuel
+  burn decrements the tank; outages record start success and load
+  served with outcome computed against critical load (a failed
+  start degrades the generator). `power plan` gives headroom, fuel
+  autonomy hours, UPS bridge minutes and next dues; `due`/`report`
+  surface overdue exercises, low fuel and outage history.
+  Import/validate gained pairing, capacity, verdict-arithmetic and
+  closure-evidence invariants.
+
 ## 0.88.0
 
 - Alkalinity and calcium dosing (schema migration 79): `alkalinity
