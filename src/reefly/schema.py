@@ -8072,5 +8072,107 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        81,
+        """
+        CREATE TABLE work_permits (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('hot-work', 'confined-space',
+                                'working-at-height', 'electrical',
+                                'chemical-handling', 'excavation')),
+            title TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            tank_code TEXT REFERENCES tanks (code),
+            location TEXT NOT NULL DEFAULT '',
+            requested_by TEXT NOT NULL,
+            approved_by TEXT,
+            status TEXT NOT NULL DEFAULT 'draft'
+                CHECK (status IN ('draft', 'approved', 'active',
+                                  'suspended', 'closed', 'cancelled')),
+            valid_from TEXT NOT NULL,
+            valid_to TEXT NOT NULL,
+            crew_size INTEGER NOT NULL DEFAULT 1 CHECK (crew_size >= 1),
+            fire_watch_minutes INTEGER
+                CHECK (fire_watch_minutes IS NULL
+                       OR fire_watch_minutes >= 0),
+            rescue_plan TEXT NOT NULL DEFAULT '',
+            risk_assessment_ref TEXT NOT NULL DEFAULT '',
+            activated_on TEXT,
+            closed_on TEXT,
+            fire_watch_observed_minutes INTEGER
+                CHECK (fire_watch_observed_minutes IS NULL
+                       OR fire_watch_observed_minutes >= 0),
+            close_notes TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (valid_to >= valid_from),
+            CHECK (approved_by IS NULL
+                   OR approved_by != requested_by),
+            CHECK (status = 'draft' OR status = 'cancelled'
+                   OR approved_by IS NOT NULL),
+            CHECK (kind NOT IN ('confined-space', 'working-at-height')
+                   OR rescue_plan != ''),
+            CHECK (kind != 'confined-space' OR crew_size >= 2),
+            CHECK (kind != 'hot-work'
+                   OR COALESCE(fire_watch_minutes, 0) >= 30),
+            CHECK (status != 'closed' OR closed_on IS NOT NULL),
+            CHECK (activated_on IS NULL
+                   OR activated_on BETWEEN valid_from AND valid_to)
+        );
+        CREATE INDEX work_permits_status_idx
+            ON work_permits (status, valid_to);
+        CREATE INDEX work_permits_place_idx
+            ON work_permits (exhibit_code, tank_code, status);
+        CREATE TABLE permit_isolations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            permit_code TEXT NOT NULL REFERENCES work_permits (code),
+            point TEXT NOT NULL,
+            lock_number TEXT NOT NULL,
+            isolated_by TEXT NOT NULL,
+            isolated_on TEXT NOT NULL,
+            removed_by TEXT,
+            removed_on TEXT,
+            created_at TEXT NOT NULL,
+            CHECK ((removed_on IS NULL) = (removed_by IS NULL)),
+            CHECK (removed_on IS NULL OR removed_on >= isolated_on)
+        );
+        CREATE UNIQUE INDEX permit_lock_open_idx
+            ON permit_isolations (lock_number) WHERE removed_on IS NULL;
+        CREATE TABLE permit_gas_tests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            permit_code TEXT NOT NULL REFERENCES work_permits (code),
+            tested_on TEXT NOT NULL,
+            oxygen_percent REAL NOT NULL
+                CHECK (oxygen_percent BETWEEN 0 AND 100),
+            lel_percent REAL NOT NULL CHECK (lel_percent >= 0),
+            h2s_ppm REAL NOT NULL CHECK (h2s_ppm >= 0),
+            co_ppm REAL NOT NULL CHECK (co_ppm >= 0),
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            tested_by TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX permit_gas_tests_idx
+            ON permit_gas_tests (permit_code, tested_on);
+        CREATE TABLE permit_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            permit_code TEXT NOT NULL REFERENCES work_permits (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('requested', 'approved', 'activated',
+                                'suspended', 'resumed', 'extended',
+                                'closed', 'cancelled')),
+            event_on TEXT NOT NULL,
+            by_whom TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX permit_events_idx
+            ON permit_events (permit_code, id);
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]

@@ -630,4 +630,75 @@ CHECKS: tuple[tuple[str, str], ...] = (
                                 WHERE grant_code = g.code), 0))
         """,
     ),
+    (
+        "permit span ceiling",
+        """
+        SELECT 'permit ' || code || ' (' || kind || ') spans '
+            || CAST(julianday(valid_to) - julianday(valid_from) + 1
+                    AS INTEGER) || ' days beyond its ceiling'
+        FROM work_permits
+        WHERE julianday(valid_to) - julianday(valid_from) + 1 >
+              CASE kind
+                WHEN 'hot-work' THEN 1
+                WHEN 'confined-space' THEN 1
+                WHEN 'chemical-handling' THEN 3
+                WHEN 'excavation' THEN 14
+                ELSE 7 END
+        """,
+    ),
+    (
+        "permit gas verdict arithmetic",
+        """
+        SELECT 'gas test ' || id || ' verdict ' || verdict
+            || ' does not match its readings'
+        FROM permit_gas_tests
+        WHERE verdict != CASE
+            WHEN oxygen_percent BETWEEN 19.5 AND 23.5
+                 AND lel_percent < 10.0 AND h2s_ppm < 10.0
+                 AND co_ppm < 35.0
+            THEN 'pass' ELSE 'fail' END
+        """,
+    ),
+    (
+        "active confined permit gas evidence",
+        """
+        SELECT 'confined-space permit ' || p.code
+            || ' is active without a passing gas test on its'
+            || ' activation day'
+        FROM work_permits p
+        WHERE p.kind = 'confined-space' AND p.status = 'active'
+          AND NOT EXISTS (
+              SELECT 1 FROM permit_gas_tests g
+              WHERE g.permit_code = p.code AND g.verdict = 'pass'
+                AND g.tested_on = p.activated_on)
+        """,
+    ),
+    (
+        "closed permit close-out evidence",
+        """
+        SELECT 'permit ' || p.code || ' closed with locks applied'
+            || ' or a short fire watch'
+        FROM work_permits p
+        WHERE p.status = 'closed'
+          AND (EXISTS (
+                   SELECT 1 FROM permit_isolations i
+                   WHERE i.permit_code = p.code
+                     AND i.removed_on IS NULL)
+               OR (p.kind = 'hot-work' AND p.activated_on IS NOT NULL
+                   AND COALESCE(p.fire_watch_observed_minutes, -1)
+                       < p.fire_watch_minutes))
+        """,
+    ),
+    (
+        "active electrical permit isolation",
+        """
+        SELECT 'electrical permit ' || p.code
+            || ' is active with no isolation applied'
+        FROM work_permits p
+        WHERE p.kind = 'electrical' AND p.status = 'active'
+          AND NOT EXISTS (
+              SELECT 1 FROM permit_isolations i
+              WHERE i.permit_code = p.code AND i.removed_on IS NULL)
+        """,
+    ),
 )
