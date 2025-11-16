@@ -132,8 +132,12 @@ def test_create_gates() -> None:
     assert exc.value.code == "fuel_capacity_required"
     with pytest.raises(ValidationError) as exc:
         power.create_generator(
-            store, ACTOR, code="GEN-8", rated_kw=200,
-            fuel_capacity_litres=2_000, fuel_level_litres=5_000,
+            store,
+            ACTOR,
+            code="GEN-8",
+            rated_kw=200,
+            fuel_capacity_litres=2_000,
+            fuel_level_litres=5_000,
         )
     assert exc.value.code == "fuel_over_capacity"
     gas = power.create_generator(
