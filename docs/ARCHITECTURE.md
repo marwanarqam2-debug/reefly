@@ -981,3 +981,15 @@ UPS bridge minutes, headroom and the next exercise, service,
 fuel-polish or battery due. Outages record whether the machine
 started and load actually served, with the outcome computed
 against critical load, so reliability is measured from evidence.
+
+## Permit to work
+
+`permits.py` runs dangerous jobs under written permits. Each kind
+(hot work, confined space, height, electrical, chemical handling,
+excavation) carries a validity-span ceiling and its own controls:
+rescue plans, a fire watch, lock isolations, same-day gas tests
+with frozen verdicts. Approval is separated from requesting,
+activation checks controls and conflicts with incompatible live
+permits in the same place, a failing gas test suspends entry, and
+close-out is evidence -- area restored, locks off, fire watch
+stood -- rather than a status flip.

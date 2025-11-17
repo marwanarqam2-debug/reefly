@@ -154,6 +154,12 @@ reefly power test GEN-1 --duration-minutes 60 --load-kw 120 --start-seconds 8 --
 reefly power plan GEN-1
 reefly power due
 reefly power report
+reefly work-permit create PTW-1 --kind hot-work --title "Weld sump bracket" --requested-by ana --valid-from 2026-02-01 --valid-to 2026-02-01 --tank REEF-1 --location "filter room"
+reefly work-permit approve PTW-1 --approved-by manager-max
+reefly work-permit activate PTW-1 --on 2026-02-01
+reefly work-permit close PTW-1 --on 2026-02-01 --area-restored --fire-watch-observed-minutes 45
+reefly work-permit due
+reefly work-permit report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

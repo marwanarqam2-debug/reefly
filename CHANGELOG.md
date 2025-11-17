@@ -3,6 +3,25 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.90.0
+
+- Permit to work (schema migration 81): `work-permit create` opens
+  a hot-work, confined-space, working-at-height, electrical,
+  chemical-handling or excavation permit against an exhibit/tank,
+  each kind with its own validity-span ceiling and controls --
+  rescue plans and two-person crews for confined entry, a
+  thirty-minute fire watch for hot work. Approval must come from
+  someone other than the requester. Activation checks the window,
+  recorded lock isolations for electrical work, a same-day passing
+  gas test (oxygen/LEL/H2S/CO bands) for confined entry, and
+  conflicts with incompatible active permits in the same place; a
+  failing gas test suspends a live permit. Extensions cannot pass
+  the span ceiling; close-out requires the area restored, every
+  lock removed and the fire watch actually stood. `due`/`report`
+  surface overdue close-outs, expiring permits and drafts awaiting
+  approval. Import/validate gained span, gas-verdict, activation
+  and close-out invariants.
+
 ## 0.89.0
 
 - Backup power (schema migration 80): `power generator-create`
