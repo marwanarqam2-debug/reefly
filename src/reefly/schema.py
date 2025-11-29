@@ -8174,5 +8174,92 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        82,
+        """
+        CREATE TABLE fire_assets (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('extinguisher', 'detector',
+                                'alarm-panel', 'sprinkler-zone',
+                                'emergency-light', 'fire-door',
+                                'hose-reel', 'hydrant', 'smoke-vent',
+                                'aed')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            location TEXT NOT NULL DEFAULT '',
+            spec TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'impaired',
+                                  'out-of-service', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            last_inspected_on TEXT NOT NULL,
+            interval_days INTEGER NOT NULL CHECK (interval_days >= 1),
+            consumable_expires_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (last_inspected_on >= installed_on)
+        );
+        CREATE INDEX fire_assets_status_idx
+            ON fire_assets (status, kind);
+        CREATE TABLE fire_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            asset_code TEXT NOT NULL REFERENCES fire_assets (code),
+            inspected_on TEXT NOT NULL,
+            inspector TEXT NOT NULL,
+            inspector_result TEXT NOT NULL
+                CHECK (inspector_result IN ('pass', 'fail')),
+            reading REAL CHECK (reading IS NULL OR reading >= 0),
+            defects_found INTEGER NOT NULL DEFAULT 0
+                CHECK (defects_found >= 0),
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX fire_inspections_idx
+            ON fire_inspections (asset_code, inspected_on);
+        CREATE TABLE fire_defects (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            asset_code TEXT NOT NULL REFERENCES fire_assets (code),
+            inspection_id INTEGER REFERENCES fire_inspections (id),
+            opened_on TEXT NOT NULL,
+            severity TEXT NOT NULL
+                CHECK (severity IN ('minor', 'major', 'critical')),
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'rectified')),
+            rectified_on TEXT,
+            rectified_by TEXT,
+            rectification TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'rectified')
+                   = (rectified_on IS NOT NULL)),
+            CHECK (rectified_on IS NULL
+                   OR rectified_on >= opened_on)
+        );
+        CREATE INDEX fire_defects_idx
+            ON fire_defects (asset_code, status, severity);
+        CREATE TABLE fire_impairments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            asset_code TEXT NOT NULL REFERENCES fire_assets (code),
+            started_on TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            fire_watch_by TEXT NOT NULL DEFAULT '',
+            restored_on TEXT,
+            restored_by TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((restored_on IS NULL) = (restored_by IS NULL)),
+            CHECK (restored_on IS NULL OR restored_on >= started_on)
+        );
+        CREATE UNIQUE INDEX fire_impairment_open_idx
+            ON fire_impairments (asset_code)
+            WHERE restored_on IS NULL;
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]

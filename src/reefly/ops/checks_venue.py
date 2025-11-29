@@ -701,4 +701,60 @@ CHECKS: tuple[tuple[str, str], ...] = (
               WHERE i.permit_code = p.code AND i.removed_on IS NULL)
         """,
     ),
+    (
+        "fire inspection verdict arithmetic",
+        """
+        SELECT 'fire inspection ' || i.id || ' verdict ' || i.verdict
+            || ' does not match its evidence'
+        FROM fire_inspections i
+        JOIN fire_assets a ON a.code = i.asset_code
+        WHERE i.verdict != CASE
+            WHEN i.inspector_result = 'fail' OR i.defects_found > 0
+                 OR (a.kind = 'extinguisher' AND i.reading IS NOT NULL
+                     AND i.reading NOT BETWEEN 9.0 AND 15.0)
+                 OR (a.kind = 'emergency-light'
+                     AND i.reading IS NOT NULL
+                     AND i.reading NOT BETWEEN 60.0 AND 600.0)
+                 OR (a.kind = 'aed' AND i.reading IS NOT NULL
+                     AND i.reading NOT BETWEEN 80.0 AND 100.0)
+                 OR (a.kind = 'hydrant' AND i.reading IS NOT NULL
+                     AND i.reading NOT BETWEEN 2.0 AND 12.0)
+                 OR (a.kind = 'sprinkler-zone'
+                     AND i.reading IS NOT NULL
+                     AND i.reading NOT BETWEEN 3.0 AND 12.0)
+            THEN 'fail' ELSE 'pass' END
+        """,
+    ),
+    (
+        "fire asset status pairing",
+        """
+        SELECT 'fire asset ' || a.code || ' is ' || a.status
+            || ' with inconsistent defects or impairment'
+        FROM fire_assets a
+        WHERE a.status != 'decommissioned'
+          AND ((EXISTS (SELECT 1 FROM fire_defects d
+                        WHERE d.asset_code = a.code
+                          AND d.status = 'open'
+                          AND d.severity = 'critical')
+                AND a.status != 'out-of-service')
+               OR (a.status = 'in-service'
+                   AND (EXISTS (SELECT 1 FROM fire_defects d
+                                WHERE d.asset_code = a.code
+                                  AND d.status = 'open')
+                        OR EXISTS (SELECT 1 FROM fire_impairments i
+                                   WHERE i.asset_code = a.code
+                                     AND i.restored_on IS NULL))))
+        """,
+    ),
+    (
+        "fire impairment fire watch",
+        """
+        SELECT 'impaired ' || a.kind || ' ' || a.code
+            || ' has no named fire watch'
+        FROM fire_impairments i
+        JOIN fire_assets a ON a.code = i.asset_code
+        WHERE i.restored_on IS NULL AND i.fire_watch_by = ''
+          AND a.kind IN ('alarm-panel', 'sprinkler-zone', 'detector')
+        """,
+    ),
 )
