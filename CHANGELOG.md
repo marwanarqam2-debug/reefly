@@ -3,6 +3,25 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.91.0
+
+- Fire and life safety (schema migration 82): `fire asset-create`
+  registers extinguishers, detectors, alarm panels, sprinkler
+  zones, emergency lights, fire doors, hose reels, hydrants,
+  smoke vents and AEDs with per-kind inspection intervals.
+  Inspections judge readings against bands (extinguisher gauge,
+  emergency-light battery minutes, AED charge, hydrant/sprinkler
+  pressure) as well as the inspector's result; a fail impairs the
+  asset and opens a severity-rated defect, a critical defect
+  takes it out of service until rectification plus a passing
+  re-inspection. Impairing a panel, sprinkler zone or detector
+  needs a named fire watch and escalates when left open.
+  `fire coverage` names exhibits missing in-service extinguisher,
+  detector or emergency light; `due`/`report` surface overdue
+  inspections, expiring consumables and pass rates.
+  Import/validate gained verdict-arithmetic, status-pairing and
+  fire-watch invariants.
+
 ## 0.90.0
 
 - Permit to work (schema migration 81): `work-permit create` opens

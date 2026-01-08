@@ -160,6 +160,11 @@ reefly work-permit activate PTW-1 --on 2026-02-01
 reefly work-permit close PTW-1 --on 2026-02-01 --area-restored --fire-watch-observed-minutes 45
 reefly work-permit due
 reefly work-permit report
+reefly fire asset-create EXT-1 --kind extinguisher --exhibit REEF --location "gallery door" --spec "6 kg ABC powder"
+reefly fire inspect EXT-1 --inspector ana --reading 12.5
+reefly fire coverage
+reefly fire due
+reefly fire report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

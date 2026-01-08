@@ -993,3 +993,14 @@ activation checks controls and conflicts with incompatible live
 permits in the same place, a failing gas test suspends entry, and
 close-out is evidence -- area restored, locks off, fire watch
 stood -- rather than a status flip.
+
+## Fire and life safety
+
+`firesafety.py` treats extinguishers, detectors, panels,
+sprinklers, emergency lights, fire doors and AEDs as inspected
+assets, not wall furniture. Intervals are per kind; inspection
+verdicts combine the inspector's result with reading bands and
+defects found; failures open severity-rated defects (critical
+means out of service until a verified re-inspection); impairments
+of detection or suppression need a named fire watch; and coverage
+reporting names exhibits missing basic in-service protection.
