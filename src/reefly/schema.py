@@ -8261,5 +8261,150 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        83,
+        """
+        CREATE TABLE vehicles (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('van', 'truck', 'boat', 'forklift',
+                                'trailer', 'atv')),
+            registration TEXT NOT NULL DEFAULT '',
+            capacity_kg REAL NOT NULL DEFAULT 0
+                CHECK (capacity_kg >= 0),
+            seats INTEGER NOT NULL DEFAULT 1 CHECK (seats >= 0),
+            fuel_type TEXT NOT NULL DEFAULT 'diesel'
+                CHECK (fuel_type IN ('diesel', 'petrol', 'electric',
+                                     'none')),
+            meter_value REAL NOT NULL DEFAULT 0
+                CHECK (meter_value >= 0),
+            expected_consumption_per_100 REAL
+                CHECK (expected_consumption_per_100 IS NULL
+                       OR expected_consumption_per_100 > 0),
+            service_interval_meter REAL NOT NULL
+                CHECK (service_interval_meter > 0),
+            service_interval_days INTEGER NOT NULL
+                CHECK (service_interval_days >= 1),
+            last_service_on TEXT NOT NULL,
+            last_service_meter REAL NOT NULL
+                CHECK (last_service_meter >= 0),
+            insurance_expires_on TEXT,
+            inspection_expires_on TEXT,
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'out-of-service',
+                                  'decommissioned')),
+            acquired_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE drivers (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            licence_categories TEXT NOT NULL,
+            licence_expires_on TEXT NOT NULL,
+            medical_expires_on TEXT,
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'suspended', 'inactive')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE vehicle_trips (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vehicle_code TEXT NOT NULL REFERENCES vehicles (code),
+            driver_code TEXT NOT NULL REFERENCES drivers (code),
+            purpose TEXT NOT NULL
+                CHECK (purpose IN ('animal-collection', 'feed-run',
+                                   'maintenance', 'visitor-shuttle',
+                                   'dive-support', 'general')),
+            destination TEXT NOT NULL DEFAULT '',
+            departed_on TEXT NOT NULL,
+            returned_on TEXT,
+            start_meter REAL NOT NULL CHECK (start_meter >= 0),
+            end_meter REAL CHECK (end_meter IS NULL
+                                  OR end_meter >= start_meter),
+            distance REAL CHECK (distance IS NULL OR distance >= 0),
+            fuel_litres REAL CHECK (fuel_litres IS NULL
+                                    OR fuel_litres >= 0),
+            consumption_per_100 REAL
+                CHECK (consumption_per_100 IS NULL
+                       OR consumption_per_100 >= 0),
+            consumption_flagged INTEGER NOT NULL DEFAULT 0
+                CHECK (consumption_flagged IN (0, 1)),
+            load_kg REAL NOT NULL DEFAULT 0 CHECK (load_kg >= 0),
+            passengers INTEGER NOT NULL DEFAULT 0
+                CHECK (passengers >= 0),
+            status TEXT NOT NULL DEFAULT 'out'
+                CHECK (status IN ('out', 'returned', 'cancelled')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'returned') = (returned_on IS NOT NULL)),
+            CHECK (returned_on IS NULL
+                   OR returned_on >= departed_on)
+        );
+        CREATE UNIQUE INDEX vehicle_trip_out_idx
+            ON vehicle_trips (vehicle_code) WHERE status = 'out';
+        CREATE UNIQUE INDEX driver_trip_out_idx
+            ON vehicle_trips (driver_code) WHERE status = 'out';
+        CREATE TABLE vehicle_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vehicle_code TEXT NOT NULL REFERENCES vehicles (code),
+            checked_on TEXT NOT NULL,
+            checked_by TEXT NOT NULL,
+            failed_items TEXT NOT NULL DEFAULT '',
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((verdict = 'fail') = (failed_items != ''))
+        );
+        CREATE TABLE vehicle_defects (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vehicle_code TEXT NOT NULL REFERENCES vehicles (code),
+            check_id INTEGER REFERENCES vehicle_checks (id),
+            opened_on TEXT NOT NULL,
+            item TEXT NOT NULL,
+            safety_critical INTEGER NOT NULL DEFAULT 0
+                CHECK (safety_critical IN (0, 1)),
+            description TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'rectified')),
+            rectified_on TEXT,
+            rectified_by TEXT,
+            rectification TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'rectified')
+                   = (rectified_on IS NOT NULL)),
+            CHECK (rectified_on IS NULL
+                   OR rectified_on >= opened_on)
+        );
+        CREATE INDEX vehicle_defects_idx
+            ON vehicle_defects (vehicle_code, status);
+        CREATE TABLE vehicle_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vehicle_code TEXT NOT NULL REFERENCES vehicles (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('service', 'repair', 'inspection',
+                                'insurance-renewal')),
+            event_on TEXT NOT NULL,
+            meter_value REAL NOT NULL CHECK (meter_value >= 0),
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            new_expiry_on TEXT,
+            provider TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (kind NOT IN ('inspection', 'insurance-renewal')
+                   OR new_expiry_on IS NOT NULL)
+        );
+        CREATE INDEX vehicle_events_idx
+            ON vehicle_events (vehicle_code, event_on);
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]

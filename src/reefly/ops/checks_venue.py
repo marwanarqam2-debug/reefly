@@ -757,4 +757,42 @@ CHECKS: tuple[tuple[str, str], ...] = (
           AND a.kind IN ('alarm-panel', 'sprinkler-zone', 'detector')
         """,
     ),
+    (
+        "trip meter arithmetic",
+        """
+        SELECT 'trip ' || id || ' distance/consumption does not'
+            || ' match its meters'
+        FROM vehicle_trips
+        WHERE status = 'returned'
+          AND (ABS(distance - (end_meter - start_meter)) > 0.01
+               OR (fuel_litres IS NOT NULL AND distance > 0
+                   AND ABS(consumption_per_100
+                           - fuel_litres / distance * 100.0) > 0.02)
+               OR (distance = 0 AND consumption_per_100 IS NOT NULL))
+        """,
+    ),
+    (
+        "grounded vehicle pairing",
+        """
+        SELECT 'vehicle ' || v.code || ' is in service with an open'
+            || ' safety defect'
+        FROM vehicles v
+        WHERE v.status = 'in-service'
+          AND EXISTS (SELECT 1 FROM vehicle_defects d
+                      WHERE d.vehicle_code = v.code
+                        AND d.status = 'open'
+                        AND d.safety_critical = 1)
+        """,
+    ),
+    (
+        "trip load within capacity",
+        """
+        SELECT 'trip ' || t.id || ' overloads vehicle '
+            || t.vehicle_code
+        FROM vehicle_trips t
+        JOIN vehicles v ON v.code = t.vehicle_code
+        WHERE t.load_kg > v.capacity_kg
+           OR t.passengers > v.seats
+        """,
+    ),
 )
