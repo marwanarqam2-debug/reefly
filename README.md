@@ -165,6 +165,12 @@ reefly fire inspect EXT-1 --inspector ana --reading 12.5
 reefly fire coverage
 reefly fire due
 reefly fire report
+reefly fleet vehicle-create VAN-1 --kind van --registration ABC-123 --capacity-kg 800 --seats 3 --meter-value 50000 --insurance-expires-on 2027-01-01
+reefly fleet driver-create ANA --name "Ana Keeper" --licence-categories B,BE --licence-expires-on 2028-01-01
+reefly fleet check VAN-1 --checked-by ana
+reefly fleet trip-start VAN-1 --driver ANA --purpose feed-run
+reefly fleet due
+reefly fleet report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

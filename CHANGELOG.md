@@ -3,6 +3,24 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.92.0
+
+- Fleet (schema migration 83): `fleet vehicle-create` registers
+  vans, trucks, boats, forklifts, trailers and ATVs with capacity,
+  seats, meter (km or engine hours), expected consumption and
+  insurance/inspection expiries; drivers carry licence categories
+  and expiry. `fleet trip-start` refuses an unlicensed or expired
+  driver, expired vehicle documents, overloads and double-booking
+  of vehicle or driver; `trip-return` freezes distance and fuel
+  consumption per 100 units and flags consumption far above the
+  expected rate. Pre-use checks open defects per failed item and
+  ground the vehicle on safety items until rectified. Service,
+  repair, inspection and insurance events carry cost in cents and
+  reset service/document clocks; `fleet due`/`report` surface
+  services due, expiring documents and licences, trips still out
+  and cost per distance unit. Import/validate gained meter
+  arithmetic, grounding-pairing and capacity invariants.
+
 ## 0.91.0
 
 - Fire and life safety (schema migration 82): `fire asset-create`

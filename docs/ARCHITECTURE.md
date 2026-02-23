@@ -1004,3 +1004,13 @@ defects found; failures open severity-rated defects (critical
 means out of service until a verified re-inspection); impairments
 of detection or suppression need a named fire watch; and coverage
 reporting names exhibits missing basic in-service protection.
+
+## Fleet
+
+`fleet.py` manages vehicles and boats as roadworthiness plus
+authorisation. Trips require in-date insurance/inspection, a
+driver licensed for the vehicle kind, load within capacity and
+no double-booking; returns freeze distance and consumption and
+flag abnormal fuel use. Pre-use checks ground vehicles on safety
+items until rectified, and service/document events carry costs so
+cost per distance unit is computed, not guessed.
