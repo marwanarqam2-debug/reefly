@@ -795,4 +795,51 @@ CHECKS: tuple[tuple[str, str], ...] = (
            OR t.passengers > v.seats
         """,
     ),
+    (
+        "key issue pairing",
+        """
+        SELECT 'key ' || k.code || ' is ' || k.status
+            || ' but its open-issue state disagrees'
+        FROM key_copies k
+        WHERE (k.status = 'issued') != EXISTS (
+            SELECT 1 FROM key_issues i
+            WHERE i.key_code = k.code AND i.status = 'issued')
+        """,
+    ),
+    (
+        "key issue span by level",
+        """
+        SELECT 'issue ' || i.id || ' of ' || k.level || ' key '
+            || k.code || ' runs past its level ceiling'
+        FROM key_issues i
+        JOIN key_copies k ON k.code = i.key_code
+        WHERE julianday(i.due_on) - julianday(i.issued_on) >
+            CASE k.level WHEN 'change' THEN 90
+                         WHEN 'sub-master' THEN 30
+                         WHEN 'master' THEN 7
+                         ELSE 1 END
+        """,
+    ),
+    (
+        "rekey-required lock pairing",
+        """
+        SELECT 'lock ' || l.code || ' is ' || l.status
+            || ' but its open rekey job state disagrees'
+        FROM locks l
+        WHERE (l.status = 'rekey-required') != EXISTS (
+            SELECT 1 FROM rekey_jobs j
+            WHERE j.lock_code = l.code AND j.status = 'open')
+          AND l.status != 'decommissioned'
+        """,
+    ),
+    (
+        "key audit verdict arithmetic",
+        """
+        SELECT 'key audit ' || id || ' verdict ' || verdict
+            || ' does not match its findings'
+        FROM key_audits
+        WHERE (verdict = 'pass')
+              != (missing_keys = '' AND unexpected_keys = '')
+        """,
+    ),
 )

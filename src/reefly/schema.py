@@ -8407,4 +8407,132 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        84,
+        """
+        CREATE TABLE access_zones (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            sensitivity TEXT NOT NULL DEFAULT 'staff'
+                CHECK (sensitivity IN ('public', 'staff',
+                                       'restricted', 'critical')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            description TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE locks (
+            code TEXT PRIMARY KEY,
+            zone_code TEXT NOT NULL REFERENCES access_zones (code),
+            location TEXT NOT NULL,
+            kind TEXT NOT NULL DEFAULT 'mechanical'
+                CHECK (kind IN ('mechanical', 'electronic', 'padlock',
+                                'cabinet', 'safe')),
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'faulty',
+                                  'rekey-required', 'decommissioned')),
+            installed_on TEXT NOT NULL,
+            last_rekeyed_on TEXT NOT NULL,
+            rekey_interval_days INTEGER NOT NULL
+                CHECK (rekey_interval_days >= 30),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (last_rekeyed_on >= installed_on)
+        );
+        CREATE INDEX locks_zone_idx ON locks (zone_code, status);
+        CREATE TABLE key_copies (
+            code TEXT PRIMARY KEY,
+            level TEXT NOT NULL DEFAULT 'change'
+                CHECK (level IN ('change', 'sub-master', 'master',
+                                 'grand-master')),
+            lock_code TEXT REFERENCES locks (code),
+            zone_code TEXT REFERENCES access_zones (code),
+            serial TEXT NOT NULL DEFAULT '',
+            cabinet_location TEXT NOT NULL DEFAULT 'key cabinet',
+            status TEXT NOT NULL DEFAULT 'in-cabinet'
+                CHECK (status IN ('in-cabinet', 'issued', 'damaged',
+                                  'lost', 'destroyed')),
+            cut_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((level = 'change') = (lock_code IS NOT NULL)),
+            CHECK ((level != 'change') = (zone_code IS NOT NULL))
+        );
+        CREATE INDEX key_copies_lock_idx ON key_copies (lock_code, status);
+        CREATE TABLE key_issues (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            key_code TEXT NOT NULL REFERENCES key_copies (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            issued_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            returned_on TEXT,
+            status TEXT NOT NULL DEFAULT 'issued'
+                CHECK (status IN ('issued', 'returned', 'lost')),
+            purpose TEXT NOT NULL DEFAULT '',
+            condition_on_return TEXT
+                CHECK (condition_on_return IS NULL
+                       OR condition_on_return IN ('ok', 'damaged')),
+            issued_by TEXT NOT NULL,
+            returned_to TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= issued_on),
+            CHECK ((status = 'issued') = (returned_on IS NULL)),
+            CHECK (returned_on IS NULL OR returned_on >= issued_on)
+        );
+        CREATE UNIQUE INDEX key_issue_open_idx
+            ON key_issues (key_code) WHERE status = 'issued';
+        CREATE INDEX key_issues_keeper_idx
+            ON key_issues (keeper_code, status);
+        CREATE TABLE rekey_jobs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            lock_code TEXT NOT NULL REFERENCES locks (code),
+            reason TEXT NOT NULL
+                CHECK (reason IN ('lost-key', 'scheduled', 'damage',
+                                  'staff-departure', 'compromise')),
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            completed_on TEXT,
+            completed_by TEXT,
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= opened_on),
+            CHECK ((status = 'completed') = (completed_on IS NOT NULL)),
+            CHECK (completed_on IS NULL OR completed_on >= opened_on)
+        );
+        CREATE UNIQUE INDEX rekey_open_idx
+            ON rekey_jobs (lock_code) WHERE status = 'open';
+        CREATE TABLE key_audits (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT REFERENCES access_zones (code),
+            audited_on TEXT NOT NULL,
+            auditor TEXT NOT NULL,
+            expected_count INTEGER NOT NULL CHECK (expected_count >= 0),
+            found_count INTEGER NOT NULL CHECK (found_count >= 0),
+            missing_keys TEXT NOT NULL DEFAULT '',
+            unexpected_keys TEXT NOT NULL DEFAULT '',
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((verdict = 'pass')
+                   = (missing_keys = '' AND unexpected_keys = ''))
+        );
+        CREATE INDEX key_audits_zone_idx
+            ON key_audits (zone_code, audited_on);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
