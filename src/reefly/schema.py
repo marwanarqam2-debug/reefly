@@ -8535,4 +8535,95 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        85,
+        """
+        CREATE TABLE found_items (
+            code TEXT PRIMARY KEY,
+            category TEXT NOT NULL
+                CHECK (category IN ('electronics', 'documents',
+                                    'cards', 'cash', 'clothing',
+                                    'jewellery', 'keys', 'medication',
+                                    'perishable', 'other')),
+            description TEXT NOT NULL,
+            distinguishing_detail TEXT NOT NULL DEFAULT '',
+            found_on TEXT NOT NULL,
+            found_location TEXT NOT NULL DEFAULT '',
+            exhibit_code TEXT REFERENCES exhibits (code),
+            found_by TEXT NOT NULL DEFAULT '',
+            storage_location TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'stored'
+                CHECK (status IN ('stored', 'claimed', 'disposed',
+                                  'donated', 'returned-to-issuer',
+                                  'destroyed')),
+            retention_until TEXT NOT NULL,
+            estimated_value_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (estimated_value_cents >= 0),
+            valuable INTEGER NOT NULL DEFAULT 0
+                CHECK (valuable IN (0, 1)),
+            disposition TEXT
+                CHECK (disposition IS NULL OR disposition IN
+                       ('disposed', 'donated', 'returned-to-issuer',
+                        'destroyed')),
+            disposition_on TEXT,
+            disposition_witness TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (retention_until >= found_on),
+            CHECK ((disposition IS NULL) = (disposition_on IS NULL)),
+            CHECK (status = 'stored' OR status = 'claimed'
+                   OR status = disposition),
+            CHECK (category != 'cash'
+                   OR estimated_value_cents > 0)
+        );
+        CREATE INDEX found_items_status_idx
+            ON found_items (status, category, retention_until);
+        CREATE TABLE lost_reports (
+            code TEXT PRIMARY KEY,
+            category TEXT NOT NULL
+                CHECK (category IN ('electronics', 'documents',
+                                    'cards', 'cash', 'clothing',
+                                    'jewellery', 'keys', 'medication',
+                                    'perishable', 'other')),
+            description TEXT NOT NULL,
+            reporter_name TEXT NOT NULL,
+            contact TEXT NOT NULL DEFAULT '',
+            lost_on TEXT NOT NULL,
+            last_seen_location TEXT NOT NULL DEFAULT '',
+            exhibit_code TEXT REFERENCES exhibits (code),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'matched', 'closed',
+                                  'expired')),
+            matched_item_code TEXT REFERENCES found_items (code),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (status != 'matched'
+                   OR matched_item_code IS NOT NULL)
+        );
+        CREATE INDEX lost_reports_status_idx
+            ON lost_reports (status, category);
+        CREATE TABLE item_claims (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_code TEXT NOT NULL REFERENCES found_items (code),
+            claimant_name TEXT NOT NULL,
+            claimed_on TEXT NOT NULL,
+            proof_kind TEXT NOT NULL
+                CHECK (proof_kind IN ('detail', 'amount', 'id',
+                                      'locked')),
+            outcome TEXT NOT NULL
+                CHECK (outcome IN ('released', 'refused')),
+            approved_by TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX item_claims_idx
+            ON item_claims (item_code, outcome);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]

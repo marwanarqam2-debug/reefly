@@ -842,4 +842,54 @@ CHECKS: tuple[tuple[str, str], ...] = (
               != (missing_keys = '' AND unexpected_keys = '')
         """,
     ),
+    (
+        "claimed item pairing",
+        """
+        SELECT 'item ' || i.code || ' is ' || i.status
+            || ' but its released-claim state disagrees'
+        FROM found_items i
+        WHERE (i.status = 'claimed') != EXISTS (
+            SELECT 1 FROM item_claims c
+            WHERE c.item_code = i.code AND c.outcome = 'released')
+        """,
+    ),
+    (
+        "lost match category and dates",
+        """
+        SELECT 'report ' || r.code || ' matches item ' || i.code
+            || ' across category or time'
+        FROM lost_reports r
+        JOIN found_items i ON i.code = r.matched_item_code
+        WHERE r.status = 'matched'
+          AND (r.category != i.category OR i.found_on < r.lost_on)
+        """,
+    ),
+    (
+        "disposition retention and witness",
+        """
+        SELECT 'item ' || code || ' left custody early, unwitnessed'
+            || ' or by a forbidden route'
+        FROM found_items
+        WHERE disposition IS NOT NULL
+          AND ((category NOT IN ('perishable', 'medication')
+                AND disposition_on <= retention_until)
+               OR (valuable = 1 AND disposition_witness = '')
+               OR (category IN ('documents', 'cards')
+                   AND disposition NOT IN ('returned-to-issuer',
+                                           'destroyed'))
+               OR (category = 'medication'
+                   AND disposition != 'destroyed')
+               OR (category = 'cash' AND disposition != 'donated'))
+        """,
+    ),
+    (
+        "valuable item safe storage",
+        """
+        SELECT 'valuable item ' || code || ' is stored in '
+            || storage_location || ', not the safe'
+        FROM found_items
+        WHERE status = 'stored' AND valuable = 1
+          AND LOWER(storage_location) != 'safe'
+        """,
+    ),
 )
