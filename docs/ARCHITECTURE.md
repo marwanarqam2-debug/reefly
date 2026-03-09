@@ -1014,3 +1014,14 @@ no double-booking; returns freeze distance and consumption and
 flag abnormal fuel use. Pre-use checks ground vehicles on safety
 items until rectified, and service/document events carry costs so
 cost per distance unit is computed, not guessed.
+
+## Keys and access control
+
+`keys.py` treats a key as a controlled instrument. Locks sit in
+sensitivity-rated zones; issuing checks the keeper's role against
+both the zone and the key level, caps the issue span by level
+(grand-masters for a day) and the keys one keeper may hold. A lost
+key opens rekey jobs for every lock it opened in the same
+transaction and freezes those locks until the rekey completes and
+destroys the old copies. Cabinet audits compare the physical count
+with the register and name missing and unexpected keys.

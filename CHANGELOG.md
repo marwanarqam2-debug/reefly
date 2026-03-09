@@ -3,6 +3,24 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.93.0
+
+- Keys and access control (schema migration 84): `keys zone-create`
+  rates access zones public/staff/restricted/critical; locks sit in
+  zones and key copies are change, sub-master, master or
+  grand-master. `keys issue` refuses a keeper whose role does not
+  clear the zone or the key level, caps issue spans by level
+  (grand-masters go out for a day) and keys per keeper, and overdue
+  issues surface by name. Reporting a key lost opens rekey jobs for
+  every lock it opened and marks them rekey-required -- no key for
+  such a lock may be issued or cut, a lost-key rekey cannot be
+  cancelled, and completing one destroys the old cabinet copies.
+  Cabinet audits name missing and unexpected keys; `keys due`/
+  `report` surface overdue issues, open rekeys, locks past their
+  rekey interval and restricted zones overdue an audit.
+  Import/validate gained issue-pairing, span, rekey-pairing and
+  audit-verdict invariants.
+
 ## 0.92.0
 
 - Fleet (schema migration 83): `fleet vehicle-create` registers

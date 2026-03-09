@@ -171,6 +171,12 @@ reefly fleet check VAN-1 --checked-by ana
 reefly fleet trip-start VAN-1 --driver ANA --purpose feed-run
 reefly fleet due
 reefly fleet report
+reefly keys zone-create PLANT --name "Life-support plant" --sensitivity restricted --exhibit REEF
+reefly keys lock-create PLANT-DOOR --zone PLANT --location "plant room door"
+reefly keys key-create K-PLANT-1 --lock PLANT-DOOR --serial SN-1
+reefly keys issue K-PLANT-1 --keeper ANA --due-on 2026-02-01
+reefly keys due
+reefly keys report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
