@@ -8626,4 +8626,131 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        86,
+        """
+        CREATE TABLE water_outlets (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('tap', 'shower', 'hose-bib',
+                                'drinking-fountain', 'eyewash',
+                                'toilet-cistern', 'expansion-vessel',
+                                'calorifier')),
+            supply TEXT NOT NULL
+                CHECK (supply IN ('hot', 'cold', 'mixed')),
+            location TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            sentinel INTEGER NOT NULL DEFAULT 0
+                CHECK (sentinel IN (0, 1)),
+            flush_interval_days INTEGER NOT NULL DEFAULT 7
+                CHECK (flush_interval_days >= 1),
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'out-of-use',
+                                  'decommissioned')),
+            installed_on TEXT NOT NULL,
+            last_flushed_on TEXT NOT NULL,
+            status_since_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (last_flushed_on >= installed_on)
+        );
+        CREATE INDEX water_outlets_status_idx
+            ON water_outlets (status, sentinel);
+        CREATE TABLE outlet_flushes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outlet_code TEXT NOT NULL REFERENCES water_outlets (code),
+            flushed_on TEXT NOT NULL,
+            flushed_by TEXT NOT NULL,
+            duration_minutes REAL NOT NULL
+                CHECK (duration_minutes > 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX outlet_flushes_idx
+            ON outlet_flushes (outlet_code, flushed_on);
+        CREATE TABLE outlet_temp_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outlet_code TEXT NOT NULL REFERENCES water_outlets (code),
+            checked_on TEXT NOT NULL,
+            checked_by TEXT NOT NULL,
+            temp_c REAL NOT NULL,
+            seconds_to_temp INTEGER NOT NULL DEFAULT 0
+                CHECK (seconds_to_temp >= 0),
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX outlet_temp_checks_idx
+            ON outlet_temp_checks (outlet_code, checked_on);
+        CREATE TABLE outlet_samples (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outlet_code TEXT NOT NULL REFERENCES water_outlets (code),
+            sampled_on TEXT NOT NULL,
+            sampled_by TEXT NOT NULL DEFAULT '',
+            lab_reference TEXT NOT NULL DEFAULT '',
+            legionella_cfu INTEGER NOT NULL
+                CHECK (legionella_cfu >= 0),
+            verdict TEXT NOT NULL
+                CHECK (verdict IN ('pass', 'monitor', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX outlet_samples_idx
+            ON outlet_samples (outlet_code, sampled_on);
+        CREATE TABLE hygiene_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            outlet_code TEXT NOT NULL REFERENCES water_outlets (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('flush', 'descale', 'disinfect',
+                                'replace-valve', 'resample',
+                                'investigate', 'remove-outlet')),
+            severity TEXT NOT NULL
+                CHECK (severity IN ('low', 'medium', 'high',
+                                    'critical')),
+            reason TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            completed_on TEXT,
+            completed_by TEXT,
+            evidence TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= opened_on),
+            CHECK ((status = 'completed')
+                   = (completed_on IS NOT NULL)),
+            CHECK (completed_on IS NULL
+                   OR completed_on >= opened_on)
+        );
+        CREATE INDEX hygiene_actions_idx
+            ON hygiene_actions (outlet_code, status, due_on);
+        CREATE TABLE hygiene_assessments (
+            code TEXT PRIMARY KEY,
+            area TEXT NOT NULL,
+            exhibit_code TEXT REFERENCES exhibits (code),
+            assessor TEXT NOT NULL,
+            risk_rating TEXT NOT NULL
+                CHECK (risk_rating IN ('low', 'medium', 'high')),
+            assessed_on TEXT NOT NULL,
+            next_review_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'current'
+                CHECK (status IN ('current', 'superseded')),
+            findings TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (next_review_on > assessed_on)
+        );
+        CREATE UNIQUE INDEX hygiene_assessment_current_idx
+            ON hygiene_assessments (area) WHERE status = 'current';
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]

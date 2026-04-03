@@ -892,4 +892,65 @@ CHECKS: tuple[tuple[str, str], ...] = (
           AND LOWER(storage_location) != 'safe'
         """,
     ),
+    (
+        "outlet temperature verdict arithmetic",
+        """
+        SELECT 'temp check ' || c.id || ' on ' || o.supply
+            || ' outlet ' || o.code || ' verdict ' || c.verdict
+            || ' does not match its reading'
+        FROM outlet_temp_checks c
+        JOIN water_outlets o ON o.code = c.outlet_code
+        WHERE c.verdict != CASE
+            WHEN (o.supply = 'hot' AND c.temp_c >= 50.0
+                  AND c.seconds_to_temp <= 60)
+              OR (o.supply = 'cold' AND c.temp_c <= 20.0
+                  AND c.seconds_to_temp <= 120)
+              OR (o.supply = 'mixed'
+                  AND c.temp_c BETWEEN 38.0 AND 43.0)
+            THEN 'pass' ELSE 'fail' END
+        """,
+    ),
+    (
+        "legionella verdict arithmetic",
+        """
+        SELECT 'sample ' || id || ' verdict ' || verdict
+            || ' does not match ' || legionella_cfu || ' CFU/L'
+        FROM outlet_samples
+        WHERE verdict != CASE
+            WHEN legionella_cfu >= 1000 THEN 'fail'
+            WHEN legionella_cfu >= 100 THEN 'monitor'
+            ELSE 'pass' END
+        """,
+    ),
+    (
+        "disinfection clearance evidence",
+        """
+        SELECT 'disinfect action ' || a.id || ' on ' || a.outlet_code
+            || ' completed without a clear later sample'
+        FROM hygiene_actions a
+        WHERE a.kind = 'disinfect' AND a.status = 'completed'
+          AND NOT EXISTS (
+            SELECT 1 FROM outlet_samples s
+            WHERE s.outlet_code = a.outlet_code
+              AND s.sampled_on > a.opened_on
+              AND s.legionella_cfu < 100)
+        """,
+    ),
+    (
+        "hygiene assessment review span",
+        """
+        SELECT 'assessment ' || code || ' review date does not'
+            || ' follow its ' || risk_rating || ' rating'
+        FROM hygiene_assessments
+        WHERE julianday(next_review_on) - julianday(assessed_on)
+              NOT BETWEEN CASE risk_rating
+                              WHEN 'high' THEN 150
+                              WHEN 'medium' THEN 330
+                              ELSE 690 END
+                          AND CASE risk_rating
+                              WHEN 'high' THEN 200
+                              WHEN 'medium' THEN 400
+                              ELSE 760 END
+        """,
+    ),
 )
