@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.94.0
+
+- Lost property (schema migration 85): `lost-property found` logs a
+  found item with a public description and a withheld
+  distinguishing detail; retention runs by category (perishables a
+  day, medication a week, clothing/keys/documents a month, cash
+  and electronics ninety days, jewellery six months) and valuables
+  must be stored in the safe. Lost reports are matched by a scored
+  suggestion (category, shared description words, exhibit, date
+  proximity) and linking refuses cross-category or found-before-lost
+  matches. Release needs proof -- the withheld detail, the exact
+  cash amount, or ID for documents -- refused claims are recorded
+  and three refusals lock the item behind senior approval.
+  Disposition waits out retention and follows the category:
+  documents/cards return to issuer or are destroyed, medication is
+  destroyed, cash is donated with a witness. `due`/`report` surface
+  expired retention, locked items, stale reports and the reunited
+  rate. Import/validate gained claim-pairing, match, disposition
+  and safe-storage invariants.
+
 ## 0.93.0
 
 - Keys and access control (schema migration 84): `keys zone-create`

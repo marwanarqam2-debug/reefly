@@ -1025,3 +1025,14 @@ key opens rekey jobs for every lock it opened in the same
 transaction and freezes those locks until the rekey completes and
 destroys the old copies. Cabinet audits compare the physical count
 with the register and name missing and unexpected keys.
+
+## Lost property
+
+`lostfound.py` is custody plus fraud control. Found items carry a
+withheld distinguishing detail and a category retention clock;
+valuables live in the safe. Lost reports get scored match
+suggestions and link only to same-category items found after the
+loss. Release requires proof (the detail, the exact cash amount,
+or ID), refusals are recorded, and repeated refusals lock the
+item behind senior approval. Disposition after retention follows
+the category, with a witness for anything valuable.

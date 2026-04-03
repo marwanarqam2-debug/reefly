@@ -177,6 +177,12 @@ reefly keys key-create K-PLANT-1 --lock PLANT-DOOR --serial SN-1
 reefly keys issue K-PLANT-1 --keeper ANA --due-on 2026-02-01
 reefly keys due
 reefly keys report
+reefly lost-property found LP-1 --category electronics --description "smartphone with cracked screen" --detail "red panda lock screen" --storage safe --value 300.00
+reefly lost-property lost LR-1 --category electronics --description "smartphone cracked screen" --reporter "Sam Visitor"
+reefly lost-property matches LR-1
+reefly lost-property claim LP-1 --claimant "Sam Visitor" --detail "red panda lock screen"
+reefly lost-property due
+reefly lost-property report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
