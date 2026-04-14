@@ -69,6 +69,7 @@ from reefly.cli import (
     uv,
     visitors,
     watercare,
+    waterhygiene,
 )
 from reefly.cli._common import Result
 from reefly.errors import ReeflyError
@@ -92,6 +93,7 @@ _AREAS = (
     fleet,
     keys,
     lostfound,
+    waterhygiene,
     visitors,
     breeding_people,
     giving,
