@@ -11,7 +11,13 @@ from __future__ import annotations
 
 import sqlite3
 
-from reefly.ops import checks_care, checks_core, checks_facility, checks_venue
+from reefly.ops import (
+    checks_care,
+    checks_core,
+    checks_facility,
+    checks_venue,
+    checks_visitor,
+)
 from reefly.store import Store
 
 _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
@@ -19,6 +25,7 @@ _DOMAIN_CHECKS: tuple[tuple[str, str], ...] = (
     + checks_facility.CHECKS
     + checks_venue.CHECKS
     + checks_care.CHECKS
+    + checks_visitor.CHECKS
 )
 
 

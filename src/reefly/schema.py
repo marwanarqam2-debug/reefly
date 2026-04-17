@@ -8753,4 +8753,167 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        87,
+        """
+        CREATE TABLE kitchen_units (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('fridge', 'freezer', 'hot-hold',
+                                'cold-display', 'dry-store')),
+            location TEXT NOT NULL,
+            check_interval_days INTEGER NOT NULL DEFAULT 1
+                CHECK (check_interval_days >= 1),
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'out-of-service',
+                                  'decommissioned')),
+            installed_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE kitchen_temp_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES kitchen_units (code),
+            logged_on TEXT NOT NULL,
+            logged_by TEXT NOT NULL,
+            temp_c REAL NOT NULL,
+            verdict TEXT NOT NULL CHECK (verdict IN ('pass', 'fail')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX kitchen_temp_logs_idx
+            ON kitchen_temp_logs (unit_code, logged_on);
+        CREATE TABLE catering_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            unit_code TEXT NOT NULL REFERENCES kitchen_units (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('temp-excursion', 'repair',
+                                'discard-stock', 'retrain')),
+            severity TEXT NOT NULL
+                CHECK (severity IN ('low', 'medium', 'high',
+                                    'critical')),
+            reason TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            completed_on TEXT,
+            completed_by TEXT,
+            evidence TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_on >= opened_on),
+            CHECK ((status = 'completed')
+                   = (completed_on IS NOT NULL)),
+            CHECK (completed_on IS NULL
+                   OR completed_on >= opened_on)
+        );
+        CREATE INDEX catering_actions_idx
+            ON catering_actions (unit_code, status, due_on);
+        CREATE TABLE menu_items (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('main', 'side', 'dessert',
+                                    'drink', 'kids', 'snack')),
+            price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+            allergens TEXT NOT NULL DEFAULT '',
+            free_from TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE menu_ingredients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            menu_code TEXT NOT NULL REFERENCES menu_items (code),
+            ingredient TEXT NOT NULL,
+            allergens TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            UNIQUE (menu_code, ingredient)
+        );
+        CREATE INDEX menu_ingredients_idx
+            ON menu_ingredients (menu_code);
+        CREATE TABLE food_batches (
+            code TEXT PRIMARY KEY,
+            product TEXT NOT NULL,
+            menu_code TEXT REFERENCES menu_items (code),
+            unit_code TEXT REFERENCES kitchen_units (code),
+            prepared_on TEXT NOT NULL,
+            use_by_on TEXT NOT NULL,
+            portions INTEGER NOT NULL CHECK (portions > 0),
+            remaining_portions INTEGER NOT NULL
+                CHECK (remaining_portions >= 0),
+            unit_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (unit_cost_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'in-stock'
+                CHECK (status IN ('in-stock', 'exhausted',
+                                  'discarded')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (use_by_on >= prepared_on),
+            CHECK (remaining_portions <= portions),
+            CHECK ((remaining_portions = 0)
+                   = (status != 'in-stock'))
+        );
+        CREATE INDEX food_batches_idx
+            ON food_batches (status, use_by_on);
+        CREATE TABLE food_batch_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_code TEXT NOT NULL REFERENCES food_batches (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('serve', 'waste', 'discard')),
+            portions INTEGER NOT NULL CHECK (portions > 0),
+            event_on TEXT NOT NULL,
+            event_by TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            value_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (value_cents >= 0),
+            created_at TEXT NOT NULL,
+            CHECK (kind = 'serve' OR reason != '')
+        );
+        CREATE INDEX food_batch_events_idx
+            ON food_batch_events (batch_code, event_on);
+        CREATE TABLE cleaning_schedules (
+            code TEXT PRIMARY KEY,
+            area TEXT NOT NULL,
+            task TEXT NOT NULL,
+            frequency_days INTEGER NOT NULL
+                CHECK (frequency_days >= 1),
+            responsible TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'retired')),
+            starts_on TEXT NOT NULL,
+            last_done_on TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (last_done_on IS NULL
+                   OR last_done_on >= starts_on)
+        );
+        CREATE TABLE cleaning_signoffs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            schedule_code TEXT NOT NULL
+                REFERENCES cleaning_schedules (code),
+            done_on TEXT NOT NULL,
+            done_by TEXT NOT NULL,
+            verified_by TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (verified_by = ''
+                   OR LOWER(verified_by) != LOWER(done_by))
+        );
+        CREATE INDEX cleaning_signoffs_idx
+            ON cleaning_signoffs (schedule_code, done_on);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
