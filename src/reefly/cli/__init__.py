@@ -27,6 +27,7 @@ from reefly.cli import (
     biosecurity_transport,
     breeding_people,
     care,
+    catering,
     census_coral,
     coldchain_acoustics,
     collection,
@@ -125,6 +126,7 @@ _AREAS = (
     accessibility,
     stocking,
     structure,
+    catering,
     ops,
 )
 
