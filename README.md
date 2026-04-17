@@ -183,6 +183,12 @@ reefly lost-property matches LR-1
 reefly lost-property claim LP-1 --claimant "Sam Visitor" --detail "red panda lock screen"
 reefly lost-property due
 reefly lost-property report
+reefly hygiene outlet-create TAP-1 --kind tap --supply hot --location "keeper kitchen" --exhibit REEF --sentinel
+reefly hygiene flush TAP-1 --flushed-by ana --duration-minutes 3
+reefly hygiene temp-check TAP-1 --checked-by ana --temp-c 56 --seconds-to-temp 30
+reefly hygiene sample TAP-1 --legionella-cfu 20 --lab-reference LAB-1
+reefly hygiene due
+reefly hygiene report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

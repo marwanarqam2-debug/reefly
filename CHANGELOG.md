@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.95.0
+
+- Building water hygiene (schema migration 86): `hygiene
+  outlet-create` registers taps, showers, hose bibs, drinking
+  fountains and eyewash stations by supply (hot/cold/mixed),
+  sentinel flag and flush interval. Flushing runs on a clock and
+  out-of-use outlets stagnating past thirty days surface instead of
+  being forgotten. Temperature checks are judged against bands
+  (hot 50 C within a minute, cold at most 20 C within two, mixed
+  38-43 C anti-scald) and a failure opens a remedial action.
+  Legionella samples carry action levels: 100-999 CFU/L opens a
+  resample and investigation, 1000+ opens disinfection, 10000+
+  takes the outlet out of use until a passing resample, and a
+  disinfection closes only on a later sample under 100 CFU/L.
+  Risk assessments expire by rating (high six months, medium a
+  year, low two) and supersede per area. `hygiene due`/`report`
+  surface flush, temperature, sample and review overdues with
+  compliance percentages. Import/validate gained verdict-arithmetic,
+  clearance-evidence and review-span invariants.
+
 ## 0.94.0
 
 - Lost property (schema migration 85): `lost-property found` logs a

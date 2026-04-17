@@ -1036,3 +1036,13 @@ loss. Release requires proof (the detail, the exact cash amount,
 or ID), refusals are recorded, and repeated refusals lock the
 item behind senior approval. Disposition after retention follows
 the category, with a witness for anything valuable.
+
+## Building water hygiene
+
+`waterhygiene.py` covers the water in the building's pipes, not the
+tanks: outlets flushed on a clock, temperature checks judged
+against hot/cold/mixed bands, and Legionella samples with monitor,
+fail and shutdown action levels. Failures open remedial actions in
+the same transaction, a shutdown outlet returns only on a passing
+resample, and disinfection closes on clearance-sample evidence.
+Risk assessments expire by rating and supersede per area.
