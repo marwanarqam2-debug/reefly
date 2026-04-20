@@ -94,4 +94,80 @@ CHECKS: tuple[tuple[str, str], ...] = (
             WHERE schedule_code = s.code), '')
         """,
     ),
+    (
+        "parking bay kind against session",
+        """
+        SELECT 'session ' || s.id || ' (' || s.registration
+            || ') breaks the rules of ' || b.kind || ' bay '
+            || b.code
+        FROM parking_sessions s
+        JOIN parking_bays b ON b.code = s.bay_code
+        WHERE (b.kind = 'accessible' AND s.blue_badge = 0)
+           OR (b.kind = 'coach' AND s.vehicle_kind != 'coach')
+           OR (s.vehicle_kind = 'coach' AND b.kind != 'coach')
+           OR (b.kind = 'staff' AND s.permit_code IS NULL)
+        """,
+    ),
+    (
+        "parking overstay arithmetic",
+        """
+        SELECT 'session ' || s.id || ' overstay '
+            || s.overstay_minutes || ' min / charge '
+            || s.charge_cents || 'c does not follow from its stay'
+        FROM parking_sessions s
+        JOIN parking_bays b ON b.code = s.bay_code
+        JOIN carpark_zones z ON z.code = b.zone_code
+        WHERE s.status = 'departed'
+          AND (s.overstay_minutes != MAX(0,
+                CAST((julianday(s.departed_on)
+                      - julianday(s.parked_on)) * 1440 AS INTEGER)
+                + s.departed_minutes - s.parked_minutes
+                - s.allowed_minutes)
+               OR s.charge_cents != CASE
+                    WHEN s.overstay_minutes = 0
+                      OR z.overstay_cents_per_hour = 0 THEN 0
+                    ELSE ((s.overstay_minutes + 59) / 60)
+                         * z.overstay_cents_per_hour END)
+        """,
+    ),
+    (
+        "ev charging bay and cost arithmetic",
+        """
+        SELECT 'charging ' || c.id || ' is not on an EV bay or its'
+            || ' cost does not follow from its energy'
+        FROM ev_charging_sessions c
+        JOIN parking_bays b ON b.code = c.bay_code
+        JOIN carpark_zones z ON z.code = b.zone_code
+        WHERE b.kind != 'ev'
+           OR (c.status = 'finished'
+               AND ABS(c.cost_cents
+                       - ROUND(c.kwh * z.ev_cents_per_kwh)) > 1)
+        """,
+    ),
+    (
+        "coach booking daily capacity",
+        """
+        SELECT 'coach bookings on ' || visit_on || ' exceed the '
+            || 'coach bays in service'
+        FROM coach_bookings
+        WHERE status IN ('booked', 'arrived')
+        GROUP BY visit_on
+        HAVING COUNT(*) > (
+            SELECT COUNT(*) FROM parking_bays
+            WHERE kind = 'coach' AND status = 'in-service')
+        """,
+    ),
+    (
+        "parking permit overlap",
+        """
+        SELECT 'permits ' || a.code || ' and ' || b.code
+            || ' overlap for ' || a.registration
+        FROM parking_permits a
+        JOIN parking_permits b
+          ON b.registration = a.registration AND b.code > a.code
+        WHERE a.status = 'active' AND b.status = 'active'
+          AND a.issued_on <= b.expires_on
+          AND b.issued_on <= a.expires_on
+        """,
+    ),
 )

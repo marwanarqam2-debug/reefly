@@ -8916,4 +8916,176 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        88,
+        """
+        CREATE TABLE carpark_zones (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('main', 'overflow', 'staff',
+                                'coach', 'drop-off')),
+            max_stay_minutes INTEGER NOT NULL
+                CHECK (max_stay_minutes >= 15),
+            overstay_cents_per_hour INTEGER NOT NULL DEFAULT 0
+                CHECK (overstay_cents_per_hour >= 0),
+            ev_cents_per_kwh INTEGER NOT NULL DEFAULT 0
+                CHECK (ev_cents_per_kwh >= 0),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE parking_bays (
+            code TEXT PRIMARY KEY,
+            zone_code TEXT NOT NULL REFERENCES carpark_zones (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('standard', 'accessible', 'ev',
+                                'coach', 'staff')),
+            charger_kw REAL CHECK (charger_kw IS NULL
+                                   OR charger_kw > 0),
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'out-of-service')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((kind = 'ev') = (charger_kw IS NOT NULL))
+        );
+        CREATE INDEX parking_bays_idx
+            ON parking_bays (zone_code, kind, status);
+        CREATE TABLE parking_permits (
+            code TEXT PRIMARY KEY,
+            holder TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('staff', 'annual', 'volunteer',
+                                'contractor')),
+            registration TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (fee_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'revoked')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (expires_on >= issued_on),
+            CHECK (kind != 'staff' OR fee_cents = 0)
+        );
+        CREATE INDEX parking_permits_idx
+            ON parking_permits (registration, status, expires_on);
+        CREATE TABLE parking_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bay_code TEXT NOT NULL REFERENCES parking_bays (code),
+            registration TEXT NOT NULL,
+            vehicle_kind TEXT NOT NULL DEFAULT 'car'
+                CHECK (vehicle_kind IN ('car', 'coach',
+                                        'motorcycle', 'van')),
+            blue_badge INTEGER NOT NULL DEFAULT 0
+                CHECK (blue_badge IN (0, 1)),
+            permit_code TEXT REFERENCES parking_permits (code),
+            parked_on TEXT NOT NULL,
+            parked_minutes INTEGER NOT NULL
+                CHECK (parked_minutes BETWEEN 0 AND 1439),
+            departed_on TEXT,
+            departed_minutes INTEGER
+                CHECK (departed_minutes IS NULL
+                       OR departed_minutes BETWEEN 0 AND 1439),
+            allowed_minutes INTEGER NOT NULL
+                CHECK (allowed_minutes > 0),
+            overstay_minutes INTEGER NOT NULL DEFAULT 0
+                CHECK (overstay_minutes >= 0),
+            charge_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (charge_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'parked'
+                CHECK (status IN ('parked', 'departed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'parked') = (departed_on IS NULL)),
+            CHECK ((departed_on IS NULL)
+                   = (departed_minutes IS NULL))
+        );
+        CREATE UNIQUE INDEX parking_session_bay_open_idx
+            ON parking_sessions (bay_code) WHERE status = 'parked';
+        CREATE UNIQUE INDEX parking_session_vehicle_open_idx
+            ON parking_sessions (registration)
+            WHERE status = 'parked';
+        CREATE TABLE ev_charging_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL
+                REFERENCES parking_sessions (id),
+            bay_code TEXT NOT NULL REFERENCES parking_bays (code),
+            started_on TEXT NOT NULL,
+            started_minutes INTEGER NOT NULL
+                CHECK (started_minutes BETWEEN 0 AND 1439),
+            finished_on TEXT,
+            finished_minutes INTEGER
+                CHECK (finished_minutes IS NULL
+                       OR finished_minutes BETWEEN 0 AND 1439),
+            kwh REAL NOT NULL DEFAULT 0 CHECK (kwh >= 0),
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'charging'
+                CHECK (status IN ('charging', 'finished')),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'charging') = (finished_on IS NULL)),
+            CHECK (status = 'charging' OR kwh > 0)
+        );
+        CREATE UNIQUE INDEX ev_charging_open_idx
+            ON ev_charging_sessions (session_id)
+            WHERE status = 'charging';
+        CREATE TABLE coach_bookings (
+            code TEXT PRIMARY KEY,
+            operator TEXT NOT NULL,
+            visit_on TEXT NOT NULL,
+            arrival_minutes INTEGER NOT NULL
+                CHECK (arrival_minutes BETWEEN 0 AND 1439),
+            passengers INTEGER NOT NULL DEFAULT 0
+                CHECK (passengers >= 0),
+            contact TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'arrived', 'departed',
+                                  'no-show', 'cancelled')),
+            session_id INTEGER REFERENCES parking_sessions (id),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX coach_bookings_idx
+            ON coach_bookings (visit_on, status);
+        CREATE TABLE parking_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bay_code TEXT NOT NULL REFERENCES parking_bays (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('accessible-misuse', 'ev-blocking',
+                                'staff-bay-misuse', 'overstay',
+                                'other')),
+            registration TEXT NOT NULL,
+            observed_on TEXT NOT NULL,
+            observed_by TEXT NOT NULL DEFAULT '',
+            repeat_count INTEGER NOT NULL DEFAULT 1
+                CHECK (repeat_count >= 1),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'resolved')),
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'resolved')
+                   = (resolved_on IS NOT NULL)),
+            CHECK (resolved_on IS NULL
+                   OR resolved_on >= observed_on)
+        );
+        CREATE INDEX parking_incidents_idx
+            ON parking_incidents (registration, kind, status);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
