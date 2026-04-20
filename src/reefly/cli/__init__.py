@@ -50,6 +50,7 @@ from reefly.cli import (
     mortality,
     ops,
     ozone,
+    parking,
     partnerships,
     permits,
     pests_waste_lab,
@@ -127,6 +128,7 @@ _AREAS = (
     stocking,
     structure,
     catering,
+    parking,
     ops,
 )
 
