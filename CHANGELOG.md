@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.96.0
+
+- Catering and food safety (schema migration 87): `catering
+  unit-create` registers cafe fridges, freezers, hot-hold, cold
+  display and dry stores, each judged against its holding band
+  (fridge 0-5 C, freezer at most -18 C, hot-hold at least 63 C).
+  An out-of-band temperature log opens a corrective action that
+  closes only on a later in-band reading, and batches stored in a
+  unit with an open excursion cannot be served. Menu items carry
+  the fourteen-allergen matrix: ingredients whose allergens are
+  undeclared, or contradict a free-from claim, are refused, so the
+  published matrix cannot disagree with the recipe. Food batches
+  carry use-by dates and portion counts; expired batches are never
+  served, waste is recorded with reason and value, and remaining
+  portions always follow from serve/waste events. Cleaning
+  schedules recur per area/task with sign-off (a verifier must not
+  be the cleaner). `catering due`/`report` surface overdue checks,
+  expired batches and cleaning with compliance percentages.
+  Import/validate gained verdict-arithmetic, excursion-evidence,
+  allergen-matrix, portion-arithmetic and sign-off-clock
+  invariants (in the new `ops/checks_visitor.py`).
+
 ## 0.95.0
 
 - Building water hygiene (schema migration 86): `hygiene

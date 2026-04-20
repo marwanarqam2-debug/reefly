@@ -189,6 +189,14 @@ reefly hygiene temp-check TAP-1 --checked-by ana --temp-c 56 --seconds-to-temp 3
 reefly hygiene sample TAP-1 --legionella-cfu 20 --lab-reference LAB-1
 reefly hygiene due
 reefly hygiene report
+reefly catering unit-create FRIDGE-1 --kind fridge --location "cafe kitchen"
+reefly catering temp-log FRIDGE-1 --logged-by ana --temp-c 3.5
+reefly catering menu-create SOUP --name "Tomato soup" --category main --price 6.50 --allergens celery --free-from gluten,milk,nuts,peanuts
+reefly catering batch-create B-1 --product "Tomato soup" --portions 20 --use-by-on 2026-01-03 --menu SOUP --unit FRIDGE-1
+reefly catering batch-serve B-1 --portions 5 --served-by ana
+reefly catering cleaning-create CLEAN-1 --area "cafe kitchen" --task "degrease hood" --frequency-days 7
+reefly catering due
+reefly catering report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

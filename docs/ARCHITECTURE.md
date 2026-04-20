@@ -1046,3 +1046,15 @@ fail and shutdown action levels. Failures open remedial actions in
 the same transaction, a shutdown outlet returns only on a passing
 resample, and disinfection closes on clearance-sample evidence.
 Risk assessments expire by rating and supersede per area.
+
+## Catering and food safety
+
+`catering.py` is HACCP for the cafe: holding units judged against
+temperature bands, excursions that open corrective actions closing
+only on later in-band evidence, and batches that cannot be served
+from an excursion unit or past use-by. The allergen matrix is
+derived from ingredients -- undeclared or free-from-contradicting
+ingredients are refused -- and cleaning schedules sign off with an
+independent verifier. Its invariants live in
+`ops/checks_visitor.py`, keeping each checks module under the
+1,000-line guard.
