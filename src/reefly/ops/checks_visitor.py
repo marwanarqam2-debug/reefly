@@ -170,4 +170,80 @@ CHECKS: tuple[tuple[str, str], ...] = (
           AND b.issued_on <= a.expires_on
         """,
     ),
+    (
+        "locker rental settlement arithmetic",
+        """
+        SELECT 'rental ' || r.id || ' fee ' || r.fee_cents
+            || 'c / refund ' || r.refund_cents
+            || 'c does not settle its deposit'
+        FROM locker_rentals r
+        JOIN lockers l ON l.code = r.locker_code
+        JOIN locker_banks b ON b.code = l.bank_code
+        WHERE r.status = 'returned'
+          AND r.fee_cents != MIN(r.deposit_cents,
+                CASE WHEN CAST((julianday(r.returned_on)
+                                - julianday(r.rented_on)) * 1440
+                               AS INTEGER)
+                          + r.returned_minutes - r.rented_minutes
+                          <= 480 THEN 0
+                     ELSE ((CAST((julianday(r.returned_on)
+                                   - julianday(r.rented_on)) * 1440
+                                  AS INTEGER)
+                            + r.returned_minutes - r.rented_minutes
+                            - 480 + 59) / 60)
+                          * b.overdue_fee_cents_per_hour END
+                + CASE WHEN r.key_lost = 1 THEN 1500 ELSE 0 END)
+        """,
+    ),
+    (
+        "forced opening two staff and locker state",
+        """
+        SELECT 'contents ' || c.id || ' from locker '
+            || c.locker_code || ' was not a two-staff opening of'
+            || ' a forced-open rental'
+        FROM locker_contents c
+        JOIN locker_rentals r ON r.id = c.rental_id
+        WHERE LOWER(c.first_staff) = LOWER(c.second_staff)
+           OR r.status != 'forced-open'
+           OR r.locker_code != c.locker_code
+        """,
+    ),
+    (
+        "held contents keep locker out of service",
+        """
+        SELECT 'locker ' || l.code || ' is in service while'
+            || ' holding inventoried contents'
+        FROM lockers l
+        WHERE l.status = 'in-service'
+          AND EXISTS (SELECT 1 FROM locker_contents c
+                      WHERE c.locker_code = l.code
+                        AND c.status = 'held')
+        """,
+    ),
+    (
+        "contents and cloakroom retention spans",
+        """
+        SELECT 'contents ' || id || ' retention does not follow'
+            || ' its valuable flag'
+        FROM locker_contents
+        WHERE julianday(retention_until) - julianday(opened_on)
+              != CASE WHEN valuable = 1 THEN 90 ELSE 30 END
+        UNION ALL
+        SELECT 'cloakroom ticket ' || ticket
+            || ' retention is not thirty days'
+        FROM cloakroom_items
+        WHERE julianday(retention_until) - julianday(checked_on) != 30
+        """,
+    ),
+    (
+        "cloakroom lost-ticket release evidence",
+        """
+        SELECT 'cloakroom ticket ' || ticket
+            || ' released by ' || released_by
+            || ' with the same second staff member'
+        FROM cloakroom_items
+        WHERE second_staff IS NOT NULL
+          AND LOWER(second_staff) = LOWER(released_by)
+        """,
+    ),
 )

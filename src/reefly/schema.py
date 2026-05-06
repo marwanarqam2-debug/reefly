@@ -9088,4 +9088,134 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        89,
+        """
+        CREATE TABLE locker_banks (
+            code TEXT PRIMARY KEY,
+            location TEXT NOT NULL,
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents > 0),
+            overdue_fee_cents_per_hour INTEGER NOT NULL DEFAULT 0
+                CHECK (overdue_fee_cents_per_hour >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE lockers (
+            code TEXT PRIMARY KEY,
+            bank_code TEXT NOT NULL REFERENCES locker_banks (code),
+            size TEXT NOT NULL DEFAULT 'medium'
+                CHECK (size IN ('small', 'medium', 'large',
+                                'family')),
+            accessible INTEGER NOT NULL DEFAULT 0
+                CHECK (accessible IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'in-service'
+                CHECK (status IN ('in-service', 'out-of-service',
+                                  'decommissioned')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (accessible = 0 OR size != 'small')
+        );
+        CREATE INDEX lockers_idx ON lockers (bank_code, status);
+        CREATE TABLE locker_rentals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            locker_code TEXT NOT NULL REFERENCES lockers (code),
+            renter_name TEXT NOT NULL,
+            rented_on TEXT NOT NULL,
+            rented_minutes INTEGER NOT NULL
+                CHECK (rented_minutes BETWEEN 0 AND 1439),
+            returned_on TEXT,
+            returned_minutes INTEGER
+                CHECK (returned_minutes IS NULL
+                       OR returned_minutes BETWEEN 0 AND 1439),
+            deposit_cents INTEGER NOT NULL CHECK (deposit_cents > 0),
+            fee_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (fee_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            key_lost INTEGER NOT NULL DEFAULT 0
+                CHECK (key_lost IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'returned',
+                                  'forced-open', 'abandoned')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'active') = (returned_on IS NULL)),
+            CHECK (fee_cents <= deposit_cents),
+            CHECK (refund_cents <= deposit_cents - fee_cents),
+            CHECK (status != 'returned'
+                   OR refund_cents = deposit_cents - fee_cents)
+        );
+        CREATE UNIQUE INDEX locker_rental_open_idx
+            ON locker_rentals (locker_code) WHERE status = 'active';
+        CREATE TABLE locker_contents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            rental_id INTEGER NOT NULL
+                REFERENCES locker_rentals (id),
+            locker_code TEXT NOT NULL REFERENCES lockers (code),
+            description TEXT NOT NULL,
+            valuable INTEGER NOT NULL DEFAULT 0
+                CHECK (valuable IN (0, 1)),
+            first_staff TEXT NOT NULL,
+            second_staff TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            opened_on TEXT NOT NULL,
+            retention_until TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'held'
+                CHECK (status IN ('held', 'claimed', 'disposed')),
+            claimed_by TEXT,
+            claimed_on TEXT,
+            deposit_refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (deposit_refund_cents >= 0),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (LOWER(first_staff) != LOWER(second_staff)),
+            CHECK (retention_until > opened_on),
+            CHECK ((status = 'held') = (claimed_on IS NULL))
+        );
+        CREATE INDEX locker_contents_idx
+            ON locker_contents (status, retention_until);
+        CREATE TABLE cloakroom_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ticket TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('coat', 'buggy', 'bag', 'umbrella',
+                                'other')),
+            description TEXT NOT NULL,
+            owner_name TEXT NOT NULL DEFAULT '',
+            checked_on TEXT NOT NULL,
+            checked_minutes INTEGER NOT NULL
+                CHECK (checked_minutes BETWEEN 0 AND 1439),
+            status TEXT NOT NULL DEFAULT 'checked-in'
+                CHECK (status IN ('checked-in', 'collected',
+                                  'disposed')),
+            collected_on TEXT,
+            collected_minutes INTEGER
+                CHECK (collected_minutes IS NULL
+                       OR collected_minutes BETWEEN 0 AND 1439),
+            released_by TEXT,
+            second_staff TEXT,
+            retention_until TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'checked-in')
+                   = (collected_on IS NULL)),
+            CHECK (second_staff IS NULL
+                   OR LOWER(second_staff) != LOWER(released_by)),
+            CHECK (retention_until > checked_on)
+        );
+        CREATE UNIQUE INDEX cloakroom_ticket_open_idx
+            ON cloakroom_items (ticket)
+            WHERE status = 'checked-in';
+        CREATE INDEX cloakroom_idx
+            ON cloakroom_items (status, retention_until);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
