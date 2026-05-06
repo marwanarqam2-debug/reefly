@@ -197,6 +197,16 @@ reefly catering batch-serve B-1 --portions 5 --served-by ana
 reefly catering cleaning-create CLEAN-1 --area "cafe kitchen" --task "degrease hood" --frequency-days 7
 reefly catering due
 reefly catering report
+reefly parking zone-create MAIN --name "Main car park" --max-stay-minutes 240 --overstay-charge-per-hour 5.00 --ev-price-per-kwh 0.50
+reefly parking bay-create A-1 --zone MAIN
+reefly parking bay-create EV-1 --zone MAIN --kind ev --charger-kw 22
+reefly parking permit-create P-1 --holder "Ana Keeper" --kind staff --registration STAFF1 --expires-on 2026-12-31
+reefly parking park A-1 --registration ABC123 --parked-at 09:00
+reefly parking sessions --status parked
+reefly parking depart 1 --departed-at 14:30
+reefly parking coach-book CB-1 --operator "Seaside Tours" --visit-on 2026-01-06 --passengers 40
+reefly parking due
+reefly parking report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

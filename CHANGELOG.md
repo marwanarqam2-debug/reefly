@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.97.0
+
+- Parking and visitor arrival (schema migration 88): `parking
+  zone-create` registers car-park zones with a maximum stay,
+  overstay tariff and EV price; bays are standard, accessible, EV
+  (with charger rating), coach or staff. Parking sessions enforce
+  bay rules -- accessible bays need a blue badge, coach bays a
+  coach, staff bays a staff permit valid that day -- and one
+  vehicle/one bay occupancy. Allowed stay follows the zone clock,
+  with badge and permit extensions; departure freezes overstay
+  minutes and the per-started-hour charge in cents, and sessions
+  still overstaying surface in `parking due`. EV charging starts
+  only on an EV bay with a parked vehicle, cannot outlive the
+  session, and meters kWh priced at the zone tariff (energy beyond
+  what the charger could deliver is refused). Coach bookings
+  reserve against daily coach-bay capacity with arrival/no-show
+  states; staff/annual permits expire, cannot overlap per vehicle,
+  and surface before lapsing. Accessible/EV/staff-bay misuse is
+  recorded as incidents with repeat counts. Import/validate gained
+  bay-rule, overstay-arithmetic, EV-cost, coach-capacity and
+  permit-overlap invariants.
+
 ## 0.96.0
 
 - Catering and food safety (schema migration 87): `catering

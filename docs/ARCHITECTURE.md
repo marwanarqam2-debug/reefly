@@ -1058,3 +1058,13 @@ ingredients are refused -- and cleaning schedules sign off with an
 independent verifier. Its invariants live in
 `ops/checks_visitor.py`, keeping each checks module under the
 1,000-line guard.
+
+## Parking and visitor arrival
+
+`parking.py` treats arrival as rules, not spaces: zones carry the
+stay clock and tariffs, bays carry kinds that sessions must satisfy
+(badge, coach, staff permit), and overstay is frozen arithmetic at
+departure. EV charging is bound to the bay and the parking session
+and metered in kWh; coach bookings reserve against daily coach-bay
+capacity; permits expire and cannot overlap per vehicle. Misuse is
+an incident with a repeat count, not a shrug.
