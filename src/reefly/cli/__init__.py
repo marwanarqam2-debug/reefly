@@ -46,6 +46,7 @@ from reefly.cli import (
     insurance,
     keys,
     lighting_welfare,
+    lockers,
     lostfound,
     mortality,
     ops,
@@ -129,6 +130,7 @@ _AREAS = (
     structure,
     catering,
     parking,
+    lockers,
     ops,
 )
 
