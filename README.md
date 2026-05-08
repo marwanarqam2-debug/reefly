@@ -207,6 +207,15 @@ reefly parking depart 1 --departed-at 14:30
 reefly parking coach-book CB-1 --operator "Seaside Tours" --visit-on 2026-01-06 --passengers 40
 reefly parking due
 reefly parking report
+reefly lockers bank-create MAIN --location "entrance hall" --deposit 10.00 --overdue-fee-per-hour 2.00
+reefly lockers locker-create L-1 --bank MAIN
+reefly lockers rent L-1 --renter "Sam Visitor" --rented-at 10:00
+reefly lockers rentals --status active
+reefly lockers return 1 --returned-at 16:00
+reefly lockers cloakroom-in T-101 --kind buggy --description "blue folding buggy"
+reefly lockers cloakroom-collect T-101 --released-by ana
+reefly lockers due
+reefly lockers report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

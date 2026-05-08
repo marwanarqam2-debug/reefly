@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.98.0
+
+- Lockers and cloakroom (schema migration 89): `lockers
+  bank-create` registers locker banks with a deposit and overdue
+  tariff; lockers have sizes and an accessible flag. Rentals take
+  the deposit in cents and run an included eight-hour period, then
+  an overdue fee per started hour capped at the deposit; return
+  settles fee against deposit and refunds the rest, and a lost key
+  forfeits the lock-replacement charge and takes the locker out of
+  service. Forced opening requires two distinct staff actors and a
+  reason (the same actor twice is refused), inventories the
+  contents, holds the deposit against them and keeps the locker
+  out of service until they are claimed (description match,
+  deposit balance refunded) or disposed of after retention (thirty
+  days, ninety for valuables). Cloakroom coats, buggies and bags
+  check in against numbered tickets; collection needs the ticket,
+  a lost ticket needs a description match and a second staff
+  member, and uncollected items age into the same retention rules.
+  `lockers due`/`report` surface overdue rentals, held contents
+  and cloakroom retention. Import/validate gained settlement
+  arithmetic, two-staff, held-contents, retention-span and
+  lost-ticket invariants.
+
 ## 0.97.0
 
 - Parking and visitor arrival (schema migration 88): `parking

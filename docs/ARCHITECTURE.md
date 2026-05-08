@@ -1068,3 +1068,13 @@ departure. EV charging is bound to the bay and the parking session
 and metered in kWh; coach bookings reserve against daily coach-bay
 capacity; permits expire and cannot overlap per vehicle. Misuse is
 an incident with a repeat count, not a shrug.
+
+## Lockers and cloakroom
+
+`lockers.py` is custody with a deposit clock: rentals settle
+overdue fees against the deposit (never beyond it), lost keys
+forfeit the lock charge, and forced opening is a two-person
+protocol with inventoried contents, a held deposit and retention
+before disposal. The cloakroom mirrors it with numbered tickets
+and a two-staff lost-ticket release. A locker holding inventoried
+contents cannot return to service.
