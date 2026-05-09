@@ -1,4 +1,4 @@
-"""Visitor-facing services: catering, parking, lockers.
+"""Visitor-facing services: catering, parking, lockers, touch pools.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -244,6 +244,78 @@ CHECKS: tuple[tuple[str, str], ...] = (
         FROM cloakroom_items
         WHERE second_staff IS NOT NULL
           AND LOWER(second_staff) = LOWER(released_by)
+        """,
+    ),
+    (
+        "touch session capacity, length and staffing",
+        """
+        SELECT 'session ' || s.id || ' breaks pool ' || p.code
+            || ' capacity, length or staffing rules'
+        FROM touch_sessions s
+        JOIN touch_pools p ON p.code = s.pool_code
+        WHERE s.status != 'cancelled'
+          AND (s.visitor_count > p.capacity
+               OR s.planned_end_minutes - s.start_minutes
+                  > p.max_session_minutes
+               OR s.staff_count * 15 < s.visitor_count)
+        """,
+    ),
+    (
+        "touch session overlap including rest buffer",
+        """
+        SELECT 'sessions ' || a.id || ' and ' || b.id
+            || ' overlap in pool ' || a.pool_code
+        FROM touch_sessions a
+        JOIN touch_sessions b
+          ON b.pool_code = a.pool_code AND b.id > a.id
+         AND b.session_on = a.session_on
+        JOIN touch_pools p ON p.code = a.pool_code
+        WHERE a.status IN ('scheduled', 'open')
+          AND b.status IN ('scheduled', 'open')
+          AND a.start_minutes < b.planned_end_minutes
+                                 + p.rest_minutes_between
+          AND b.start_minutes < a.planned_end_minutes
+                                 + p.rest_minutes_between
+        """,
+    ),
+    (
+        "touch pool stocked species are handleable",
+        """
+        SELECT 'species ' || ps.species_code || ' is '
+            || s.temperament || ' but stocked in ' || ps.pool_code
+        FROM touch_pool_species ps
+        JOIN species s ON s.code = ps.species_code
+        WHERE s.temperament IN ('aggressive', 'territorial')
+        """,
+    ),
+    (
+        "touch session opening evidence",
+        """
+        SELECT 'session ' || s.id || ' opened without fresh'
+            || ' in-band water evidence'
+        FROM touch_sessions s
+        WHERE s.status IN ('open', 'closed')
+          AND (s.water_checked_minutes IS NULL
+               OR s.start_minutes - s.water_checked_minutes
+                  NOT BETWEEN 0 AND 120
+               OR EXISTS (
+                    SELECT 1 FROM touch_pool_species ps
+                    JOIN species sp ON sp.code = ps.species_code
+                    WHERE ps.pool_code = s.pool_code
+                      AND (s.water_temp_c < sp.temp_min_c
+                           OR s.water_temp_c > sp.temp_max_c)))
+        """,
+    ),
+    (
+        "touch incident follow-up evidence",
+        """
+        SELECT 'incident ' || id || ' serious follow-up evidence'
+            || ' is incomplete'
+        FROM touch_incidents
+        WHERE (severity = 'serious' AND follow_up_required = 0)
+           OR (status = 'resolved' AND severity = 'serious'
+               AND LOWER(resolved_by) = LOWER(first_aid_by))
+           OR (status = 'resolved' AND resolved_on < reported_on)
         """,
     ),
 )

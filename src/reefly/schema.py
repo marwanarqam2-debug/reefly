@@ -9218,4 +9218,109 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        90,
+        """
+        CREATE TABLE touch_pools (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            exhibit_code TEXT NOT NULL REFERENCES exhibits (code),
+            capacity INTEGER NOT NULL CHECK (capacity BETWEEN 1 AND 60),
+            max_session_minutes INTEGER NOT NULL DEFAULT 45
+                CHECK (max_session_minutes BETWEEN 15 AND 120),
+            rest_minutes_between INTEGER NOT NULL DEFAULT 30
+                CHECK (rest_minutes_between BETWEEN 0 AND 240),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'maintenance')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX touch_pools_exhibit_idx
+            ON touch_pools (exhibit_code, status);
+        CREATE TABLE touch_pool_species (
+            pool_code TEXT NOT NULL REFERENCES touch_pools (code),
+            species_code TEXT NOT NULL REFERENCES species (code),
+            max_handling_minutes_per_day INTEGER NOT NULL DEFAULT 180
+                CHECK (max_handling_minutes_per_day BETWEEN 15 AND 720),
+            rest_days_per_week INTEGER NOT NULL DEFAULT 2
+                CHECK (rest_days_per_week BETWEEN 0 AND 6),
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (pool_code, species_code)
+        );
+        CREATE INDEX touch_pool_species_idx
+            ON touch_pool_species (species_code);
+        CREATE TABLE touch_sessions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            pool_code TEXT NOT NULL REFERENCES touch_pools (code),
+            session_on TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            planned_end_minutes INTEGER NOT NULL
+                CHECK (planned_end_minutes BETWEEN 1 AND 1439),
+            actual_end_minutes INTEGER
+                CHECK (actual_end_minutes IS NULL
+                       OR actual_end_minutes BETWEEN 1 AND 1439),
+            visitor_count INTEGER NOT NULL CHECK (visitor_count >= 1),
+            staff_count INTEGER NOT NULL CHECK (staff_count >= 1),
+            status TEXT NOT NULL DEFAULT 'scheduled'
+                CHECK (status IN ('scheduled', 'open', 'closed',
+                                  'cancelled')),
+            handwash_attested_by TEXT,
+            water_checked_minutes INTEGER
+                CHECK (water_checked_minutes IS NULL
+                       OR water_checked_minutes BETWEEN 0 AND 1439),
+            water_temp_c REAL,
+            cancel_reason TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (planned_end_minutes > start_minutes),
+            CHECK (actual_end_minutes IS NULL
+                   OR actual_end_minutes > start_minutes),
+            CHECK ((status IN ('open', 'closed'))
+                   = (handwash_attested_by IS NOT NULL)),
+            CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))
+        );
+        CREATE INDEX touch_sessions_pool_idx
+            ON touch_sessions (pool_code, session_on, start_minutes);
+        CREATE INDEX touch_sessions_status_idx
+            ON touch_sessions (status, session_on);
+        CREATE TABLE touch_incidents (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id INTEGER NOT NULL REFERENCES touch_sessions (id),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('bite', 'scratch', 'slip', 'allergic',
+                                'other')),
+            severity TEXT NOT NULL
+                CHECK (severity IN ('minor', 'moderate', 'serious')),
+            description TEXT NOT NULL,
+            first_aid_by TEXT NOT NULL,
+            reported_on TEXT NOT NULL,
+            reported_minutes INTEGER
+                CHECK (reported_minutes IS NULL
+                       OR reported_minutes BETWEEN 0 AND 1439),
+            follow_up_required INTEGER NOT NULL DEFAULT 0
+                CHECK (follow_up_required IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'resolved')),
+            resolved_by TEXT,
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (severity != 'serious' OR follow_up_required = 1),
+            CHECK ((status = 'resolved') = (resolved_on IS NOT NULL))
+        );
+        CREATE INDEX touch_incidents_session_idx
+            ON touch_incidents (session_id, status);
+        CREATE INDEX touch_incidents_open_idx
+            ON touch_incidents (status, follow_up_required, reported_on);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
