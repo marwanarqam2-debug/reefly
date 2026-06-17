@@ -1078,3 +1078,14 @@ protocol with inventoried contents, a held deposit and retention
 before disposal. The cloakroom mirrors it with numbered tickets
 and a two-staff lost-ticket release. A locker holding inventoried
 contents cannot return to service.
+
+## Touch pools
+
+`touchpools.py` governs the one place visitors put their hands in
+the water, from both sides: stocked species must be handleable
+(aggressive and territorial temperaments are refused) and carry a
+daily handling cap plus weekly rest days that scheduling enforces
+alongside capacity, the staff ratio and overlap-with-rest-buffer;
+opening needs hand-washing attestation and a fresh water check
+inside every resident's temperature band; incidents carry first
+aid and, when serious, follow-up by a second person.

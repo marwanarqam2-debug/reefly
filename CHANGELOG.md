@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 0.99.0
+
+- Touch pools (schema migration 90): `touchpool pool-create`
+  registers a supervised handling pool in an exhibit with a
+  capacity, a maximum session length and a rest buffer between
+  sessions. Only handleable species can be stocked -- aggressive
+  or territorial temperaments are refused -- and each stocked
+  species carries a daily handling cap in minutes plus whole rest
+  days per week. Scheduling checks capacity, the 1:15 staff ratio,
+  session length, overlap including the rest buffer, and every
+  stocked species' handling cap and rest days. Opening a session
+  needs a named hand-washing attestation and a fresh same-day
+  water check inside every stocked species' temperature band.
+  Incidents (bite, scratch, slip, allergic) log first aid against
+  the session; serious incidents always need follow-up resolved by
+  someone other than the first-aider, and open follow-ups age into
+  `touchpool due`. Import/validate gained capacity/staffing,
+  overlap, handleable-species, opening-evidence and follow-up
+  invariants.
+
 ## 0.98.0
 
 - Lockers and cloakroom (schema migration 89): `lockers

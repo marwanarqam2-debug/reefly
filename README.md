@@ -216,6 +216,13 @@ reefly lockers cloakroom-in T-101 --kind buggy --description "blue folding buggy
 reefly lockers cloakroom-collect T-101 --released-by ana
 reefly lockers due
 reefly lockers report
+reefly touchpool pool-create TOUCH-1 --name "Rockpool Shore" --exhibit REEF --capacity 20
+reefly touchpool stock TOUCH-1 CLOWN --max-handling-minutes-per-day 180 --rest-days-per-week 2
+reefly touchpool schedule TOUCH-1 --session-on 2026-01-05 --start-at 10:00 --visitors 12 --staff 1
+reefly touchpool open 1 --handwash-attested-by ana --water-checked-at 09:30 --water-temp-c 25.0
+reefly touchpool close 1 --ended-at 10:30
+reefly touchpool due
+reefly touchpool report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
