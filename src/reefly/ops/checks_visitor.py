@@ -1,4 +1,5 @@
-"""Visitor-facing services: catering, parking, lockers, touch pools.
+"""Visitor-facing and dock services: catering, parking, lockers,
+touch pools, loading dock.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -316,6 +317,80 @@ CHECKS: tuple[tuple[str, str], ...] = (
            OR (status = 'resolved' AND severity = 'serious'
                AND LOWER(resolved_by) = LOWER(first_aid_by))
            OR (status = 'resolved' AND resolved_on < reported_on)
+        """,
+    ),
+    (
+        "dock booking door fit and cold chain",
+        """
+        SELECT 'booking ' || b.id || ' breaks door ' || d.code
+            || ' length or cold-chain rules'
+        FROM dock_bookings b
+        JOIN dock_doors d ON d.code = b.door_code
+        WHERE b.status != 'cancelled'
+          AND (b.vehicle_length_m > d.max_vehicle_length_m
+               OR (b.cargo_kind IN ('frozen', 'chilled')
+                   AND d.cold_chain = 0))
+        """,
+    ),
+    (
+        "dock door overlap and cargo segregation",
+        """
+        SELECT 'bookings ' || a.id || ' and ' || b.id
+            || ' overlap or break segregation'
+        FROM dock_bookings a
+        JOIN dock_bookings b
+          ON b.id > a.id AND b.booked_on = a.booked_on
+        WHERE a.status IN ('booked', 'arrived', 'unloading')
+          AND b.status IN ('booked', 'arrived', 'unloading')
+          AND a.start_minutes < b.planned_end_minutes
+          AND b.start_minutes < a.planned_end_minutes
+          AND (a.door_code = b.door_code
+               OR (a.cargo_kind = 'chemicals'
+                   AND b.cargo_kind IN ('frozen', 'chilled',
+                                        'live-animals'))
+               OR (b.cargo_kind = 'chemicals'
+                   AND a.cargo_kind IN ('frozen', 'chilled',
+                                        'live-animals')))
+        """,
+    ),
+    (
+        "dock inspection verdict and quantities",
+        """
+        SELECT 'inspection ' || i.id || ' verdict or quantities'
+            || ' do not add up'
+        FROM dock_inspections i
+        JOIN dock_bookings b ON b.id = i.booking_id
+        WHERE i.quantity_accepted
+              != i.quantity_received - i.quantity_rejected
+           OR (b.cargo_kind IN ('frozen', 'chilled', 'live-animals')
+               AND i.temp_c IS NULL)
+           OR i.verdict != CASE
+                WHEN b.cargo_kind = 'frozen'
+                    THEN CASE WHEN i.temp_c BETWEEN -40.0 AND -18.0
+                              THEN 'pass' ELSE 'fail' END
+                WHEN b.cargo_kind = 'chilled'
+                    THEN CASE WHEN i.temp_c BETWEEN 0.0 AND 5.0
+                              THEN 'pass' ELSE 'fail' END
+                WHEN b.cargo_kind = 'live-animals'
+                    THEN CASE WHEN i.temp_c BETWEEN 15.0 AND 25.0
+                              THEN 'pass' ELSE 'fail' END
+                ELSE i.verdict END
+           OR (i.verdict = 'fail' AND i.quantity_rejected = 0)
+        """,
+    ),
+    (
+        "dock completion evidence and overstay",
+        """
+        SELECT 'booking ' || b.id || ' completed without inspection'
+            || ' or with wrong overstay'
+        FROM dock_bookings b
+        WHERE b.status = 'completed'
+          AND ((b.cargo_kind IN ('frozen', 'chilled', 'live-animals')
+                AND NOT EXISTS (SELECT 1 FROM dock_inspections i
+                                WHERE i.booking_id = b.id))
+               OR b.overstay_minutes != MAX(0, b.departed_minutes
+                                              - b.planned_end_minutes)
+               OR b.departed_minutes <= b.arrived_minutes)
         """,
     ),
 )

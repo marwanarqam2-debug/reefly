@@ -9323,4 +9323,105 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        91,
+        """
+        CREATE TABLE dock_doors (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            max_vehicle_length_m REAL NOT NULL
+                CHECK (max_vehicle_length_m BETWEEN 3 AND 30),
+            cold_chain INTEGER NOT NULL DEFAULT 0
+                CHECK (cold_chain IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'closed', 'maintenance')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE dock_bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            door_code TEXT NOT NULL REFERENCES dock_doors (code),
+            supplier TEXT NOT NULL,
+            cargo_kind TEXT NOT NULL
+                CHECK (cargo_kind IN ('frozen', 'chilled', 'ambient',
+                                      'live-animals', 'chemicals',
+                                      'general')),
+            vehicle_registration TEXT NOT NULL,
+            vehicle_length_m REAL NOT NULL
+                CHECK (vehicle_length_m BETWEEN 2 AND 30),
+            booked_on TEXT NOT NULL,
+            start_minutes INTEGER NOT NULL
+                CHECK (start_minutes BETWEEN 0 AND 1439),
+            planned_end_minutes INTEGER NOT NULL
+                CHECK (planned_end_minutes BETWEEN 1 AND 1439),
+            arrived_minutes INTEGER
+                CHECK (arrived_minutes IS NULL
+                       OR arrived_minutes BETWEEN 0 AND 1439),
+            unloading_minutes INTEGER
+                CHECK (unloading_minutes IS NULL
+                       OR unloading_minutes BETWEEN 0 AND 1439),
+            departed_minutes INTEGER
+                CHECK (departed_minutes IS NULL
+                       OR departed_minutes BETWEEN 0 AND 1439),
+            overstay_minutes INTEGER
+                CHECK (overstay_minutes IS NULL
+                       OR overstay_minutes >= 0),
+            driver_name TEXT NOT NULL DEFAULT '',
+            seal_number TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'arrived', 'unloading',
+                                  'completed', 'cancelled',
+                                  'no-show')),
+            cancel_reason TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (planned_end_minutes > start_minutes),
+            CHECK (cargo_kind NOT IN ('live-animals', 'chemicals')
+                   OR seal_number != ''),
+            CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL)),
+            CHECK ((status IN ('arrived', 'unloading', 'completed'))
+                   = (arrived_minutes IS NOT NULL)),
+            CHECK ((status = 'completed')
+                   = (departed_minutes IS NOT NULL))
+        );
+        CREATE INDEX dock_bookings_door_idx
+            ON dock_bookings (door_code, booked_on, start_minutes);
+        CREATE INDEX dock_bookings_status_idx
+            ON dock_bookings (status, booked_on);
+        CREATE TABLE dock_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            booking_id INTEGER NOT NULL REFERENCES dock_bookings (id),
+            inspector TEXT NOT NULL,
+            temp_c REAL,
+            verdict TEXT CHECK (verdict IS NULL
+                                OR verdict IN ('pass', 'fail')),
+            quantity_expected INTEGER NOT NULL
+                CHECK (quantity_expected >= 0),
+            quantity_received INTEGER NOT NULL
+                CHECK (quantity_received >= 0),
+            quantity_damaged INTEGER NOT NULL DEFAULT 0
+                CHECK (quantity_damaged >= 0),
+            quantity_rejected INTEGER NOT NULL DEFAULT 0
+                CHECK (quantity_rejected >= 0),
+            quantity_accepted INTEGER NOT NULL
+                CHECK (quantity_accepted >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (quantity_damaged <= quantity_received),
+            CHECK (quantity_rejected <= quantity_received),
+            CHECK (quantity_accepted
+                   = quantity_received - quantity_rejected),
+            CHECK (verdict != 'fail' OR quantity_rejected > 0)
+        );
+        CREATE INDEX dock_inspections_booking_idx
+            ON dock_inspections (booking_id);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]
