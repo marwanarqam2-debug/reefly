@@ -34,6 +34,7 @@ from reefly.cli import (
     compliance,
     core,
     diveplan_enrichment,
+    dock,
     entry_emergency,
     experiences,
     feedback_media_hire,
@@ -133,6 +134,7 @@ _AREAS = (
     parking,
     lockers,
     touchpools,
+    dock,
     ops,
 )
 
