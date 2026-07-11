@@ -3,6 +3,26 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.0.0
+
+- Loading dock (schema migration 91): `dock door-create`
+  registers dock doors with a vehicle length limit and a
+  cold-chain flag. Delivery bookings check the vehicle fits the
+  door, frozen/chilled cargo gets a cold-chain door, live-animals
+  and chemicals travel sealed, no two bookings overlap on a door,
+  and chemicals never share the yard with frozen, chilled or
+  live-animals deliveries in the same window. Arrival verifies
+  the seal; goods-in inspection judges a measured temperature
+  against the cargo band (frozen, chilled, live-animals) and
+  splits received quantities into accepted/rejected/damaged -- a
+  failed temperature cannot be accepted whole. Frozen, chilled
+  and live-animals deliveries cannot complete uninspected;
+  departure freezes dwell overstay, late arrivals and no-shows
+  surface in `dock due`, and the report ranks suppliers by
+  temperature failures and rejections. Import/validate gained
+  door-fit, overlap/segregation, verdict/quantity and completion
+  invariants.
+
 ## 0.99.0
 
 - Touch pools (schema migration 90): `touchpool pool-create`

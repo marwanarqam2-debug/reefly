@@ -1089,3 +1089,14 @@ alongside capacity, the staff ratio and overlap-with-rest-buffer;
 opening needs hand-washing attestation and a fresh water check
 inside every resident's temperature band; incidents carry first
 aid and, when serious, follow-up by a second person.
+
+## Loading dock
+
+`dock.py` treats deliveries as governed arrivals: doors fit
+vehicles and cargo (cold-chain doors for frozen/chilled), seals
+are required and verified for live-animals and chemicals, and
+chemicals are segregated from food and animal deliveries across
+the whole yard, not per door. Goods-in inspection judges measured
+temperatures against cargo bands and forces a rejection on a
+failed reading; completion without inspection is refused for
+temperature-judged cargo, and overstay is frozen at departure.

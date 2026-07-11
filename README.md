@@ -223,6 +223,13 @@ reefly touchpool open 1 --handwash-attested-by ana --water-checked-at 09:30 --wa
 reefly touchpool close 1 --ended-at 10:30
 reefly touchpool due
 reefly touchpool report
+reefly dock door-create DOOR-1 --name "Cold-chain door" --max-vehicle-length-m 12 --cold-chain
+reefly dock book DOOR-1 --supplier "OceanFeed Ltd" --cargo frozen --vehicle "AB12 CDE" --vehicle-length-m 10 --booked-on 2026-01-05 --start-at 08:00
+reefly dock arrive 1 --arrived-at 08:05
+reefly dock inspect 1 --inspector ana --expected 100 --received 100 --temp-c -20.0
+reefly dock complete 1 --departed-at 08:50
+reefly dock due
+reefly dock report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
