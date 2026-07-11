@@ -9424,4 +9424,81 @@ MIGRATIONS.append(
 )
 
 
+MIGRATIONS.append(
+    (
+        92,
+        """
+        CREATE TABLE garment_types (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            category TEXT NOT NULL
+                CHECK (category IN ('uniform', 'ppe', 'footwear')),
+            replacement_charge_cents INTEGER NOT NULL
+                CHECK (replacement_charge_cents >= 0),
+            max_washes INTEGER NOT NULL DEFAULT 50
+                CHECK (max_washes BETWEEN 1 AND 500),
+            laundry_cycle_days INTEGER NOT NULL DEFAULT 7
+                CHECK (laundry_cycle_days BETWEEN 1 AND 60),
+            min_stock_per_size INTEGER NOT NULL DEFAULT 2
+                CHECK (min_stock_per_size BETWEEN 0 AND 100),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE garments (
+            code TEXT PRIMARY KEY,
+            type_code TEXT NOT NULL REFERENCES garment_types (code),
+            size TEXT NOT NULL
+                CHECK (size IN ('XS', 'S', 'M', 'L', 'XL', 'XXL',
+                                'one-size')),
+            status TEXT NOT NULL DEFAULT 'in-stock'
+                CHECK (status IN ('in-stock', 'issued', 'laundry',
+                                  'damaged', 'retired', 'lost')),
+            wash_count INTEGER NOT NULL DEFAULT 0
+                CHECK (wash_count >= 0),
+            laundry_since TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK ((status = 'laundry') = (laundry_since IS NOT NULL))
+        );
+        CREATE INDEX garments_type_idx
+            ON garments (type_code, size, status);
+        CREATE TABLE garment_issues (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            garment_code TEXT NOT NULL REFERENCES garments (code),
+            keeper_code TEXT NOT NULL REFERENCES keepers (code),
+            issued_by TEXT NOT NULL,
+            issued_on TEXT NOT NULL,
+            due_back_on TEXT NOT NULL,
+            returned_on TEXT,
+            return_condition TEXT
+                CHECK (return_condition IS NULL
+                       OR return_condition IN ('good', 'damaged',
+                                               'lost')),
+            charge_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (charge_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'out'
+                CHECK (status IN ('out', 'returned', 'charged',
+                                  'waived')),
+            waived_by TEXT,
+            waive_reason TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (due_back_on > issued_on),
+            CHECK (returned_on IS NULL OR returned_on >= issued_on),
+            CHECK ((status = 'out') = (returned_on IS NULL)),
+            CHECK ((status = 'waived') = (waived_by IS NOT NULL)),
+            CHECK (waived_by IS NULL
+                   OR LOWER(waived_by) != LOWER(issued_by))
+        );
+        CREATE UNIQUE INDEX garment_issues_open_idx
+            ON garment_issues (garment_code) WHERE status = 'out';
+        CREATE INDEX garment_issues_keeper_idx
+            ON garment_issues (keeper_code, status);
+        """,
+    )
+)
+
+
 LATEST_VERSION = MIGRATIONS[-1][0]

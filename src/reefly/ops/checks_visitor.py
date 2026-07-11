@@ -1,5 +1,5 @@
 """Visitor-facing and dock services: catering, parking, lockers,
-touch pools, loading dock.
+touch pools, loading dock, uniforms.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -391,6 +391,61 @@ CHECKS: tuple[tuple[str, str], ...] = (
                OR b.overstay_minutes != MAX(0, b.departed_minutes
                                               - b.planned_end_minutes)
                OR b.departed_minutes <= b.arrived_minutes)
+        """,
+    ),
+    (
+        "garment wash life and status",
+        """
+        SELECT 'garment ' || g.code || ' is ' || g.status
+            || ' past its wash limit'
+        FROM garments g
+        JOIN garment_types t ON t.code = g.type_code
+        WHERE g.wash_count > t.max_washes
+           OR (g.status IN ('in-stock', 'issued')
+               AND g.wash_count >= t.max_washes)
+        """,
+    ),
+    (
+        "garment issue matches garment status",
+        """
+        SELECT 'garment ' || g.code || ' is ' || g.status
+            || ' but its open issue disagrees'
+        FROM garments g
+        WHERE (g.status = 'issued') != EXISTS (
+                SELECT 1 FROM garment_issues i
+                WHERE i.garment_code = g.code AND i.status = 'out')
+        """,
+    ),
+    (
+        "garment hold limits per keeper",
+        """
+        SELECT 'keeper ' || i.keeper_code || ' holds too many '
+            || t.category || ' items'
+        FROM garment_issues i
+        JOIN garments g ON g.code = i.garment_code
+        JOIN garment_types t ON t.code = g.type_code
+        WHERE i.status = 'out'
+        GROUP BY i.keeper_code, t.category
+        HAVING COUNT(*) > CASE t.category
+            WHEN 'uniform' THEN 5
+            WHEN 'ppe' THEN 3
+            ELSE 2 END
+        """,
+    ),
+    (
+        "garment charge arithmetic and waiver",
+        """
+        SELECT 'issue ' || i.id || ' charge does not follow'
+            || ' condition or waiver rules'
+        FROM garment_issues i
+        JOIN garments g ON g.code = i.garment_code
+        JOIN garment_types t ON t.code = g.type_code
+        WHERE (i.return_condition = 'good' AND i.charge_cents != 0)
+           OR (i.return_condition = 'lost'
+               AND i.charge_cents != t.replacement_charge_cents)
+           OR (i.status = 'waived'
+               AND LOWER(i.waived_by) = LOWER(i.issued_by))
+           OR (i.status = 'charged' AND i.charge_cents = 0)
         """,
     ),
 )
