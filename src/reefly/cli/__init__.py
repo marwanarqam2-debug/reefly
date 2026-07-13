@@ -71,6 +71,7 @@ from reefly.cli import (
     systems,
     thermal,
     touchpools,
+    uniforms,
     uv,
     visitors,
     watercare,
@@ -135,6 +136,7 @@ _AREAS = (
     lockers,
     touchpools,
     dock,
+    uniforms,
     ops,
 )
 
