@@ -3,6 +3,23 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.1.0
+
+- Uniforms and PPE (schema migration 92): `uniform type-create`
+  registers garment types by category (uniform, PPE, footwear)
+  with a replacement charge, a wash-life limit, a laundry cycle
+  and a minimum stock per size; individual garments are tracked
+  by size and wash count and retire at their wash limit. Issue is
+  bounded -- in-stock garments only, active keepers only, and a
+  per-category hold limit per keeper. Returns are judged: good
+  goes to laundry, damaged is charged pro-rata to the wash life
+  remaining, lost in full, and a charge can be waived only by
+  someone other than the issuer. `uniform due` surfaces overdue
+  issues, laundry past its cycle, garments near their wash limit
+  and sizes below minimum; the report values outstanding charges.
+  Import/validate gained wash-life, issue/status, hold-limit and
+  charge/waiver invariants.
+
 ## 1.0.0
 
 - Loading dock (schema migration 91): `dock door-create`

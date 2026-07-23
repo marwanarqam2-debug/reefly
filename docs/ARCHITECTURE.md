@@ -1100,3 +1100,12 @@ the whole yard, not per door. Goods-in inspection judges measured
 temperatures against cargo bands and forces a rejection on a
 failed reading; completion without inspection is refused for
 temperature-judged cargo, and overstay is frozen at departure.
+
+## Uniforms and PPE
+
+`uniforms.py` tracks kit as individual garments with a wash life:
+types fix category, replacement charge, max washes and laundry
+cycle; issue is bounded by stock, keeper status and per-category
+hold limits; returns split into laundry (wash count up, retire at
+the limit), damaged (pro-rata charge) and lost (full charge),
+with waivers reserved to a second person.

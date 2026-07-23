@@ -230,6 +230,13 @@ reefly dock inspect 1 --inspector ana --expected 100 --received 100 --temp-c -20
 reefly dock complete 1 --departed-at 08:50
 reefly dock due
 reefly dock report
+reefly uniform type-create POLO --name "Keeper polo" --category uniform --replacement-charge 40.00 --max-washes 10
+reefly uniform garment-add POLO-1 --type POLO --size M
+reefly uniform issue POLO-1 --keeper BEN --issued-on 2026-01-05
+reefly uniform return 1 --returned-on 2026-01-20
+reefly uniform launder POLO-1
+reefly uniform due
+reefly uniform report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
