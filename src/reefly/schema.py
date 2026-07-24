@@ -9500,5 +9500,102 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        93,
+        """
+        CREATE TABLE sleepover_nights (
+            code TEXT PRIMARY KEY,
+            exhibit_code TEXT NOT NULL REFERENCES exhibits (code),
+            night_date TEXT NOT NULL,
+            theme TEXT NOT NULL DEFAULT '',
+            capacity INTEGER NOT NULL
+                CHECK (capacity BETWEEN 1 AND 1000),
+            min_guests INTEGER NOT NULL DEFAULT 20
+                CHECK (min_guests BETWEEN 1 AND 1000),
+            price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+            deposit_percent INTEGER NOT NULL DEFAULT 25
+                CHECK (deposit_percent BETWEEN 0 AND 100),
+            balance_due_days_before INTEGER NOT NULL DEFAULT 14
+                CHECK (balance_due_days_before BETWEEN 0 AND 180),
+            decision_days_before INTEGER NOT NULL DEFAULT 21
+                CHECK (decision_days_before BETWEEN 0 AND 365),
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'confirmed', 'cancelled',
+                                  'completed')),
+            decided_on TEXT,
+            cancel_reason TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (min_guests <= capacity),
+            CHECK ((status = 'open') = (decided_on IS NULL)),
+            CHECK ((status = 'cancelled') = (cancel_reason IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX sleepover_nights_slot_idx
+            ON sleepover_nights (exhibit_code, night_date)
+            WHERE status IN ('open', 'confirmed');
+        CREATE INDEX sleepover_nights_date_idx
+            ON sleepover_nights (night_date, status);
+        CREATE TABLE sleepover_bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            night_code TEXT NOT NULL REFERENCES sleepover_nights (code),
+            group_name TEXT NOT NULL,
+            contact_email TEXT NOT NULL DEFAULT '',
+            adults INTEGER NOT NULL CHECK (adults BETWEEN 0 AND 500),
+            children INTEGER NOT NULL CHECK (children BETWEEN 0 AND 500),
+            youngest_age INTEGER
+                CHECK (youngest_age IS NULL
+                       OR youngest_age BETWEEN 0 AND 17),
+            total_cents INTEGER NOT NULL CHECK (total_cents >= 0),
+            deposit_due_cents INTEGER NOT NULL
+                CHECK (deposit_due_cents >= 0),
+            paid_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (paid_cents >= 0),
+            refund_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (refund_cents >= 0),
+            status TEXT NOT NULL DEFAULT 'booked'
+                CHECK (status IN ('booked', 'waitlisted', 'cancelled',
+                                  'checked-in', 'no-show')),
+            booked_on TEXT NOT NULL,
+            cancelled_on TEXT,
+            checked_in_on TEXT,
+            dietary_notes TEXT NOT NULL DEFAULT '',
+            sleeping_zone TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (adults + children >= 1),
+            CHECK ((children > 0) = (youngest_age IS NOT NULL)),
+            CHECK (deposit_due_cents <= total_cents),
+            CHECK (paid_cents <= total_cents),
+            CHECK (refund_cents <= paid_cents),
+            CHECK ((status = 'cancelled') = (cancelled_on IS NOT NULL)),
+            CHECK ((status = 'checked-in') = (checked_in_on IS NOT NULL))
+        );
+        CREATE INDEX sleepover_bookings_night_idx
+            ON sleepover_bookings (night_code, status);
+        CREATE TABLE sleepover_staff (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            night_code TEXT NOT NULL REFERENCES sleepover_nights (code),
+            keeper_code TEXT REFERENCES keepers (code),
+            volunteer_code TEXT REFERENCES volunteers (code),
+            role TEXT NOT NULL
+                CHECK (role IN ('lead', 'educator', 'night-warden',
+                                'first-aider')),
+            created_at TEXT NOT NULL,
+            CHECK ((keeper_code IS NULL) != (volunteer_code IS NULL))
+        );
+        CREATE UNIQUE INDEX sleepover_staff_keeper_idx
+            ON sleepover_staff (night_code, keeper_code)
+            WHERE keeper_code IS NOT NULL;
+        CREATE UNIQUE INDEX sleepover_staff_volunteer_idx
+            ON sleepover_staff (night_code, volunteer_code)
+            WHERE volunteer_code IS NOT NULL;
+        CREATE INDEX sleepover_staff_night_idx
+            ON sleepover_staff (night_code, role);
+        """,
+    )
+)
+
 
 LATEST_VERSION = MIGRATIONS[-1][0]

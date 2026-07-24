@@ -1,5 +1,5 @@
 """Visitor-facing and dock services: catering, parking, lockers,
-touch pools, loading dock, uniforms.
+touch pools, loading dock, uniforms, sleepovers.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -446,6 +446,110 @@ CHECKS: tuple[tuple[str, str], ...] = (
            OR (i.status = 'waived'
                AND LOWER(i.waived_by) = LOWER(i.issued_by))
            OR (i.status = 'charged' AND i.charge_cents = 0)
+        """,
+    ),
+    (
+        "sleepover capacity and viability bounds",
+        """
+        SELECT 'night ' || n.code || ' holds ' || COALESCE(SUM(
+            b.adults + b.children), 0) || ' guests over capacity '
+            || n.capacity
+        FROM sleepover_nights n
+        LEFT JOIN sleepover_bookings b ON b.night_code = n.code
+            AND b.status IN ('booked', 'checked-in', 'no-show')
+        GROUP BY n.code, n.capacity
+        HAVING COALESCE(SUM(b.adults + b.children), 0) > n.capacity
+        """,
+    ),
+    (
+        "sleepover booking money arithmetic",
+        """
+        SELECT 'booking ' || b.id || ' money does not follow'
+            || ' price, deposit or refund rules'
+        FROM sleepover_bookings b
+        JOIN sleepover_nights n ON n.code = b.night_code
+        WHERE b.total_cents != n.price_cents * (b.adults + b.children)
+           OR b.deposit_due_cents != (b.total_cents
+                * n.deposit_percent + 99) / 100
+           OR b.paid_cents > b.total_cents
+           OR b.refund_cents > b.paid_cents
+           OR (b.status = 'checked-in' AND b.paid_cents != b.total_cents)
+        """,
+    ),
+    (
+        "sleepover chaperone ratio and minimum age",
+        """
+        SELECT 'booking ' || b.id || ' breaks chaperone or age rules'
+        FROM sleepover_bookings b
+        WHERE b.children > 0
+          AND (b.youngest_age < 6
+               OR b.adults * CASE WHEN b.youngest_age < 8
+                    THEN 5 ELSE 8 END < b.children)
+        """,
+    ),
+    (
+        "sleepover confirmed night staffing",
+        """
+        SELECT 'night ' || n.code || ' confirmed without safe staffing'
+        FROM sleepover_nights n
+        WHERE n.status IN ('confirmed', 'completed')
+          AND (NOT EXISTS (
+                SELECT 1 FROM sleepover_staff s
+                WHERE s.night_code = n.code AND s.role = 'lead'
+                  AND s.keeper_code IS NOT NULL)
+               OR NOT EXISTS (
+                SELECT 1 FROM sleepover_staff s
+                WHERE s.night_code = n.code
+                  AND s.role = 'first-aider')
+               OR (SELECT COUNT(*) FROM sleepover_staff s
+                   WHERE s.night_code = n.code)
+                  < MAX(2, ((SELECT COALESCE(SUM(adults + children), 0)
+                        FROM sleepover_bookings b
+                        WHERE b.night_code = n.code
+                          AND b.status IN ('booked', 'checked-in',
+                                           'no-show')) + 19) / 20))
+        """,
+    ),
+    (
+        "sleepover volunteer safeguarding on the night",
+        """
+        SELECT 'volunteer ' || s.volunteer_code
+            || ' staffs night ' || n.code
+            || ' without live safeguarding checks'
+        FROM sleepover_staff s
+        JOIN sleepover_nights n ON n.code = s.night_code
+        WHERE s.volunteer_code IS NOT NULL
+          AND EXISTS (
+            SELECT 1 FROM (SELECT 'safeguarding' AS kind
+                           UNION SELECT 'background-check') k
+            WHERE NOT EXISTS (
+                SELECT 1 FROM volunteer_checks c
+                WHERE c.volunteer_code = s.volunteer_code
+                  AND c.kind = k.kind AND c.outcome = 'passed'
+                  AND c.completed_on <= n.night_date
+                  AND (c.expires_on IS NULL
+                       OR c.expires_on >= n.night_date)
+                  AND NOT EXISTS (
+                    SELECT 1 FROM volunteer_checks f
+                    WHERE f.volunteer_code = s.volunteer_code
+                      AND f.kind = k.kind AND f.outcome = 'failed'
+                      AND f.completed_on >= c.completed_on
+                      AND f.completed_on <= n.night_date)))
+        """,
+    ),
+    (
+        "sleepover night and booking status consistency",
+        """
+        SELECT 'booking ' || b.id || ' is ' || b.status
+            || ' on ' || n.status || ' night ' || n.code
+        FROM sleepover_bookings b
+        JOIN sleepover_nights n ON n.code = b.night_code
+        WHERE (n.status = 'completed'
+               AND b.status IN ('booked', 'waitlisted'))
+           OR (n.status = 'cancelled' AND b.status != 'cancelled')
+           OR (b.status = 'checked-in'
+               AND n.status NOT IN ('confirmed', 'completed'))
+           OR (b.status = 'no-show' AND n.status != 'completed')
         """,
     ),
 )
