@@ -66,6 +66,7 @@ from reefly.cli import (
     seawater_training,
     signage_chemicals,
     skimmer,
+    sleepovers,
     stocking,
     structure,
     systems,
@@ -137,6 +138,7 @@ _AREAS = (
     touchpools,
     dock,
     uniforms,
+    sleepovers,
     ops,
 )
 
