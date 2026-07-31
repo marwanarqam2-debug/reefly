@@ -3,6 +3,35 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.2.0
+
+- Sleepovers (schema migration 93): `sleepover night-create`
+  schedules an overnight night in an open exhibit with a sleeping
+  capacity bounded by the exhibit's visitor capacity, a minimum
+  guest count for viability, a per-guest price, a deposit
+  percentage, a balance due day and a go/no-go decision deadline;
+  one live night per exhibit per date. Group bookings enforce a
+  minimum child age and chaperone ratios (one adult per eight
+  children, one per five when the youngest is under eight), freeze
+  total and deposit, and wait whole when the floor is full,
+  promoting in order as cancellations free space. Guest
+  cancellation refunds follow notice -- full at thirty days,
+  deposit forfeited from fourteen, half inside a fortnight,
+  nothing inside a week; waitlisted groups always refund in full,
+  and cancelling the night refunds everyone. Staffing is a
+  safeguarding rule: the lead is a keeper, the first-aider's
+  certificate must cover the night, volunteers staff only while
+  induction, safeguarding and background checks are live on the
+  night date, nobody staffs two nights on one date, and one staff
+  member per twenty guests (never fewer than two) is required
+  before a night confirms. Check-in needs payment in full on the
+  night itself; completion marks absences as no-shows and refunds
+  the waitlist. `sleepover due` surfaces overdue decisions,
+  deposits, balances and understaffed nights; the report covers
+  occupancy, no-shows and net revenue. Import/validate gained
+  capacity, money, chaperone, staffing, safeguarding and
+  status-consistency invariants.
+
 ## 1.1.0
 
 - Uniforms and PPE (schema migration 92): `uniform type-create`

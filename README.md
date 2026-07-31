@@ -237,6 +237,13 @@ reefly uniform return 1 --returned-on 2026-01-20
 reefly uniform launder POLO-1
 reefly uniform due
 reefly uniform report
+reefly sleepover night-create SHARK --exhibit REEF --date 2026-03-14 --capacity 40 --min-guests 20 --price 60.00
+reefly sleepover book SHARK --group Scouts --adults 2 --children 16 --youngest-age 10
+reefly sleepover pay 1 --amount 270.00
+reefly sleepover staff-add SHARK --role lead --keeper ANA
+reefly sleepover confirm SHARK
+reefly sleepover due
+reefly sleepover report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

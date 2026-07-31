@@ -1109,3 +1109,15 @@ cycle; issue is bounded by stock, keeper status and per-category
 hold limits; returns split into laundry (wash count up, retire at
 the limit), damaged (pro-rata charge) and lost (full charge),
 with waivers reserved to a second person.
+
+## Sleepovers
+
+`sleepovers.py` governs overnight nights in the galleries: a
+night fixes capacity (bounded by the host exhibit), a viability
+minimum, price, deposit and a decision deadline, and confirms
+only when the minimum is booked and staffing is safe -- a keeper
+lead, a first-aider certified for the date, volunteers whose
+safeguarding and background checks are live on the night, and
+one staff member per twenty guests. Bookings carry chaperone
+ratios and a minimum child age, wait whole, and refund by notice
+given; cancelling the night refunds everyone in full.
