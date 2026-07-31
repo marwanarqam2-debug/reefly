@@ -1,5 +1,5 @@
 """Visitor-facing and dock services: catering, parking, lockers,
-touch pools, loading dock, uniforms, sleepovers.
+touch pools, loading dock, uniforms, sleepovers, gift cards.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -550,6 +550,74 @@ CHECKS: tuple[tuple[str, str], ...] = (
            OR (b.status = 'checked-in'
                AND n.status NOT IN ('confirmed', 'completed'))
            OR (b.status = 'no-show' AND n.status != 'completed')
+        """,
+    ),
+    (
+        "gift card balance follows its ledger",
+        """
+        SELECT 'gift card ' || c.code || ' balance '
+            || c.balance_cents || ' disagrees with its ledger'
+        FROM gift_cards c
+        WHERE c.balance_cents != COALESCE((
+                SELECT SUM(t.delta_cents)
+                FROM gift_card_transactions t
+                WHERE t.card_code = c.code), 0)
+           OR c.balance_cents != COALESCE((
+                SELECT t.balance_after_cents
+                FROM gift_card_transactions t
+                WHERE t.card_code = c.code
+                ORDER BY t.id DESC LIMIT 1), 0)
+        """,
+    ),
+    (
+        "gift card kind rules and caps",
+        """
+        SELECT 'gift card ' || c.code || ' breaks ' || c.kind
+            || ' kind rules'
+        FROM gift_cards c
+        WHERE c.balance_cents > 100000
+           OR (c.kind = 'promotional' AND EXISTS (
+                SELECT 1 FROM gift_card_transactions t
+                WHERE t.card_code = c.code
+                  AND (t.kind IN ('reload', 'refund')
+                       OR (t.kind = 'issue'
+                           AND t.delta_cents > 10000))))
+           OR (c.kind = 'gift' AND EXISTS (
+                SELECT 1 FROM gift_card_transactions t
+                WHERE t.card_code = c.code AND t.kind = 'issue'
+                  AND t.delta_cents > 50000))
+           OR (c.kind = 'compensation' AND c.reference = '')
+        """,
+    ),
+    (
+        "gift card return credit within spend",
+        """
+        SELECT 'gift card ' || c.code
+            || ' credited back more than it spent'
+        FROM gift_cards c
+        WHERE COALESCE((SELECT SUM(t.delta_cents)
+                FROM gift_card_transactions t
+                WHERE t.card_code = c.code
+                  AND t.kind = 'return-credit'), 0)
+            > COALESCE((SELECT -SUM(t.delta_cents)
+                FROM gift_card_transactions t
+                WHERE t.card_code = c.code
+                  AND t.kind = 'redeem'), 0)
+        """,
+    ),
+    (
+        "gift card replacement and cancellation evidence",
+        """
+        SELECT 'gift card ' || c.code || ' is ' || c.status
+            || ' without the movement that proves it'
+        FROM gift_cards c
+        WHERE (c.status = 'replaced' AND NOT EXISTS (
+                SELECT 1 FROM gift_cards s
+                WHERE s.replaces_code = c.code))
+           OR (c.status = 'cancelled' AND NOT EXISTS (
+                SELECT 1 FROM gift_card_transactions t
+                WHERE t.card_code = c.code AND t.kind = 'refund'))
+           OR (c.status = 'expired' AND c.balance_cents != 0)
         """,
     ),
 )

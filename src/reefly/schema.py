@@ -9597,5 +9597,63 @@ MIGRATIONS.append(
     )
 )
 
+MIGRATIONS.append(
+    (
+        94,
+        """
+        CREATE TABLE gift_cards (
+            code TEXT PRIMARY KEY,
+            kind TEXT NOT NULL DEFAULT 'gift'
+                CHECK (kind IN ('gift', 'promotional', 'compensation')),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'frozen', 'exhausted',
+                                  'expired', 'replaced', 'cancelled')),
+            balance_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (balance_cents >= 0),
+            issued_on TEXT NOT NULL,
+            expires_on TEXT NOT NULL,
+            purchaser_email TEXT NOT NULL DEFAULT '',
+            recipient_name TEXT NOT NULL DEFAULT '',
+            reference TEXT NOT NULL DEFAULT '',
+            replaces_code TEXT REFERENCES gift_cards (code),
+            frozen_by TEXT,
+            frozen_on TEXT,
+            freeze_reason TEXT,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (expires_on > issued_on),
+            CHECK ((status = 'frozen') = (frozen_by IS NOT NULL)),
+            CHECK ((status = 'exhausted') <= (balance_cents = 0)),
+            CHECK (status NOT IN ('replaced', 'cancelled', 'expired')
+                   OR balance_cents = 0)
+        );
+        CREATE INDEX gift_cards_status_idx
+            ON gift_cards (status, expires_on);
+        CREATE TABLE gift_card_transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            card_code TEXT NOT NULL REFERENCES gift_cards (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('issue', 'reload', 'redeem',
+                                'return-credit', 'refund',
+                                'transfer-out', 'transfer-in',
+                                'expire', 'reactivate')),
+            delta_cents INTEGER NOT NULL,
+            balance_after_cents INTEGER NOT NULL
+                CHECK (balance_after_cents >= 0),
+            context TEXT NOT NULL DEFAULT '',
+            reference TEXT NOT NULL DEFAULT '',
+            on_date TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            CHECK ((kind IN ('issue', 'reload', 'return-credit',
+                             'transfer-in', 'reactivate'))
+                   = (delta_cents > 0)
+                   OR delta_cents = 0)
+        );
+        CREATE INDEX gift_card_transactions_card_idx
+            ON gift_card_transactions (card_code, id);
+        """,
+    )
+)
 
 LATEST_VERSION = MIGRATIONS[-1][0]
