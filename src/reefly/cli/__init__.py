@@ -40,6 +40,7 @@ from reefly.cli import (
     feedback_media_hire,
     firesafety,
     fleet,
+    giftcards,
     giving,
     grants,
     habitat_education,
@@ -139,6 +140,7 @@ _AREAS = (
     dock,
     uniforms,
     sleepovers,
+    giftcards,
     ops,
 )
 
