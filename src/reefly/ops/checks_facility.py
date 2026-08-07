@@ -933,4 +933,61 @@ CHECKS: tuple[tuple[str, str], ...] = (
                                     'battery-replacement')))
         """,
     ),
+    (
+        "solar reading generation follows the dial",
+        """
+        SELECT 'solar reading ' || r.id || ' on ' || r.array_code
+            || ' generation disagrees with the cumulative dial'
+        FROM solar_readings r
+        WHERE ABS(r.generation_kwh - (r.cumulative_kwh - COALESCE((
+                SELECT p.cumulative_kwh FROM solar_readings p
+                WHERE p.array_code = r.array_code
+                  AND (p.read_on < r.read_on
+                       OR (p.read_on = r.read_on AND p.id < r.id))
+                ORDER BY p.read_on DESC, p.id DESC LIMIT 1), 0))) > 0.01
+           OR r.exported_kwh > r.generation_kwh + 0.001
+        """,
+    ),
+    (
+        "solar verdict follows performance ratio",
+        """
+        SELECT 'solar reading ' || r.id || ' verdict ' || r.verdict
+            || ' disagrees with ratio ' || r.performance_ratio
+        FROM solar_readings r
+        WHERE r.verdict != 'baseline'
+          AND r.verdict != CASE
+            WHEN r.performance_ratio < 0.50 THEN 'fault-suspect'
+            WHEN r.performance_ratio < 0.80 THEN 'underperforming'
+            WHEN r.performance_ratio > 1.15 THEN 'overperforming'
+            ELSE 'ok' END
+        """,
+    ),
+    (
+        "solar savings arithmetic",
+        """
+        SELECT 'solar reading ' || r.id || ' savings disagree'
+            || ' with generation, export and tariffs'
+        FROM solar_readings r
+        JOIN solar_arrays a ON a.code = r.array_code
+        WHERE ABS(r.savings_cents - ROUND(
+                (r.generation_kwh - r.exported_kwh)
+                    * r.tariff_cents_per_kwh
+                + r.exported_kwh
+                    * a.export_tariff_cents_per_kwh)) > 1
+        """,
+    ),
+    (
+        "solar array status follows open faults",
+        """
+        SELECT 'solar array ' || a.code || ' is ' || a.status
+            || ' but its open faults disagree'
+        FROM solar_arrays a
+        WHERE a.status = 'active' AND EXISTS (
+                SELECT 1 FROM solar_faults f
+                WHERE f.array_code = a.code
+                  AND f.resolved_on IS NULL
+                  AND f.kind IN ('inverter-trip', 'string-outage',
+                                 'damage'))
+        """,
+    ),
 )

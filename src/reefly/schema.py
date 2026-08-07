@@ -9655,5 +9655,105 @@ MIGRATIONS.append(
         """,
     )
 )
+MIGRATIONS.append(
+    (
+        95,
+        """
+        CREATE TABLE solar_arrays (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT 'roof'
+                CHECK (location IN ('roof', 'carport', 'ground',
+                                    'facade')),
+            panel_count INTEGER NOT NULL
+                CHECK (panel_count BETWEEN 1 AND 100000),
+            panel_watt_peak REAL NOT NULL
+                CHECK (panel_watt_peak BETWEEN 50 AND 1000),
+            inverter_kw REAL NOT NULL CHECK (inverter_kw > 0),
+            tilt_deg REAL NOT NULL DEFAULT 35
+                CHECK (tilt_deg BETWEEN 0 AND 90),
+            azimuth_deg REAL NOT NULL DEFAULT 180
+                CHECK (azimuth_deg BETWEEN 0 AND 360),
+            installed_on TEXT NOT NULL,
+            install_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (install_cost_cents >= 0),
+            degradation_percent_per_year REAL NOT NULL DEFAULT 0.5
+                CHECK (degradation_percent_per_year BETWEEN 0 AND 5),
+            export_tariff_cents_per_kwh REAL NOT NULL DEFAULT 0
+                CHECK (export_tariff_cents_per_kwh >= 0),
+            meter_code TEXT REFERENCES utility_meters (code),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'faulty', 'retired')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE solar_readings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            array_code TEXT NOT NULL REFERENCES solar_arrays (code),
+            read_on TEXT NOT NULL,
+            cumulative_kwh REAL NOT NULL CHECK (cumulative_kwh >= 0),
+            cumulative_exported_kwh REAL NOT NULL DEFAULT 0
+                CHECK (cumulative_exported_kwh >= 0),
+            generation_kwh REAL NOT NULL CHECK (generation_kwh >= 0),
+            exported_kwh REAL NOT NULL DEFAULT 0
+                CHECK (exported_kwh >= 0),
+            expected_kwh REAL NOT NULL DEFAULT 0
+                CHECK (expected_kwh >= 0),
+            performance_ratio REAL NOT NULL DEFAULT 0
+                CHECK (performance_ratio >= 0),
+            verdict TEXT NOT NULL DEFAULT 'baseline'
+                CHECK (verdict IN ('baseline', 'ok', 'underperforming',
+                                   'fault-suspect', 'overperforming')),
+            capacity_factor REAL NOT NULL DEFAULT 0
+                CHECK (capacity_factor >= 0),
+            savings_cents INTEGER NOT NULL DEFAULT 0,
+            carbon_avoided_kg REAL NOT NULL DEFAULT 0
+                CHECK (carbon_avoided_kg >= 0),
+            tariff_cents_per_kwh REAL NOT NULL DEFAULT 0
+                CHECK (tariff_cents_per_kwh >= 0),
+            created_at TEXT NOT NULL,
+            CHECK (exported_kwh <= generation_kwh + 0.001),
+            CHECK (cumulative_exported_kwh <= cumulative_kwh + 0.001)
+        );
+        CREATE INDEX solar_readings_array_idx
+            ON solar_readings (array_code, read_on);
+        CREATE TABLE solar_faults (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            array_code TEXT NOT NULL REFERENCES solar_arrays (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('inverter-trip', 'string-outage',
+                                'soiling', 'shading', 'damage',
+                                'grid-outage', 'other')),
+            opened_on TEXT NOT NULL,
+            resolved_on TEXT,
+            resolution TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (resolved_on IS NULL OR resolved_on >= opened_on),
+            CHECK ((resolved_on IS NULL) = (resolution = ''))
+        );
+        CREATE UNIQUE INDEX solar_faults_open_idx
+            ON solar_faults (array_code, kind)
+            WHERE resolved_on IS NULL;
+        CREATE TABLE solar_cleanings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            array_code TEXT NOT NULL REFERENCES solar_arrays (code),
+            cleaned_on TEXT NOT NULL,
+            method TEXT NOT NULL DEFAULT 'manual-wash'
+                CHECK (method IN ('rain-assisted', 'manual-wash',
+                                  'robotic', 'pressure-wash')),
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX solar_cleanings_array_idx
+            ON solar_cleanings (array_code, cleaned_on);
+        """,
+    )
+)
 
 LATEST_VERSION = MIGRATIONS[-1][0]
