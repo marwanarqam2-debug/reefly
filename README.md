@@ -244,6 +244,13 @@ reefly sleepover staff-add SHARK --role lead --keeper ANA
 reefly sleepover confirm SHARK
 reefly sleepover due
 reefly sleepover report
+reefly gift-card issue GC-1 --amount 100.00 --purchaser-email buyer@example.org
+reefly gift-card redeem GC-1 --amount 30.00 --context retail
+reefly gift-card redeem-sleepover GC-1 --booking 1
+reefly gift-card freeze GC-1 --reason "reported lost"
+reefly gift-card expire
+reefly gift-card due
+reefly gift-card report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

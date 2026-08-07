@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.3.0
+
+- Gift cards (schema migration 94): stored value with a signed
+  ledger -- issue, reload, redeem, return-credit, refund,
+  transfer, expiry and reactivation each append a transaction
+  carrying the balance after it, and the card balance is always
+  the sum of its ledger. Rules follow the money: gift cards
+  issue $5-$500, reload to a $1,000 cap and last years, and an
+  untouched card refunds to its purchaser while a partly spent
+  one cannot; promotional cards cap at $100, expire within a
+  year, and never reload or refund to cash; compensation cards
+  must name the case they settle. Expiry is a sweep recognising
+  unspent balance as breakage, with a 90-day grace reactivation
+  restoring balance through the ledger. Lost cards freeze
+  (unfreezing takes a second person) and replace by transferring
+  the balance to a new code. Redemption can settle a sleepover
+  booking balance directly, capped at what the booking owes.
+  `gift-card due` surfaces cards expiring soon, unswept expiries
+  and stale freezes; the report covers liability by kind,
+  redemption rate, breakage and time to first spend.
+  Import/validate gained ledger, kind-rule, return-credit and
+  replacement/cancellation invariants.
+
 ## 1.2.0
 
 - Sleepovers (schema migration 93): `sleepover night-create`

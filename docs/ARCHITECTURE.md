@@ -1121,3 +1121,14 @@ safeguarding and background checks are live on the night, and
 one staff member per twenty guests. Bookings carry chaperone
 ratios and a minimum child age, wait whole, and refund by notice
 given; cancelling the night refunds everyone in full.
+
+## Gift cards
+
+`giftcards.py` treats stored value as a liability with a signed
+ledger: every movement appends a transaction carrying the
+balance after it. Kind rules follow the money -- bought gift
+cards reload and refund only while untouched, promotional cards
+never reload or refund to cash, compensation cards name their
+case. Expiry sweeps recognise breakage with a grace
+reactivation, lost cards freeze and replace by transfer, and
+redemption can settle a sleepover booking balance directly.
