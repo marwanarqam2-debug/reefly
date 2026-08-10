@@ -68,6 +68,7 @@ from reefly.cli import (
     signage_chemicals,
     skimmer,
     sleepovers,
+    solar,
     stocking,
     structure,
     systems,
@@ -141,6 +142,7 @@ _AREAS = (
     uniforms,
     sleepovers,
     giftcards,
+    solar,
     ops,
 )
 
