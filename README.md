@@ -251,6 +251,12 @@ reefly gift-card freeze GC-1 --reason "reported lost"
 reefly gift-card expire
 reefly gift-card due
 reefly gift-card report
+reefly solar array-create ROOF --name "Main roof" --panels 250 --inverter-kw 90 --meter GRID --install-cost 120000.00
+reefly solar reading ROOF --cumulative-kwh 33400 --cumulative-exported-kwh 7400 --read-on 2026-07-01
+reefly solar fault-open ROOF --kind inverter-trip
+reefly solar cleaning ROOF --cost 600.00
+reefly solar due
+reefly solar report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

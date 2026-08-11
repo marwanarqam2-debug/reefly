@@ -1132,3 +1132,14 @@ never reload or refund to cash, compensation cards name their
 case. Expiry sweeps recognise breakage with a grace
 reactivation, lost cards freeze and replace by transfer, and
 redemption can settle a sleepover booking balance directly.
+
+## Solar generation
+
+`solar.py` holds the roof to account: arrays register kWp,
+inverter, tilt and azimuth; expectation comes from a monthly
+specific-yield table adjusted for orientation and degradation;
+cumulative dial readings freeze generation, performance ratio,
+savings at the linked meter's tariff and carbon avoided, with
+verdict bands for weak and implausibly strong periods. Faults
+drive array status, cleaning runs on its own clock, and the
+report tracks payback against installed and maintenance cost.

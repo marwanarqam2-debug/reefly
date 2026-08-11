@@ -3,6 +3,29 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.4.0
+
+- Solar generation (schema migration 95): `solar array-create`
+  registers an array by panel count and watt-peak (hence kWp),
+  inverter size (an undersized inverter is refused), tilt,
+  azimuth, installed cost and an optional link to the electricity
+  meter whose tariff and emission factor price its output.
+  Expected yield comes from a documented specific-yield table by
+  month, adjusted for orientation and yearly degradation, summed
+  day by day. Cumulative generation and export dials are read
+  like utility meters; each period freezes generation, expected
+  kWh, performance ratio, capacity factor, savings (self-consumed
+  at the meter tariff, exported at the export tariff) and carbon
+  avoided, with verdicts for underperforming, fault-suspect and
+  overperforming periods. Faults (inverter trips, string
+  outages, damage) drive array status until resolved with cost;
+  panel cleaning is logged against a 180-day clock. `solar due`
+  surfaces overdue readings, weak arrays, stale faults and
+  cleaning; the report covers generation, self-consumption,
+  savings, carbon and payback against installed plus maintenance
+  cost. Import/validate gained dial, verdict, savings and
+  status/fault invariants.
+
 ## 1.3.0
 
 - Gift cards (schema migration 94): stored value with a signed
