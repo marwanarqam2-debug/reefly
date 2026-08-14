@@ -45,6 +45,7 @@ from reefly.cli import (
     grants,
     habitat_education,
     health,
+    housekeeping,
     insurance,
     keys,
     lighting_welfare,
@@ -143,6 +144,7 @@ _AREAS = (
     sleepovers,
     giftcards,
     solar,
+    housekeeping,
     ops,
 )
 
