@@ -9755,5 +9755,117 @@ MIGRATIONS.append(
         """,
     )
 )
+MIGRATIONS.append(
+    (
+        96,
+        """
+        CREATE TABLE cleaning_zones (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('gallery', 'restrooms', 'cafe',
+                                'entrance', 'office', 'back-of-house',
+                                'outdoor')),
+            exhibit_code TEXT REFERENCES exhibits (code),
+            area_m2 REAL NOT NULL DEFAULT 0 CHECK (area_m2 >= 0),
+            routine_interval_hours REAL NOT NULL DEFAULT 24
+                CHECK (routine_interval_hours BETWEEN 0.5 AND 720),
+            deep_interval_days INTEGER NOT NULL DEFAULT 30
+                CHECK (deep_interval_days BETWEEN 1 AND 365),
+            inspection_interval_days INTEGER NOT NULL DEFAULT 7
+                CHECK (inspection_interval_days BETWEEN 1 AND 90),
+            pass_score INTEGER NOT NULL DEFAULT 80
+                CHECK (pass_score BETWEEN 1 AND 100),
+            status TEXT NOT NULL DEFAULT 'active'
+                CHECK (status IN ('active', 'closed')),
+            created_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            CHECK (kind != 'gallery' OR exhibit_code IS NOT NULL)
+        );
+        CREATE TABLE cleaning_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES cleaning_zones (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('routine', 'deep', 'spill',
+                                'biohazard')),
+            cleaned_on TEXT NOT NULL,
+            cleaned_minutes INTEGER NOT NULL
+                CHECK (cleaned_minutes BETWEEN 0 AND 1439),
+            keeper_code TEXT REFERENCES keepers (code),
+            contractor TEXT NOT NULL DEFAULT '',
+            duration_minutes INTEGER NOT NULL
+                CHECK (duration_minutes BETWEEN 1 AND 1440),
+            consumables_cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (consumables_cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((keeper_code IS NULL) != (contractor = ''))
+        );
+        CREATE INDEX cleaning_records_zone_idx
+            ON cleaning_records (zone_code, cleaned_on);
+        CREATE TABLE cleaning_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES cleaning_zones (code),
+            inspected_on TEXT NOT NULL,
+            inspector TEXT NOT NULL,
+            score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+            passed INTEGER NOT NULL CHECK (passed IN (0, 1)),
+            findings TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX cleaning_inspections_zone_idx
+            ON cleaning_inspections (zone_code, inspected_on);
+        CREATE TABLE cleaning_actions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES cleaning_zones (code),
+            inspection_id INTEGER NOT NULL
+                REFERENCES cleaning_inspections (id),
+            opened_on TEXT NOT NULL,
+            deadline_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed')),
+            completed_on TEXT,
+            cleaning_id INTEGER REFERENCES cleaning_records (id),
+            created_at TEXT NOT NULL,
+            CHECK (deadline_on >= opened_on),
+            CHECK ((status = 'completed')
+                   = (completed_on IS NOT NULL)),
+            CHECK ((status = 'completed')
+                   = (cleaning_id IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX cleaning_actions_open_idx
+            ON cleaning_actions (zone_code) WHERE status = 'open';
+        CREATE TABLE spill_reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            zone_code TEXT NOT NULL REFERENCES cleaning_zones (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('spill', 'biohazard',
+                                'broken-glass')),
+            reported_on TEXT NOT NULL,
+            reported_minutes INTEGER NOT NULL
+                CHECK (reported_minutes BETWEEN 0 AND 1439),
+            target_minutes INTEGER NOT NULL
+                CHECK (target_minutes > 0),
+            description TEXT NOT NULL DEFAULT '',
+            resolved_cleaning_id INTEGER
+                REFERENCES cleaning_records (id),
+            response_minutes INTEGER
+                CHECK (response_minutes IS NULL
+                       OR response_minutes >= 0),
+            target_met INTEGER CHECK (target_met IS NULL
+                                      OR target_met IN (0, 1)),
+            created_at TEXT NOT NULL,
+            CHECK ((resolved_cleaning_id IS NULL)
+                   = (response_minutes IS NULL)),
+            CHECK ((resolved_cleaning_id IS NULL)
+                   = (target_met IS NULL))
+        );
+        CREATE INDEX spill_reports_zone_idx
+            ON spill_reports (zone_code, reported_on);
+        """,
+    )
+)
 
 LATEST_VERSION = MIGRATIONS[-1][0]

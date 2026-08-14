@@ -1,5 +1,5 @@
 """Visitor-facing and dock services: catering, parking, lockers,
-touch pools, loading dock, uniforms, sleepovers, gift cards.
+touch pools, loading dock, uniforms, sleepovers, gift cards, housekeeping.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -618,6 +618,57 @@ CHECKS: tuple[tuple[str, str], ...] = (
                 SELECT 1 FROM gift_card_transactions t
                 WHERE t.card_code = c.code AND t.kind = 'refund'))
            OR (c.status = 'expired' AND c.balance_cents != 0)
+        """,
+    ),
+    (
+        "cleaning inspection verdict follows pass score",
+        """
+        SELECT 'inspection ' || i.id || ' on ' || i.zone_code
+            || ' verdict disagrees with score ' || i.score
+        FROM cleaning_inspections i
+        JOIN cleaning_zones z ON z.code = i.zone_code
+        WHERE i.passed != (i.score >= z.pass_score)
+        """,
+    ),
+    (
+        "cleaning action evidence follows failed inspection",
+        """
+        SELECT 'cleaning action ' || a.id || ' on ' || a.zone_code
+            || ' lacks valid reclean evidence'
+        FROM cleaning_actions a
+        WHERE a.status = 'completed'
+          AND NOT EXISTS (
+            SELECT 1 FROM cleaning_records c
+            WHERE c.id = a.cleaning_id
+              AND c.zone_code = a.zone_code
+              AND c.kind IN ('routine', 'deep')
+              AND c.cleaned_on >= a.opened_on)
+        """,
+    ),
+    (
+        "spill response arithmetic and target",
+        """
+        SELECT 'spill report ' || r.id || ' response arithmetic'
+            || ' or target verdict disagrees'
+        FROM spill_reports r
+        JOIN cleaning_records c ON c.id = r.resolved_cleaning_id
+        WHERE c.zone_code != r.zone_code
+           OR c.kind != CASE WHEN r.kind = 'biohazard'
+                THEN 'biohazard' ELSE 'spill' END
+           OR r.response_minutes != CAST(
+                (julianday(c.cleaned_on) - julianday(r.reported_on))
+                    * 1440 + c.cleaned_minutes - r.reported_minutes
+                AS INTEGER)
+           OR r.target_met != (r.response_minutes <= r.target_minutes)
+        """,
+    ),
+    (
+        "cleaning action deadline follows failure",
+        """
+        SELECT 'cleaning action ' || a.id || ' deadline '
+            || a.deadline_on || ' is not the day after failure'
+        FROM cleaning_actions a
+        WHERE a.deadline_on != date(a.opened_on, '+1 day')
         """,
     ),
 )
