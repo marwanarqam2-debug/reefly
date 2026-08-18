@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.5.0
+
+- Housekeeping (schema migration 96): `housekeeping zone-create`
+  registers cleaning zones (gallery zones belong to an exhibit)
+  with routine intervals in hours, deep-clean and inspection
+  intervals in days and a pass score. Cleans name their cleaner
+  -- an active keeper, or a contractor -- with duration and
+  consumables cost; routine and deep cleans reset their clocks
+  while spill and biohazard cleans do not, and a gallery deep
+  clean is refused around visitors. Scored inspections below the
+  pass mark open a corrective reclean action with a next-day
+  deadline, closing only on a routine or deep clean recorded
+  after the failure. Spill, biohazard and broken-glass reports
+  carry response targets by kind and resolve through the clean
+  that dealt with them, freezing response time and target
+  verdict. `housekeeping due` surfaces overdue routine and deep
+  cleans, inspections, actions and open reports; the report
+  covers cleaning hours, consumables cost per square metre,
+  inspection pass rate and spill response performance.
+  Import/validate gained inspection-verdict, action-evidence,
+  spill-response and deadline invariants.
+
 ## 1.4.0
 
 - Solar generation (schema migration 95): `solar array-create`

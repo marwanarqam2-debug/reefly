@@ -257,6 +257,12 @@ reefly solar fault-open ROOF --kind inverter-trip
 reefly solar cleaning ROOF --cost 600.00
 reefly solar due
 reefly solar report
+reefly housekeeping zone-create REEF-GAL --name "Reef gallery" --kind gallery --exhibit REEF --area-m2 800
+reefly housekeeping clean REEF-GAL --keeper ANA --duration-minutes 90
+reefly housekeeping inspect WC-MAIN --score 62 --inspector "Mia Manager"
+reefly housekeeping spill-report REEF-GAL --kind broken-glass --reported-at 11:00
+reefly housekeeping due
+reefly housekeeping report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy

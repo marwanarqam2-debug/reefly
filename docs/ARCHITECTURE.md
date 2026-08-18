@@ -1143,3 +1143,14 @@ savings at the linked meter's tariff and carbon avoided, with
 verdict bands for weak and implausibly strong periods. Faults
 drive array status, cleaning runs on its own clock, and the
 report tracks payback against installed and maintenance cost.
+
+## Housekeeping
+
+`housekeeping.py` schedules, inspects and evidences cleaning:
+zones carry routine (hours), deep-clean and inspection clocks;
+cleans name an active keeper or a contractor and only routine
+or deep cleans reset the clocks; gallery deep cleans are
+refused around visitors. Failed inspections open reclean
+actions that close only on later cleaning evidence, and spill
+reports resolve against response targets through the clean
+that dealt with them.
