@@ -9867,5 +9867,130 @@ MIGRATIONS.append(
         """,
     )
 )
+MIGRATIONS.append(
+    (
+        97,
+        """
+        CREATE TABLE grounds_trees (
+            code TEXT PRIMARY KEY,
+            species TEXT NOT NULL,
+            location TEXT NOT NULL,
+            target TEXT NOT NULL DEFAULT 'medium'
+                CHECK (target IN ('high', 'medium', 'low')),
+            height_m REAL NOT NULL DEFAULT 0 CHECK (height_m >= 0),
+            canopy_spread_m REAL NOT NULL DEFAULT 0
+                CHECK (canopy_spread_m >= 0),
+            condition TEXT NOT NULL DEFAULT 'good'
+                CHECK (condition IN ('good', 'fair', 'poor', 'dead')),
+            planted_on TEXT NOT NULL,
+            last_inspected_on TEXT,
+            protected INTEGER NOT NULL DEFAULT 0
+                CHECK (protected IN (0, 1)),
+            status TEXT NOT NULL DEFAULT 'standing'
+                CHECK (status IN ('standing', 'felled', 'removed')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE tree_inspections (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tree_code TEXT NOT NULL REFERENCES grounds_trees (code),
+            inspected_on TEXT NOT NULL,
+            inspector TEXT NOT NULL,
+            condition TEXT NOT NULL
+                CHECK (condition IN ('good', 'fair', 'poor', 'dead')),
+            defects TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX tree_inspections_tree_idx
+            ON tree_inspections (tree_code, inspected_on);
+        CREATE TABLE nesting_checks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tree_code TEXT NOT NULL REFERENCES grounds_trees (code),
+            checked_on TEXT NOT NULL,
+            checker TEXT NOT NULL,
+            active_nests INTEGER NOT NULL DEFAULT 0
+                CHECK (active_nests >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX nesting_checks_tree_idx
+            ON nesting_checks (tree_code, checked_on);
+        CREATE TABLE tree_work (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            tree_code TEXT NOT NULL REFERENCES grounds_trees (code),
+            kind TEXT NOT NULL
+                CHECK (kind IN ('deadwood-removal', 'crown-lift',
+                                'crown-reduction', 'pollard', 'fell',
+                                'stump-grind', 'bracing')),
+            severity TEXT NOT NULL DEFAULT 'routine'
+                CHECK (severity IN ('routine', 'urgent', 'emergency')),
+            raised_on TEXT NOT NULL,
+            deadline_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            completed_on TEXT,
+            contractor TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            consent_reference TEXT NOT NULL DEFAULT '',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK (deadline_on >= raised_on),
+            CHECK ((status = 'completed')
+                   = (completed_on IS NOT NULL))
+        );
+        CREATE INDEX tree_work_tree_idx
+            ON tree_work (tree_code, status);
+        CREATE TABLE planting_beds (
+            code TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('ornamental', 'drought-tolerant',
+                                'wetland', 'lawn', 'woodland')),
+            area_m2 REAL NOT NULL CHECK (area_m2 > 0),
+            irrigation_zone TEXT NOT NULL DEFAULT '',
+            planted_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE watering_records (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bed_code TEXT NOT NULL REFERENCES planting_beds (code),
+            watered_on TEXT NOT NULL,
+            litres REAL NOT NULL CHECK (litres > 0),
+            source TEXT NOT NULL DEFAULT 'mains'
+                CHECK (source IN ('mains', 'rainwater', 'borehole',
+                                  'recycled')),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX watering_records_bed_idx
+            ON watering_records (bed_code, watered_on);
+        CREATE TABLE grounds_tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL
+                CHECK (kind IN ('leaf-clearance', 'path-gritting',
+                                'fence-repair', 'bench-repair',
+                                'hedge-trim', 'litter-pick',
+                                'signage-repair', 'other')),
+            title TEXT NOT NULL,
+            location TEXT NOT NULL DEFAULT '',
+            due_on TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'open'
+                CHECK (status IN ('open', 'completed', 'cancelled')),
+            completed_on TEXT,
+            completed_by TEXT NOT NULL DEFAULT '',
+            cost_cents INTEGER NOT NULL DEFAULT 0
+                CHECK (cost_cents >= 0),
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            CHECK ((status = 'completed')
+                   = (completed_on IS NOT NULL))
+        );
+        """,
+    )
+)
 
 LATEST_VERSION = MIGRATIONS[-1][0]

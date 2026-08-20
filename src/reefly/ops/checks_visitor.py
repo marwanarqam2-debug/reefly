@@ -1,5 +1,5 @@
 """Visitor-facing and dock services: catering, parking, lockers,
-touch pools, loading dock, uniforms, sleepovers, gift cards, housekeeping.
+touch pools, loading dock, uniforms, sleepovers, gift cards, housekeeping, grounds.
 
 Each entry is (label, SQL) where the query yields one message per
 violation. These are the cross-entity invariants the domain modules
@@ -669,6 +669,66 @@ CHECKS: tuple[tuple[str, str], ...] = (
             || a.deadline_on || ' is not the day after failure'
         FROM cleaning_actions a
         WHERE a.deadline_on != date(a.opened_on, '+1 day')
+        """,
+    ),
+    (
+        "tree work deadline follows severity",
+        """
+        SELECT 'tree work ' || w.id || ' deadline ' || w.deadline_on
+            || ' disagrees with ' || w.severity || ' severity'
+        FROM tree_work w
+        WHERE w.deadline_on != date(w.raised_on, '+' || CASE w.severity
+                WHEN 'routine' THEN 180
+                WHEN 'urgent' THEN 30
+                ELSE 2 END || ' days')
+        """,
+    ),
+    (
+        "protected tree work carries consent",
+        """
+        SELECT 'tree work ' || w.id || ' on protected tree '
+            || w.tree_code || ' completed without consent'
+        FROM tree_work w
+        JOIN grounds_trees t ON t.code = w.tree_code
+        WHERE w.status = 'completed' AND t.protected = 1
+          AND w.kind != 'deadwood-removal'
+          AND w.consent_reference = ''
+        """,
+    ),
+    (
+        "nesting season work had a clear check",
+        """
+        SELECT 'tree work ' || w.id || ' on ' || w.tree_code
+            || ' completed in nesting season without a clear check'
+        FROM tree_work w
+        WHERE w.status = 'completed' AND w.kind != 'stump-grind'
+          AND CAST(strftime('%m', w.completed_on) AS INTEGER)
+              BETWEEN 3 AND 8
+          AND NOT EXISTS (
+            SELECT 1 FROM nesting_checks n
+            WHERE n.tree_code = w.tree_code
+              AND n.checked_on <= w.completed_on
+              AND n.checked_on >= date(w.completed_on, '-14 days')
+              AND n.active_nests = 0
+              AND NOT EXISTS (
+                SELECT 1 FROM nesting_checks later
+                WHERE later.tree_code = w.tree_code
+                  AND later.checked_on > n.checked_on
+                  AND later.checked_on <= w.completed_on
+                  AND later.active_nests > 0))
+        """,
+    ),
+    (
+        "felled tree follows fell work",
+        """
+        SELECT 'tree ' || t.code || ' is felled without completed'
+            || ' fell work'
+        FROM grounds_trees t
+        WHERE t.status = 'felled'
+          AND NOT EXISTS (
+            SELECT 1 FROM tree_work w
+            WHERE w.tree_code = t.code AND w.kind = 'fell'
+              AND w.status = 'completed')
         """,
     ),
 )
