@@ -43,6 +43,7 @@ from reefly.cli import (
     giftcards,
     giving,
     grants,
+    grounds,
     habitat_education,
     health,
     housekeeping,
@@ -145,6 +146,7 @@ _AREAS = (
     giftcards,
     solar,
     housekeeping,
+    grounds,
     ops,
 )
 
