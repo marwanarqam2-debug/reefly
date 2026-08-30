@@ -3,6 +3,28 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.6.0
+
+- Grounds (schema migration 97): `grounds tree-create` registers
+  trees by species, location and visitor target, with inspection
+  intervals that follow risk -- a poor tree over a queue is
+  inspected every 180 days, a sound tree in a quiet corner every
+  three years. Inspections grade condition and raise work
+  (deadwood, crown work, felling) with severity deadlines.
+  Completing work in nesting season requires a clear nesting
+  check within 14 days, and protected trees need a consent
+  reference for anything beyond deadwood removal; storm damage
+  raises emergency work and resets the inspection clock.
+  Planting beds carry weekly water budgets by kind -- drought-
+  tolerant planting is budgeted far below ornamental -- and
+  watering is logged by source against the budget. Seasonal
+  tasks (gritting, leaf clearance, repairs) close with
+  completion evidence. `grounds due` surfaces inspections, open
+  work, over-budget beds and tasks; the report covers tree
+  condition, work cost, watering by source and mains share.
+  Import/validate gained deadline, consent, nesting-check and
+  felling invariants.
+
 ## 1.5.0
 
 - Housekeeping (schema migration 96): `housekeeping zone-create`

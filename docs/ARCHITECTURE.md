@@ -1154,3 +1154,12 @@ refused around visitors. Failed inspections open reclean
 actions that close only on later cleaning evidence, and spill
 reports resolve against response targets through the clean
 that dealt with them.
+
+## Grounds
+
+`grounds.py` manages trees, planting and seasonal care: tree
+inspection intervals follow visitor target and condition,
+inspections raise severity-deadlined work, nesting-season work
+needs a clear nesting check and protected trees need consent.
+Beds carry weekly water budgets by planting kind with watering
+logged by source, and seasonal tasks close with evidence.

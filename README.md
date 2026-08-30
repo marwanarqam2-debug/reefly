@@ -263,6 +263,13 @@ reefly housekeeping inspect WC-MAIN --score 62 --inspector "Mia Manager"
 reefly housekeeping spill-report REEF-GAL --kind broken-glass --reported-at 11:00
 reefly housekeeping due
 reefly housekeeping report
+reefly grounds tree-create OAK-1 --species "English oak" --location "entrance plaza" --target high --protected
+reefly grounds tree-inspect OAK-1 --condition poor --inspector "Arborist Ann" --work-kind deadwood-removal --work-severity urgent
+reefly grounds nesting-check OAK-1 --checker Ecologist --active-nests 0
+reefly grounds bed-create DRY-1 --name "Mediterranean bed" --kind drought-tolerant --area-m2 50
+reefly grounds watering DRY-1 --litres 300 --source rainwater
+reefly grounds due
+reefly grounds report
 reefly equipment create PUMP-1 --name "Return pump" --kind pump --tank REEF-1
 reefly equipment risk
 reefly equipment redundancy
