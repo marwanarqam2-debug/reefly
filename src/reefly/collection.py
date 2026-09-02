@@ -35,9 +35,9 @@ from reefly.values import (
     date_or_today,
     format_money,
     now_iso,
+    optional_money_cents,
     optional_text,
     parse_date,
-    parse_money_cents,
     percent,
     require_not_before,
     today_iso,
@@ -98,15 +98,6 @@ COMMITTED_STATUSES = ("approved", "ordered", "in-transit")
 # Above this total, approval must come from someone other than the
 # proposer even for a least-concern species.
 FOUR_EYES_THRESHOLD_CENTS = 100_000
-
-
-def _money(value: str | int | None, field: str) -> int:
-    if value is None:
-        return 0
-    cents = parse_money_cents(value, field) if isinstance(value, str) else value
-    if cents < 0:
-        raise ValidationError(f"{field} must not be negative", code="invalid_money")
-    return cents
 
 
 # -- institutions -------------------------------------------------------
@@ -381,8 +372,8 @@ def propose_acquisition(
 ) -> Row:
     quantity = validate_int(quantity, "quantity", minimum=1, maximum=100_000)
     source_kind = validate_choice(source_kind, SOURCE_KINDS, "source_kind")
-    unit_cents = _money(unit_cost, "unit_cost")
-    transport_cents = _money(transport_cost, "transport_cost")
+    unit_cents = optional_money_cents(unit_cost, "unit_cost")
+    transport_cents = optional_money_cents(transport_cost, "transport_cost")
     if source_kind in ("donation", "rescue", "confiscation", "bred") and unit_cents:
         raise ValidationError(
             f"a {source_kind} acquisition has no purchase price; "
@@ -976,7 +967,7 @@ def propose_deaccession(
 ) -> Row:
     kind = validate_choice(kind, DEACCESSION_KINDS, "kind")
     reason = validate_text(reason, "reason", max_len=300)
-    transport_cents = _money(transport_cost, "transport_cost")
+    transport_cents = optional_money_cents(transport_cost, "transport_cost")
     if kind in ("loan-out", "transfer-out", "return") and not institution_code:
         raise ValidationError(
             f"a {kind} needs a destination institution",

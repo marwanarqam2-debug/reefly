@@ -174,6 +174,20 @@ def parse_money_cents(value: str, field: str = "amount") -> int:
     return -cents if negative else cents
 
 
+def optional_money_cents(value: str | int | None, field: str) -> int:
+    """Optional non-negative money: None is zero, strings parse.
+
+    The one shared implementation for the ``*_cost`` parameters
+    several domain modules accept; modules must not redefine it
+    locally (collection and transport each carried a copy until
+    the 1.6.1 cleanup).
+    """
+    if value is None:
+        return 0
+    cents = parse_money_cents(value, field) if isinstance(value, str) else value
+    return validate_int(cents, field, minimum=0)
+
+
 def format_money(cents: int) -> str:
     sign = "-" if cents < 0 else ""
     cents = abs(cents)

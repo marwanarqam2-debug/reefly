@@ -41,9 +41,9 @@ from reefly.store import Row, Store
 from reefly.values import (
     date_or_today,
     now_iso,
+    optional_money_cents,
     optional_text,
     parse_date,
-    parse_money_cents,
     today_iso,
     validate_choice,
     validate_code,
@@ -75,13 +75,6 @@ MIN_PACKING_OXYGEN_MG_L = 5.0
 # Acclimation is complete once bag and tank nearly agree.
 ACCLIMATION_TEMP_TOLERANCE_C = 0.5
 ACCLIMATION_SALINITY_TOLERANCE_PPT = 1.0
-
-
-def _money(value: str | int | None, field: str) -> int:
-    if value is None:
-        return 0
-    cents = parse_money_cents(value, field) if isinstance(value, str) else value
-    return validate_int(cents, field, minimum=0)
 
 
 def required_litres(species: Row, quantity: int) -> float:
@@ -342,7 +335,7 @@ def plan_shipment(
             "an outbound shipment has no destination tank here",
             code="invalid_destination",
         )
-    cost_cents = _money(transport_cost, "transport_cost")
+    cost_cents = optional_money_cents(transport_cost, "transport_cost")
     now = now_iso()
     with store.mutate(actor) as conn:
         if conn.execute(
