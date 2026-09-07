@@ -1,0 +1,12 @@
+services:
+  reefly:
+    build: .
+    environment:
+      REEFLY_DB: /data/reefly.db
+      REEFLY_ACTOR: ${REEFLY_ACTOR:-keeper}
+    volumes:
+      - reefly-data:/data
+    command: ["health"]
+
+volumes:
+  reefly-data:
