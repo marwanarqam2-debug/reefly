@@ -136,6 +136,32 @@ def test_date_helpers_are_not_redefined_per_module() -> None:
     assert offenders == []
 
 
+def test_money_helper_is_not_redefined_per_module() -> None:
+    """Regression guard: the helper lives once, in reefly.values.
+
+    Collection and transport each carried a near-identical
+    ``_money`` copy until the 1.6.1 cleanup; callers use
+    ``values.optional_money_cents``.
+    """
+    src = Path(__file__).resolve().parent.parent / "src" / "reefly"
+    offenders = [
+        module.name
+        for module in sorted(src.glob("*.py"))
+        if module.name != "values.py"
+        and re.search(
+            r"^def _?money\(",
+            module.read_text(encoding="utf-8"),
+            re.M,
+        )
+    ]
+    assert offenders == []
+    assert values.optional_money_cents(None, "cost") == 0
+    assert values.optional_money_cents("12.50", "cost") == 1250
+    assert values.optional_money_cents(300, "cost") == 300
+    with pytest.raises(ValidationError):
+        values.optional_money_cents(-1, "cost")
+
+
 def test_active_keeper_helper_is_not_redefined_per_module() -> None:
     """Regression guard: the helper lives once, in reefly.keepers.
 
