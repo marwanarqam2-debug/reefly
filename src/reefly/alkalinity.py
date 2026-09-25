@@ -52,6 +52,8 @@ from reefly.values import (
     add_days,
     date_or_today,
     days_between,
+    equipment_manual_moves,
+    guard_manual_move,
     now_iso,
     optional_text,
     percent,
@@ -99,13 +101,7 @@ _CORRECTIVE: dict[str, tuple[str, ...]] = {
     "consumable-exhausted": ("refill", "co2-change"),
     "ph-risk": ("adjustment", "probe-calibration"),
 }
-_MANUAL_MOVES: dict[str, tuple[str, ...]] = {
-    "standby": ("running", "maintenance", "decommissioned"),
-    "running": ("standby", "maintenance", "decommissioned"),
-    "degraded": ("decommissioned",),
-    "maintenance": ("standby", "decommissioned"),
-    "decommissioned": (),
-}
+_MANUAL_MOVES = equipment_manual_moves(("degraded",))
 _CONSUMABLE_FOR_METHOD = {
     "calcium-reactor": ("media", "kg"),
     "kalkwasser": ("kalk", "kg"),
@@ -443,22 +439,17 @@ def set_status(
     with store.mutate(actor) as conn:
         system = _system_row(store, code)
         current = str(system["status"])
-        if status == current:
-            raise ConflictError(
-                f"dosing system {system['code']} is already {status}",
-                code="status_unchanged",
-            )
-        if status not in _MANUAL_MOVES[current]:
-            hint = (
-                "; a degraded system recovers through its corrective"
-                " event and a fit reading"
-                if current == "degraded"
-                else ""
-            )
-            raise ConflictError(
-                f"a {current} system cannot move to {status} directly{hint}",
-                code="status_move_refused",
-            )
+        guard_manual_move(
+            "dosing system",
+            str(system["code"]),
+            current,
+            status,
+            _MANUAL_MOVES,
+            fault_hints={
+                "degraded": "; a degraded system recovers through its corrective "
+                "event and a fit reading",
+            },
+        )
         conn.execute(
             "UPDATE alkalinity_systems SET status = ?, updated_at = ?"
             " WHERE code = ?",

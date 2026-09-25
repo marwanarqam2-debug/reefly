@@ -60,6 +60,8 @@ from reefly.values import (
     add_days,
     date_or_today,
     days_between,
+    equipment_manual_moves,
+    guard_manual_move,
     now_iso,
     optional_text,
     percent,
@@ -142,13 +144,7 @@ _CORRECTIVE: dict[str, tuple[str, ...]] = {
     "prefilter-clogged": ("prefilter-change",),
     "chlorine-breakthrough": ("carbon-change",),
 }
-_MANUAL_MOVES: dict[str, tuple[str, ...]] = {
-    "running": ("standby", "maintenance", "decommissioned"),
-    "standby": ("running", "maintenance", "decommissioned"),
-    "degraded": ("decommissioned",),
-    "maintenance": ("standby", "decommissioned"),
-    "decommissioned": (),
-}
+_MANUAL_MOVES = equipment_manual_moves(("degraded",))
 
 
 def rejection_percent(feed_tds_ppm: float, product_tds_ppm: float) -> float:
@@ -528,22 +524,17 @@ def set_status(
     with store.mutate(actor) as conn:
         unit = _unit_row(store, code)
         current = str(unit["status"])
-        if status == current:
-            raise ConflictError(
-                f"unit {unit['code']} is already {status}",
-                code="status_unchanged",
-            )
-        if status not in _MANUAL_MOVES[current]:
-            hint = (
-                "; a degraded unit recovers through its corrective"
-                " event and a fit reading"
-                if current == "degraded"
-                else ""
-            )
-            raise ConflictError(
-                f"a {current} unit cannot move to {status} directly{hint}",
-                code="status_move_refused",
-            )
+        guard_manual_move(
+            "unit",
+            str(unit["code"]),
+            current,
+            status,
+            _MANUAL_MOVES,
+            fault_hints={
+                "degraded": "; a degraded unit recovers through its corrective event "
+                "and a fit reading",
+            },
+        )
         conn.execute(
             "UPDATE rodi_units SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), unit["code"]),

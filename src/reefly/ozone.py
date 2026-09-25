@@ -46,6 +46,8 @@ from reefly.values import (
     add_days,
     date_or_today,
     days_between,
+    equipment_manual_moves,
+    guard_manual_move,
     now_iso,
     optional_text,
     percent,
@@ -70,13 +72,7 @@ READING_STALE_DAYS = 7
 APPROVER_ROLES = ("senior-keeper", "manager", "vet-tech")
 STATUSES = ("running", "standby", "tripped", "maintenance", "decommissioned")
 #: Allowed manual status moves; tripped exits only via restart.
-_MANUAL_MOVES: dict[str, tuple[str, ...]] = {
-    "running": ("standby", "maintenance", "decommissioned"),
-    "standby": ("running", "maintenance", "decommissioned"),
-    "maintenance": ("standby", "decommissioned"),
-    "tripped": ("decommissioned",),
-    "decommissioned": (),
-}
+_MANUAL_MOVES = equipment_manual_moves(("tripped",))
 
 
 def _system_row(store: Store, code: str) -> Row:
@@ -266,21 +262,16 @@ def set_status(
     with store.mutate(actor) as conn:
         system = _system_row(store, code)
         current = str(system["status"])
-        if status == current:
-            raise ConflictError(
-                f"system {system['code']} is already {status}",
-                code="status_unchanged",
-            )
-        if status not in _MANUAL_MOVES[current]:
-            raise ConflictError(
-                f"a {current} system cannot move to {status} directly"
-                + (
-                    "; a tripped system restarts through the restart" " gates"
-                    if current == "tripped"
-                    else ""
-                ),
-                code="status_move_refused",
-            )
+        guard_manual_move(
+            "system",
+            str(system["code"]),
+            current,
+            status,
+            _MANUAL_MOVES,
+            fault_hints={
+                "tripped": "; a tripped system restarts through the restart gates",
+            },
+        )
         conn.execute(
             "UPDATE ozone_systems SET status = ?, updated_at = ?" " WHERE code = ?",
             (status, now_iso(), system["code"]),

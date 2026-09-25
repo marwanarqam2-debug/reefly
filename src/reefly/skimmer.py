@@ -54,6 +54,8 @@ from reefly.values import (
     add_days,
     date_or_today,
     days_between,
+    equipment_manual_moves,
+    guard_manual_move,
     now_iso,
     optional_text,
     percent,
@@ -99,13 +101,7 @@ _CORRECTIVE: dict[str, tuple[str, ...]] = {
     "over-skimming": ("adjustment",),
     "under-skimming": ("neck-clean", "adjustment"),
 }
-_MANUAL_MOVES: dict[str, tuple[str, ...]] = {
-    "standby": ("running", "maintenance", "decommissioned"),
-    "running": ("standby", "maintenance", "decommissioned"),
-    "degraded": ("decommissioned",),
-    "maintenance": ("standby", "decommissioned"),
-    "decommissioned": (),
-}
+_MANUAL_MOVES = equipment_manual_moves(("degraded",))
 
 
 def neck_area_cm2(neck_diameter_cm: float) -> float:
@@ -427,22 +423,17 @@ def set_status(
     with store.mutate(actor) as conn:
         unit = _unit_row(store, code)
         current = str(unit["status"])
-        if status == current:
-            raise ConflictError(
-                f"skimmer {unit['code']} is already {status}",
-                code="status_unchanged",
-            )
-        if status not in _MANUAL_MOVES[current]:
-            hint = (
-                "; a degraded skimmer recovers through its corrective"
-                " event and a fit reading"
-                if current == "degraded"
-                else ""
-            )
-            raise ConflictError(
-                f"a {current} skimmer cannot move to {status} directly{hint}",
-                code="status_move_refused",
-            )
+        guard_manual_move(
+            "skimmer",
+            str(unit["code"]),
+            current,
+            status,
+            _MANUAL_MOVES,
+            fault_hints={
+                "degraded": "; a degraded skimmer recovers through its corrective "
+                "event and a fit reading",
+            },
+        )
         conn.execute(
             "UPDATE skimmer_units SET status = ?, updated_at = ?" " WHERE code = ?",
             (status, now_iso(), unit["code"]),

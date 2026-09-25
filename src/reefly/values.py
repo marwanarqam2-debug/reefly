@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from reefly.errors import ValidationError
+from reefly.errors import ConflictError, ValidationError
 
 CODE_RE = re.compile(r"^[A-Z][A-Z0-9_-]{1,31}$")
 MONEY_RE = re.compile(r"^-?\d+(\.\d{1,2})?$")
@@ -243,3 +243,53 @@ def add_months(day: str, months: int) -> str:
         next_month = date(year, month + 1, 1)
     last_day = (next_month - date(year, month, 1)).days
     return date(year, month, min(parsed.day, last_day)).isoformat()
+
+
+# -- equipment status transitions ---------------------------------------------
+#
+# The life-support equipment modules (alkalinity, ozone, power,
+# rodi, skimmer, uv) share one manual status machine: running and
+# standby swap freely, either can enter maintenance, maintenance
+# returns to standby, anything can decommission, and a fault
+# status (degraded, tripped) can only decommission by hand --
+# recovery goes through the module's corrective gates, never a
+# bare status flip. The map and its guard live here once; modules
+# name their fault statuses and recovery hints.
+
+
+def equipment_manual_moves(
+    fault_statuses: tuple[str, ...],
+) -> dict[str, tuple[str, ...]]:
+    """Manual status moves for life-support equipment."""
+    moves: dict[str, tuple[str, ...]] = {
+        "standby": ("running", "maintenance", "decommissioned"),
+        "running": ("standby", "maintenance", "decommissioned"),
+        "maintenance": ("standby", "decommissioned"),
+        "decommissioned": (),
+    }
+    for fault in fault_statuses:
+        moves[fault] = ("decommissioned",)
+    return moves
+
+
+def guard_manual_move(
+    entity: str,
+    code: str,
+    current: str,
+    target: str,
+    moves: dict[str, tuple[str, ...]],
+    *,
+    fault_hints: dict[str, str] | None = None,
+) -> None:
+    """Refuse an unchanged or non-manual equipment status move."""
+    if target == current:
+        raise ConflictError(
+            f"{entity} {code} is already {target}",
+            code="status_unchanged",
+        )
+    if target not in moves.get(current, ()):
+        hint = (fault_hints or {}).get(current, "")
+        raise ConflictError(
+            f"a {current} {entity} cannot move to {target} directly{hint}",
+            code="status_move_refused",
+        )

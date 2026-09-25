@@ -46,6 +46,8 @@ from reefly.store import Row, Store
 from reefly.values import (
     add_days,
     date_or_today,
+    equipment_manual_moves,
+    guard_manual_move,
     now_iso,
     optional_text,
     percent,
@@ -85,13 +87,7 @@ FUEL_LOW_PERCENT = 25.0
 HEADROOM_LOW_PERCENT = 10.0
 UPS_USABLE_FRACTION = 0.8
 
-_MANUAL_MOVES: dict[str, tuple[str, ...]] = {
-    "standby": ("running", "maintenance", "decommissioned"),
-    "running": ("standby", "maintenance", "decommissioned"),
-    "degraded": ("decommissioned",),
-    "maintenance": ("standby", "decommissioned"),
-    "decommissioned": (),
-}
+_MANUAL_MOVES = equipment_manual_moves(("degraded",))
 
 
 def derated_capacity_kw(rated_kw: float, derating_percent: float) -> float:
@@ -380,22 +376,17 @@ def set_status(
     with store.mutate(actor) as conn:
         generator = _generator_row(store, code)
         current = str(generator["status"])
-        if status == current:
-            raise ConflictError(
-                f"generator {generator['code']} is already {status}",
-                code="status_unchanged",
-            )
-        if status not in _MANUAL_MOVES[current]:
-            hint = (
-                "; a degraded generator recovers through service and"
-                " a passing exercise test"
-                if current == "degraded"
-                else ""
-            )
-            raise ConflictError(
-                f"a {current} generator cannot move to {status}" f" directly{hint}",
-                code="status_move_refused",
-            )
+        guard_manual_move(
+            "generator",
+            str(generator["code"]),
+            current,
+            status,
+            _MANUAL_MOVES,
+            fault_hints={
+                "degraded": "; a degraded generator recovers through service and a "
+                "passing exercise test",
+            },
+        )
         conn.execute(
             "UPDATE generators SET status = ?, updated_at = ?" " WHERE code = ?",
             (status, now_iso(), generator["code"]),

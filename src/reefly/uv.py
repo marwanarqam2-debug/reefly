@@ -68,6 +68,8 @@ from reefly.values import (
     add_days,
     date_or_today,
     days_between,
+    equipment_manual_moves,
+    guard_manual_move,
     now_iso,
     optional_text,
     percent,
@@ -127,14 +129,7 @@ STATUSES = (
 #: Allowed manual status moves. Degraded exits only through a
 #: corrective action plus a meets-target reading; tripped exits
 #: only through the restart gates.
-_MANUAL_MOVES: dict[str, tuple[str, ...]] = {
-    "running": ("standby", "maintenance", "decommissioned"),
-    "standby": ("running", "maintenance", "decommissioned"),
-    "degraded": ("decommissioned",),
-    "tripped": ("decommissioned",),
-    "maintenance": ("standby", "decommissioned"),
-    "decommissioned": (),
-}
+_MANUAL_MOVES = equipment_manual_moves(("degraded", "tripped"))
 
 
 def lamp_age_factor(lamp_hours: float, rated_life_hours: int) -> float:
@@ -484,24 +479,18 @@ def set_status(
     with store.mutate(actor) as conn:
         unit = _unit_row(store, code)
         current = str(unit["status"])
-        if status == current:
-            raise ConflictError(
-                f"unit {unit['code']} is already {status}",
-                code="status_unchanged",
-            )
-        if status not in _MANUAL_MOVES[current]:
-            hint = (
-                "; a degraded unit recovers through a corrective"
-                " action and a meets-target reading"
-                if current == "degraded"
-                else "; a tripped unit restarts through the restart gates"
-                if current == "tripped"
-                else ""
-            )
-            raise ConflictError(
-                f"a {current} unit cannot move to {status} directly{hint}",
-                code="status_move_refused",
-            )
+        guard_manual_move(
+            "unit",
+            str(unit["code"]),
+            current,
+            status,
+            _MANUAL_MOVES,
+            fault_hints={
+                "degraded": "; a degraded unit recovers through a corrective action "
+                "and a meets-target reading",
+                "tripped": "; a tripped unit restarts through the restart gates",
+            },
+        )
         conn.execute(
             "UPDATE uv_units SET status = ?, updated_at = ? WHERE code = ?",
             (status, now_iso(), unit["code"]),
