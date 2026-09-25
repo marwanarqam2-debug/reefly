@@ -3,6 +3,20 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.6.1
+
+- Quality fixes from the $700-milestone API grade. The
+  near-identical `_money` helpers in collection and transport
+  are consolidated into `values.optional_money_cents` with a
+  regression guard against per-module redefinition, matching
+  the earlier date-helper and keeper-helper cleanups. A release
+  workflow now builds the sdist and wheel on version tags,
+  verifies the wheel installs and runs, checks the tag matches
+  the package version and uploads the distributions as
+  artifacts. A `docker-compose.yml` runs the image against a
+  named volume, and the README gains upgrading and
+  troubleshooting sections.
+
 ## 1.6.0
 
 - Grounds (schema migration 97): `grounds tree-create` registers

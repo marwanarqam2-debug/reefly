@@ -736,6 +736,32 @@ reefly health
   verified pre-import backup beside it (`<db>.pre-import-<time>.bak`
   with manifest) and reports its path.
 
+## Upgrading
+
+Schema migrations are append-only and run automatically when a
+database is opened, so upgrading is: install the new version,
+then run any command against the existing database. Take a
+backup first (`reefly backup create`) -- migrations never
+rewrite history, but a backup is cheaper than regret. Export
+files carry a format version and import refuses a newer format
+than it understands; keeper PINs never travel in an export and
+are re-enrolled after import.
+
+## Troubleshooting
+
+- `error [actor_required]`: mutating commands need `--actor` or
+  `REEFLY_ACTOR`; the audit log always names who changed what.
+- `error [database_permissions]`: the database file (and its
+  `-wal`/`-shm` sidecars) must be mode 0600; Reefly refuses to
+  open a world-readable database rather than quietly fixing it.
+  `chmod 600` the file, or run `reefly doctor` for a full check.
+- Exit code 1 is a negative answer (not found, failed check),
+  not a crash; exit code 2 is unusable input. Add `--json` for
+  machine-readable output including the stable error code.
+- A locked database means another Reefly process is writing;
+  mutations serialise with `BEGIN IMMEDIATE`, so retry once the
+  other command finishes.
+
 ## Development
 
 ```bash
