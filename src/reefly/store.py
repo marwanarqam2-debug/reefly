@@ -19,6 +19,7 @@ Conventions shared by every domain module:
 
 from __future__ import annotations
 
+import logging
 import os
 import sqlite3
 import stat
@@ -28,6 +29,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from reefly.errors import StoreError
+from reefly.observability import log_event
 from reefly.schema import LATEST_VERSION, MIGRATIONS
 from reefly.values import now_iso, require_actor
 
@@ -258,6 +260,14 @@ class Store:
             "INSERT INTO audit_log (at, actor, action, entity, entity_code,"
             " detail) VALUES (?, ?, ?, ?, ?, ?)",
             (now_iso(), actor, action, entity, entity_code, detail),
+        )
+        log_event(
+            logging.INFO,
+            "mutation",
+            actor=actor,
+            action=action,
+            entity=entity,
+            entity_code=entity_code,
         )
 
     def close(self) -> None:

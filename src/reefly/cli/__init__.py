@@ -16,6 +16,7 @@ this module only assembles the parser and routes dispatch.
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 
@@ -84,6 +85,7 @@ from reefly.cli import (
 )
 from reefly.cli._common import Result
 from reefly.errors import ReeflyError
+from reefly.observability import log_event
 from reefly.render import to_json
 from reefly.store import Store
 
@@ -193,6 +195,13 @@ def main(argv: list[str] | None = None) -> int:
             store.keeper_pin = os.environ.get("REEFLY_PIN") or None
             payload, text = dispatch(store, args)
     except ReeflyError as exc:
+        log_event(
+            logging.WARNING,
+            "command refused",
+            command=args.command,
+            error_code=exc.code,
+            exit_code=exc.exit_code,
+        )
         if args.json:
             print(to_json(exc.as_dict()), file=sys.stderr)
         else:
