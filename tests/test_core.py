@@ -162,6 +162,37 @@ def test_money_helper_is_not_redefined_per_module() -> None:
         values.optional_money_cents(-1, "cost")
 
 
+def test_equipment_moves_are_not_redefined_per_module() -> None:
+    """Regression guard: the status machine lives in reefly.values.
+
+    Alkalinity, ozone, power, rodi, skimmer and uv each carried a
+    copy-pasted ``_MANUAL_MOVES`` map and guard clause until the
+    1.6.2 cleanup; modules now declare only their fault statuses
+    and recovery hints.
+    """
+    src = Path(__file__).resolve().parent.parent / "src" / "reefly"
+    offenders = [
+        module.name
+        for module in sorted(src.glob("*.py"))
+        if module.name != "values.py"
+        and re.search(
+            r"_MANUAL_MOVES\s*[:=]\s*\{",
+            module.read_text(encoding="utf-8"),
+        )
+    ]
+    assert offenders == []
+    moves = values.equipment_manual_moves(("degraded", "tripped"))
+    assert moves["running"] == ("standby", "maintenance", "decommissioned")
+    assert moves["degraded"] == ("decommissioned",)
+    assert moves["decommissioned"] == ()
+    with pytest.raises(ConflictError) as exc:
+        values.guard_manual_move("unit", "UV-1", "degraded", "running", moves)
+    assert exc.value.code == "status_move_refused"
+    with pytest.raises(ConflictError) as exc:
+        values.guard_manual_move("unit", "UV-1", "running", "running", moves)
+    assert exc.value.code == "status_unchanged"
+
+
 def test_active_keeper_helper_is_not_redefined_per_module() -> None:
     """Regression guard: the helper lives once, in reefly.keepers.
 

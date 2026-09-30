@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from reefly import exhibits, species, tanks
 from reefly.store import Store
 
@@ -12,7 +14,7 @@ def make_store() -> Store:
     return Store(":memory:")
 
 
-def seed_exhibit(store: Store, code: str = "REEF") -> dict:
+def seed_exhibit(store: Store, code: str = "REEF") -> dict[str, object]:
     return exhibits.create_exhibit(
         store,
         ACTOR,
@@ -24,10 +26,12 @@ def seed_exhibit(store: Store, code: str = "REEF") -> dict:
     )
 
 
-def seed_tank(store: Store, code: str = "REEF-1", **overrides: object) -> dict:
+def seed_tank(
+    store: Store, code: str = "REEF-1", **overrides: object
+) -> dict[str, object]:
     if not store.one("SELECT code FROM exhibits WHERE code='REEF'"):
         seed_exhibit(store)
-    kwargs: dict = {
+    kwargs: dict[str, Any] = {
         "code": code,
         "exhibit_code": "REEF",
         "name": "Main Reef Tank",
@@ -41,8 +45,10 @@ def seed_tank(store: Store, code: str = "REEF-1", **overrides: object) -> dict:
     return tanks.create_tank(store, ACTOR, **kwargs)
 
 
-def seed_species(store: Store, code: str = "CLOWN", **overrides: object) -> dict:
-    kwargs: dict = {
+def seed_species(
+    store: Store, code: str = "CLOWN", **overrides: object
+) -> dict[str, object]:
+    kwargs: dict[str, Any] = {
         "code": code,
         "common_name": "Ocellaris Clownfish",
         "scientific_name": "Amphiprion ocellaris",
