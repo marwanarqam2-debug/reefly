@@ -43,7 +43,7 @@ jobs:
       - name: Ruff format check
         run: ruff format --check src tests
       - name: Mypy (strict)
-        run: mypy src
+        run: mypy src tests/helpers.py
       - name: Dependency audit
         run: pip-audit --strict
 

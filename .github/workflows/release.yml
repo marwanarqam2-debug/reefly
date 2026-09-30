@@ -35,3 +35,16 @@ jobs:
         with:
           name: reefly-dist
           path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: reefly-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
