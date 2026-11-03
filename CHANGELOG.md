@@ -3,6 +3,22 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
+## 1.6.2
+
+- Quality fixes from the second $700-milestone API grade. The
+  life-support equipment status machine copy-pasted across
+  alkalinity, ozone, power, rodi, skimmer and uv is consolidated
+  into `values.equipment_manual_moves` and
+  `values.guard_manual_move`, with modules declaring only their
+  fault statuses and recovery hints and a regression guard
+  against redefinition. Structured operational logging arrives:
+  stdlib logging with a JSON-lines formatter, silent unless
+  `REEFLY_LOG` is set, emitting committed mutations and refused
+  commands to stderr so stdout answers stay clean. The release
+  workflow gains a PyPI trusted-publishing job behind the
+  verified build, and CI type-checks the shared test helpers
+  alongside `src`.
+
 ## 1.6.1
 
 - Quality fixes from the $700-milestone API grade. The
