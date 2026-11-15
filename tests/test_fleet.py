@@ -19,10 +19,10 @@ def make_vehicle(store: Store, **overrides: object) -> dict:
         "seats": 3,
         "meter_value": 50_000,
         "expected_consumption_per_100": 9.0,
-        "insurance_expires_on": "2027-01-01",
-        "inspection_expires_on": "2026-12-01",
-        "acquired_on": "2025-06-01",
-        "last_service_on": "2026-01-01",
+        "insurance_expires_on": "2024-01-01",
+        "inspection_expires_on": "2023-12-01",
+        "acquired_on": "2022-06-01",
+        "last_service_on": "2023-01-01",
     }
     kwargs.update(overrides)
     return fleet.create_vehicle(store, ACTOR, **kwargs)
@@ -81,7 +81,7 @@ def test_trip_authorisation_gates() -> None:
             vehicle_code="VAN-1",
             driver_code="ANA",
             purpose="feed-run",
-            departed_on="2026-02-01",
+            departed_on="2023-02-01",
         )
     assert exc.value.code == "licence_category_missing"
     make_driver(
@@ -89,7 +89,7 @@ def test_trip_authorisation_gates() -> None:
         code="BEN",
         name="Ben",
         licence_categories="B",
-        licence_expires_on="2026-01-01",
+        licence_expires_on="2023-01-01",
     )
     with pytest.raises(ValidationError) as exc:
         fleet.start_trip(
@@ -98,7 +98,7 @@ def test_trip_authorisation_gates() -> None:
             vehicle_code="VAN-1",
             driver_code="BEN",
             purpose="feed-run",
-            departed_on="2026-02-01",
+            departed_on="2023-02-01",
         )
     assert exc.value.code == "licence_expired"
     make_driver(store, code="CY", name="Cy", licence_categories="B")
@@ -109,7 +109,7 @@ def test_trip_authorisation_gates() -> None:
             vehicle_code="VAN-1",
             driver_code="CY",
             purpose="feed-run",
-            departed_on="2026-02-01",
+            departed_on="2023-02-01",
             load_kg=900,
         )
     assert exc.value.code == "load_over_capacity"
@@ -120,7 +120,7 @@ def test_trip_authorisation_gates() -> None:
             vehicle_code="VAN-1",
             driver_code="CY",
             purpose="visitor-shuttle",
-            departed_on="2026-02-01",
+            departed_on="2023-02-01",
             passengers=4,
         )
     assert exc.value.code == "passengers_over_seats"
@@ -131,7 +131,7 @@ def test_trip_authorisation_gates() -> None:
             vehicle_code="VAN-1",
             driver_code="CY",
             purpose="feed-run",
-            departed_on="2027-02-01",
+            departed_on="2024-02-01",
         )
     assert exc.value.code == "insurance_expired"
 
@@ -146,7 +146,7 @@ def test_trip_lifecycle_and_consumption_flag() -> None:
         vehicle_code="VAN-1",
         driver_code="ANA",
         purpose="animal-collection",
-        departed_on="2026-02-01",
+        departed_on="2023-02-01",
         load_kg=200,
         destination="partner aquarium",
     )
@@ -159,7 +159,7 @@ def test_trip_lifecycle_and_consumption_flag() -> None:
             vehicle_code="VAN-1",
             driver_code="ANA",
             purpose="general",
-            departed_on="2026-02-01",
+            departed_on="2023-02-01",
         )
     assert exc.value.code in ("vehicle_out", "driver_out")
     with pytest.raises(ValidationError) as exc:
@@ -168,7 +168,7 @@ def test_trip_lifecycle_and_consumption_flag() -> None:
             ACTOR,
             trip["id"],
             end_meter=49_900,
-            returned_on="2026-02-01",
+            returned_on="2023-02-01",
         )
     assert exc.value.code == "meter_went_backwards"
     returned = fleet.return_trip(
@@ -177,7 +177,7 @@ def test_trip_lifecycle_and_consumption_flag() -> None:
         trip["id"],
         end_meter=50_200,
         fuel_litres=40,
-        returned_on="2026-02-02",
+        returned_on="2023-02-02",
     )
     assert returned["distance"] == 200
     assert returned["consumption_per_100"] == pytest.approx(20.0)
@@ -189,7 +189,7 @@ def test_trip_lifecycle_and_consumption_flag() -> None:
             ACTOR,
             trip["id"],
             end_meter=50_300,
-            returned_on="2026-02-03",
+            returned_on="2023-02-03",
         )
     trip2 = fleet.start_trip(
         store,
@@ -197,7 +197,7 @@ def test_trip_lifecycle_and_consumption_flag() -> None:
         vehicle_code="VAN-1",
         driver_code="ANA",
         purpose="general",
-        departed_on="2026-02-05",
+        departed_on="2023-02-05",
     )
     cancelled = fleet.cancel_trip(
         store, ACTOR, trip2["id"], reason="collection postponed"
@@ -215,7 +215,7 @@ def test_pre_use_check_grounds_and_rectification_lifts() -> None:
         "VAN-1",
         checked_by="ana",
         failed_items="bodywork",
-        on="2026-02-01",
+        on="2023-02-01",
     )
     assert minor["verdict"] == "fail"
     assert minor["vehicle_status"] == "in-service"
@@ -225,7 +225,7 @@ def test_pre_use_check_grounds_and_rectification_lifts() -> None:
         "VAN-1",
         checked_by="ana",
         failed_items="brakes,lights",
-        on="2026-02-02",
+        on="2023-02-02",
     )
     assert safety["vehicle_status"] == "out-of-service"
     with pytest.raises(ConflictError) as exc:
@@ -235,7 +235,7 @@ def test_pre_use_check_grounds_and_rectification_lifts() -> None:
             vehicle_code="VAN-1",
             driver_code="ANA",
             purpose="general",
-            departed_on="2026-02-02",
+            departed_on="2023-02-02",
         )
     assert exc.value.code == "vehicle_not_in_service"
     with pytest.raises(ConflictError) as exc:
@@ -248,11 +248,11 @@ def test_pre_use_check_grounds_and_rectification_lifts() -> None:
             defect_id,
             rectified_by="garage",
             rectification="repaired and tested",
-            on="2026-02-03",
+            on="2023-02-03",
         )
     assert fleet.get_vehicle(store, "VAN-1")["status"] == "in-service"
     passed = fleet.record_check(
-        store, ACTOR, "VAN-1", checked_by="ana", on="2026-02-04"
+        store, ACTOR, "VAN-1", checked_by="ana", on="2023-02-04"
     )
     assert passed["verdict"] == "pass"
     assert passed["defect_ids"] == []
@@ -261,7 +261,7 @@ def test_pre_use_check_grounds_and_rectification_lifts() -> None:
 def test_service_events_documents_and_report() -> None:
     store = make_store()
     make_vehicle(store, service_interval_meter=5_000)
-    make_driver(store, licence_expires_on="2026-02-20")
+    make_driver(store, licence_expires_on="2023-02-20")
     # Meter reaches the service interval after a long trip.
     trip = fleet.start_trip(
         store,
@@ -269,7 +269,7 @@ def test_service_events_documents_and_report() -> None:
         vehicle_code="VAN-1",
         driver_code="ANA",
         purpose="feed-run",
-        departed_on="2026-02-01",
+        departed_on="2023-02-01",
     )
     fleet.return_trip(
         store,
@@ -277,9 +277,9 @@ def test_service_events_documents_and_report() -> None:
         trip["id"],
         end_meter=55_100,
         fuel_litres=450,
-        returned_on="2026-02-03",
+        returned_on="2023-02-03",
     )
-    due = fleet.fleet_due(store, as_of="2026-02-04")
+    due = fleet.fleet_due(store, as_of="2023-02-04")
     assert [v["code"] for v in due["service_due"]] == ["VAN-1"]
     assert [d["code"] for d in due["drivers_licence_expiring"]] == ["ANA"]
     with pytest.raises(ValidationError) as exc:
@@ -288,7 +288,7 @@ def test_service_events_documents_and_report() -> None:
             ACTOR,
             "VAN-1",
             kind="insurance-renewal",
-            on="2026-02-04",
+            on="2023-02-04",
             cost="900.00",
         )
     assert exc.value.code == "expiry_required"
@@ -297,7 +297,7 @@ def test_service_events_documents_and_report() -> None:
         ACTOR,
         "VAN-1",
         kind="service",
-        on="2026-02-05",
+        on="2023-02-05",
         cost="350.00",
         provider="city garage",
     )
@@ -306,15 +306,15 @@ def test_service_events_documents_and_report() -> None:
         ACTOR,
         "VAN-1",
         kind="insurance-renewal",
-        on="2026-02-05",
+        on="2023-02-05",
         cost="900.00",
         new_expiry_on="2028-01-01",
     )
-    vehicle = fleet.get_vehicle(store, "VAN-1", as_of="2026-02-06")
+    vehicle = fleet.get_vehicle(store, "VAN-1", as_of="2023-02-06")
     assert vehicle["service_due"] is False
     assert vehicle["insurance_expires_on"] == "2028-01-01"
     assert vehicle["last_service_meter"] == 55_100
-    report = fleet.fleet_report(store, as_of="2026-02-06")
+    report = fleet.fleet_report(store, as_of="2023-02-06")
     entry = report["vehicles"][0]
     assert entry["trips"] == 1
     assert entry["distance"] == 5_100

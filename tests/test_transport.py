@@ -51,8 +51,8 @@ def seeded():
         kind="transport",
         authority="City Council",
         reference_number="MV-1",
-        issued_on="2026-01-01",
-        expires_on="2027-01-01",
+        issued_on="2023-01-01",
+        expires_on="2024-01-01",
     )
     transport.create_container(
         store,
@@ -73,8 +73,8 @@ def plan_outbound(store, code="SHIP-1", **overrides):
         "direction": "outbound",
         "purpose": "loan",
         "institution_code": "BAYAQ",
-        "departs_on": "2026-07-10",
-        "expected_arrival_on": "2026-07-11",
+        "departs_on": "2023-07-10",
+        "expected_arrival_on": "2023-07-11",
         "permit_code": "MOVE-1",
         "carrier": "AquaMove",
         "transport_cost": "120.50",
@@ -92,7 +92,7 @@ def packed_shipment(store, code="SHIP-1"):
         code,
         "CLOWN-1",
         container_code="BOX-1",
-        packed_on="2026-07-10",
+        packed_on="2023-07-10",
         **PACK,
     )
     return transport.mark_packed(store, ACTOR, code)
@@ -109,7 +109,7 @@ def test_outbound_journey_end_to_end():
         transport.set_container_status(store, ACTOR, "BOX-1", "maintenance")
     assert exc.value.code == "container_in_use"
 
-    departed = transport.depart(store, ACTOR, "SHIP-1", on="2026-07-10")
+    departed = transport.depart(store, ACTOR, "SHIP-1", on="2023-07-10")
     assert departed["status"] == "in-transit"
     clown = specimens.get_specimen(store, "CLOWN-1")
     assert clown["status"] == "transferred-out"
@@ -121,7 +121,7 @@ def test_outbound_journey_end_to_end():
         "SHIP-1",
         location="Cairo airport",
         temperature_c=25.5,
-        on="2026-07-10",
+        on="2023-07-10",
     )
     assert checkpoint["excursion"] == 0
     hot = transport.record_checkpoint(
@@ -130,26 +130,26 @@ def test_outbound_journey_end_to_end():
         "SHIP-1",
         location="tarmac",
         temperature_c=31.0,
-        on="2026-07-11",
+        on="2023-07-11",
     )
     assert hot["excursion"] == 1
-    overdue = transport.get_shipment(store, "SHIP-1", as_of="2026-07-14")
+    overdue = transport.get_shipment(store, "SHIP-1", as_of="2023-07-14")
     assert overdue["overdue"] is True
     assert overdue["days_overdue"] == 3
     assert overdue["excursion_count"] == 1
 
-    arrived = transport.arrive(store, ACTOR, "SHIP-1", on="2026-07-11")
+    arrived = transport.arrive(store, ACTOR, "SHIP-1", on="2023-07-11")
     assert arrived["status"] == "arrived"
     with pytest.raises(ConflictError) as exc:
-        transport.complete(store, ACTOR, "SHIP-1", on="2026-07-11")
+        transport.complete(store, ACTOR, "SHIP-1", on="2023-07-11")
     assert exc.value.code == "arrival_condition_required"
     transport.record_arrival_condition(
         store, ACTOR, "SHIP-1", "CLOWN-1", condition="good"
     )
-    done = transport.complete(store, ACTOR, "SHIP-1", on="2026-07-11")
+    done = transport.complete(store, ACTOR, "SHIP-1", on="2023-07-11")
     assert done["status"] == "completed"
     assert transport.get_container(store, "BOX-1")["status"] == "available"
-    report = transport.transport_report(store, as_of="2026-07-12")
+    report = transport.transport_report(store, as_of="2023-07-12")
     assert report["arrival_conditions"] == {"good": 1}
     assert report["checkpoint_excursions"] == 1
     assert report["transport_cost_cents"] == 12050
@@ -239,13 +239,13 @@ def test_unfit_animals_do_not_travel():
     assert exc.value.code == "specimen_in_quarantine"
 
     health.record_check(
-        store, ACTOR, "CLOWN-1", condition="poor", checked_on="2026-07-09"
+        store, ACTOR, "CLOWN-1", condition="poor", checked_on="2023-07-09"
     )
     with pytest.raises(ConflictError) as exc:
         transport.add_animal(store, ACTOR, "SHIP-1", "CLOWN-1")
     assert exc.value.code == "specimen_unfit"
     health.record_check(
-        store, ACTOR, "CLOWN-1", condition="good", checked_on="2026-07-10"
+        store, ACTOR, "CLOWN-1", condition="good", checked_on="2023-07-10"
     )
     transport.add_animal(store, ACTOR, "SHIP-1", "CLOWN-1")
     with pytest.raises(ConflictError) as exc:
@@ -261,10 +261,10 @@ def test_unfit_animals_do_not_travel():
     )
     transport.mark_packed(store, ACTOR, "SHIP-1")
     health.record_check(
-        store, ACTOR, "CLOWN-1", condition="critical", checked_on="2026-07-11"
+        store, ACTOR, "CLOWN-1", condition="critical", checked_on="2023-07-11"
     )
     with pytest.raises(ConflictError) as exc:
-        transport.depart(store, ACTOR, "SHIP-1", on="2026-07-11")
+        transport.depart(store, ACTOR, "SHIP-1", on="2023-07-11")
     assert exc.value.code == "specimen_unfit"
 
 
@@ -284,17 +284,17 @@ def test_biosecurity_restricted_tank_blocks_manifest():
         code="OB-1",
         threat_code="ICH",
         tank_code="REEF-1",
-        detected_on="2026-07-01",
+        detected_on="2023-07-01",
     )
     biosecurity.record_observation(
         store,
         ACTOR,
         "OB-1",
         result="positive",
-        observed_on="2026-07-01",
+        observed_on="2023-07-01",
         specimen_code="CLOWN-1",
     )
-    biosecurity.set_outbreak_status(store, ACTOR, "OB-1", "confirmed", on="2026-07-01")
+    biosecurity.set_outbreak_status(store, ACTOR, "OB-1", "confirmed", on="2023-07-01")
     plan_outbound(store)
     with pytest.raises(ConflictError) as exc:
         transport.add_animal(store, ACTOR, "SHIP-1", "CLOWN-2")
@@ -304,7 +304,7 @@ def test_biosecurity_restricted_tank_blocks_manifest():
 def test_plan_guards_permit_institution_and_dates():
     store = seeded()
     with pytest.raises(ValidationError):
-        plan_outbound(store, expected_arrival_on="2026-07-09")
+        plan_outbound(store, expected_arrival_on="2023-07-09")
     with pytest.raises(ValidationError):
         plan_outbound(store, purpose="return")
     with pytest.raises(NotFoundError):
@@ -317,8 +317,8 @@ def test_plan_guards_permit_institution_and_dates():
         kind="food-service",
         authority="City Council",
         reference_number="FD-1",
-        issued_on="2026-01-01",
-        expires_on="2027-01-01",
+        issued_on="2023-01-01",
+        expires_on="2024-01-01",
     )
     with pytest.raises(ConflictError) as exc:
         plan_outbound(store, permit_code="FOOD-1")
@@ -331,8 +331,8 @@ def test_plan_guards_permit_institution_and_dates():
         kind="transport",
         authority="City Council",
         reference_number="MV-0",
-        issued_on="2025-01-01",
-        expires_on="2025-12-31",
+        issued_on="2022-01-01",
+        expires_on="2022-12-31",
     )
     with pytest.raises(ConflictError) as exc:
         plan_outbound(store, permit_code="OLD-1")
@@ -348,12 +348,12 @@ def test_plan_guards_permit_institution_and_dates():
 def test_return_journey_acclimates_into_quarantine():
     store = seeded()
     packed_shipment(store)
-    transport.depart(store, ACTOR, "SHIP-1", on="2026-07-10")
-    transport.arrive(store, ACTOR, "SHIP-1", on="2026-07-11")
+    transport.depart(store, ACTOR, "SHIP-1", on="2023-07-10")
+    transport.arrive(store, ACTOR, "SHIP-1", on="2023-07-11")
     transport.record_arrival_condition(
         store, ACTOR, "SHIP-1", "CLOWN-1", condition="excellent"
     )
-    transport.complete(store, ACTOR, "SHIP-1", on="2026-07-11")
+    transport.complete(store, ACTOR, "SHIP-1", on="2023-07-11")
 
     with pytest.raises(ValidationError):
         transport.plan_shipment(
@@ -363,8 +363,8 @@ def test_return_journey_acclimates_into_quarantine():
             direction="return",
             purpose="return",
             institution_code="BAYAQ",
-            departs_on="2026-09-01",
-            expected_arrival_on="2026-09-02",
+            departs_on="2023-09-01",
+            expected_arrival_on="2023-09-02",
         )
     with pytest.raises(ConflictError) as exc:
         transport.plan_shipment(
@@ -374,8 +374,8 @@ def test_return_journey_acclimates_into_quarantine():
             direction="return",
             purpose="return",
             institution_code="BAYAQ",
-            departs_on="2026-09-01",
-            expected_arrival_on="2026-09-02",
+            departs_on="2023-09-01",
+            expected_arrival_on="2023-09-02",
             destination_tank_code="REEF-1",
         )
     assert exc.value.code == "tank_not_quarantine"
@@ -386,8 +386,8 @@ def test_return_journey_acclimates_into_quarantine():
         direction="return",
         purpose="return",
         institution_code="BAYAQ",
-        departs_on="2026-09-01",
-        expected_arrival_on="2026-09-02",
+        departs_on="2023-09-01",
+        expected_arrival_on="2023-09-02",
         destination_tank_code="QT-1",
         permit_code="MOVE-1",
     )
@@ -399,14 +399,14 @@ def test_return_journey_acclimates_into_quarantine():
         store, ACTOR, "SHIP-R", "CLOWN-1", container_code="BOX-1", **PACK
     )
     transport.mark_packed(store, ACTOR, "SHIP-R")
-    transport.depart(store, ACTOR, "SHIP-R", on="2026-09-01")
-    arrived = transport.arrive(store, ACTOR, "SHIP-R", on="2026-09-02")
+    transport.depart(store, ACTOR, "SHIP-R", on="2023-09-01")
+    arrived = transport.arrive(store, ACTOR, "SHIP-R", on="2023-09-02")
     assert arrived["status"] == "acclimating"
     transport.record_arrival_condition(
         store, ACTOR, "SHIP-R", "CLOWN-1", condition="stressed"
     )
     with pytest.raises(ConflictError) as exc:
-        transport.complete(store, ACTOR, "SHIP-R", on="2026-09-02")
+        transport.complete(store, ACTOR, "SHIP-R", on="2023-09-02")
     assert exc.value.code == "acclimation_required"
     step = transport.record_acclimation(
         store,
@@ -418,12 +418,12 @@ def test_return_journey_acclimates_into_quarantine():
         bag_salinity_ppt=30.0,
         tank_salinity_ppt=34.0,
         minutes=20,
-        on="2026-09-02",
+        on="2023-09-02",
     )
     assert step["within_tolerance"] == 0
     assert step["temperature_delta_c"] == 2.0
     with pytest.raises(ConflictError) as exc:
-        transport.complete(store, ACTOR, "SHIP-R", on="2026-09-02")
+        transport.complete(store, ACTOR, "SHIP-R", on="2023-09-02")
     assert exc.value.code == "acclimation_incomplete"
     step = transport.record_acclimation(
         store,
@@ -435,11 +435,11 @@ def test_return_journey_acclimates_into_quarantine():
         bag_salinity_ppt=33.5,
         tank_salinity_ppt=34.0,
         minutes=90,
-        on="2026-09-02",
+        on="2023-09-02",
     )
     assert step["within_tolerance"] == 1
     done = transport.complete(
-        store, ACTOR, "SHIP-R", on="2026-09-02", quarantine_days=21
+        store, ACTOR, "SHIP-R", on="2023-09-02", quarantine_days=21
     )
     assert done["status"] == "completed"
     clown = specimens.get_specimen(store, "CLOWN-1")
@@ -462,14 +462,14 @@ def test_linked_deaccession_advances_with_shipment():
         kind="loan-out",
         institution_code="BAYAQ",
         reason="breeding loan",
-        return_due_on="2026-12-01",
-        proposed_on="2026-07-01",
+        return_due_on="2023-12-01",
+        proposed_on="2023-07-01",
     )
     with pytest.raises(ConflictError) as exc:
         plan_outbound(store, deaccession_code=deaccession["code"])
     assert exc.value.code == "deaccession_not_ready"
     collection.decide_deaccession(
-        store, "curator-sam", deaccession["id"], approve=True, on="2026-07-02"
+        store, "curator-sam", deaccession["id"], approve=True, on="2023-07-02"
     )
     plan_outbound(store, deaccession_code=deaccession["code"])
     with pytest.raises(ConflictError) as exc:
@@ -480,10 +480,10 @@ def test_linked_deaccession_advances_with_shipment():
         store, ACTOR, "SHIP-1", "CLOWN-1", container_code="BOX-1", **PACK
     )
     transport.mark_packed(store, ACTOR, "SHIP-1")
-    transport.depart(store, ACTOR, "SHIP-1", on="2026-07-10")
+    transport.depart(store, ACTOR, "SHIP-1", on="2023-07-10")
     row = collection.get_deaccession(store, deaccession["id"])
     assert row["status"] == "departed"
-    assert row["departed_on"] == "2026-07-10"
+    assert row["departed_on"] == "2023-07-10"
 
 
 def test_cancel_releases_container_and_manifest_rules():
@@ -496,7 +496,7 @@ def test_cancel_releases_container_and_manifest_rules():
     with pytest.raises(ValidationError):
         transport.cancel(store, ACTOR, "SHIP-1", reason="")
     cancelled = transport.cancel(
-        store, ACTOR, "SHIP-1", reason="flight cancelled", on="2026-07-10"
+        store, ACTOR, "SHIP-1", reason="flight cancelled", on="2023-07-10"
     )
     assert cancelled["status"] == "cancelled"
     assert transport.get_container(store, "BOX-1")["status"] == "available"
@@ -517,8 +517,8 @@ def test_cancel_releases_container_and_manifest_rules():
 def test_death_in_transit_records_mortality():
     store = seeded()
     packed_shipment(store)
-    transport.depart(store, ACTOR, "SHIP-1", on="2026-07-10")
-    transport.arrive(store, ACTOR, "SHIP-1", on="2026-07-11")
+    transport.depart(store, ACTOR, "SHIP-1", on="2023-07-10")
+    transport.arrive(store, ACTOR, "SHIP-1", on="2023-07-11")
     transport.record_arrival_condition(
         store,
         ACTOR,
@@ -527,7 +527,7 @@ def test_death_in_transit_records_mortality():
         condition="deceased",
         notes="found dead on opening",
     )
-    transport.complete(store, ACTOR, "SHIP-1", on="2026-07-11")
+    transport.complete(store, ACTOR, "SHIP-1", on="2023-07-11")
     clown = specimens.get_specimen(store, "CLOWN-1")
     assert clown["status"] == "deceased"
     mortality = store.one(
@@ -629,9 +629,9 @@ def test_cli_transport_round_trip(tmp_path, capsys):
         "--institution",
         "BAYAQ",
         "--departs-on",
-        "2026-07-10",
+        "2023-07-10",
         "--expected-arrival-on",
-        "2026-07-11",
+        "2023-07-11",
     )
     run("transport", "add", "SHIP-1", "CLOWN-1")
     run(
@@ -651,7 +651,7 @@ def test_cli_transport_round_trip(tmp_path, capsys):
     run("transport", "packed", "SHIP-1")
     out = run("--json", "transport", "shipments", "--status", "packed")
     assert "SHIP-1" in out
-    out = run("transport", "report", "--as-of", "2026-07-10")
+    out = run("transport", "report", "--as-of", "2023-07-10")
     assert "live_shipments" in out
     # Unknown shipment is a negative answer (exit 1), bad input is 2.
     assert cli.main([*base, "transport", "show", "NOPE-1"]) == 1
@@ -670,9 +670,9 @@ def test_cli_transport_round_trip(tmp_path, capsys):
                 "--institution",
                 "BAYAQ",
                 "--departs-on",
-                "2026-07-10",
+                "2023-07-10",
                 "--expected-arrival-on",
-                "2026-07-11",
+                "2023-07-11",
             ]
         )
         == 2

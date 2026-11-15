@@ -9,7 +9,7 @@ from reefly import keepers, ops, waste
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -55,8 +55,8 @@ def seeded():
         ACTOR,
         code="HAZCO",
         name="HazCo Ltd",
-        licence_ref="HW-2026-114",
-        licence_expires_on="2027-01-31",
+        licence_ref="HW-2023-114",
+        licence_expires_on="2024-01-31",
         licensed_hazardous=True,
     )
     waste.create_bin(
@@ -155,10 +155,10 @@ def test_stream_and_contractor_rules() -> None:
     assert exc.value.code == "licence_expiry_required"
     with pytest.raises(ConflictError):
         waste.create_contractor(store, ACTOR, code="CITY", name="Again")
-    contractor = waste.get_contractor(store, "HAZCO", as_of="2027-01-15")
+    contractor = waste.get_contractor(store, "HAZCO", as_of="2024-01-15")
     assert contractor["licence_expiring"] is True
     assert contractor["licence_expired"] is False
-    assert waste.get_contractor(store, "HAZCO", as_of="2027-02-01")["licence_expired"]
+    assert waste.get_contractor(store, "HAZCO", as_of="2024-02-01")["licence_expired"]
     with pytest.raises(ConflictError) as exc:
         waste.set_contractor_status(store, ACTOR, "CITY", "active", reason="same")
     assert exc.value.code == "no_change"
@@ -174,9 +174,9 @@ def test_stream_and_contractor_rules() -> None:
 def test_bin_rules() -> None:
     store = seeded()
     waste_bin = waste.get_bin(store, "BIN-CARD", as_of=DAY)
-    assert waste_bin["next_due_on"] == "2026-08-10"
+    assert waste_bin["next_due_on"] == "2023-08-10"
     assert waste_bin["overdue"] is False
-    assert waste.get_bin(store, "BIN-CARD", as_of="2026-08-11")["overdue"]
+    assert waste.get_bin(store, "BIN-CARD", as_of="2023-08-11")["overdue"]
     with pytest.raises(ConflictError):
         waste.create_bin(
             store,
@@ -214,13 +214,13 @@ def test_bin_rules() -> None:
         contractor_code="CITY",
         keeper_code="ANA",
         weight_kg=300,
-        collected_on="2026-08-05",
+        collected_on="2023-08-05",
         cost_cents=4500,
     )
     with pytest.raises(ValidationError):
-        waste.remove_bin(store, ACTOR, "BIN-CARD", reason="x", removed_on="2026-08-04")
+        waste.remove_bin(store, ACTOR, "BIN-CARD", reason="x", removed_on="2023-08-04")
     removed = waste.remove_bin(
-        store, ACTOR, "BIN-CARD", reason="replaced", removed_on="2026-08-06"
+        store, ACTOR, "BIN-CARD", reason="replaced", removed_on="2023-08-06"
     )
     assert removed["status"] == "removed"
     assert removed["accepted_kg"] == 300
@@ -234,7 +234,7 @@ def test_bin_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=10,
-            collected_on="2026-08-07",
+            collected_on="2023-08-07",
         )
     assert exc.value.code == "bin_removed"
     assert waste.list_bins(store, stream_code="GEN")[0]["code"] == "BIN-GEN"
@@ -251,7 +251,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=400,
-            collected_on="2026-08-05",
+            collected_on="2023-08-05",
             contamination_percent=25,
         )
     assert exc.value.code == "contamination_over_limit"
@@ -263,7 +263,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=400,
-            collected_on="2026-08-05",
+            collected_on="2023-08-05",
             contamination_percent=25,
             outcome="rejected",
         )
@@ -276,7 +276,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=400,
-            collected_on="2026-08-05",
+            collected_on="2023-08-05",
             rejection_reason="should not be here",
         )
     assert exc.value.code == "rejection_reason_not_allowed"
@@ -287,7 +287,7 @@ def test_collection_rules() -> None:
         contractor_code="CITY",
         keeper_code="ANA",
         weight_kg=400,
-        collected_on="2026-08-05",
+        collected_on="2023-08-05",
         contamination_percent=25,
         outcome="rejected",
         rejection_reason="food waste mixed in",
@@ -301,7 +301,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=100,
-            collected_on="2026-08-04",
+            collected_on="2023-08-04",
         )
     with pytest.raises(ValidationError) as exc:
         waste.record_collection(
@@ -311,7 +311,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=600,
-            collected_on="2026-08-06",
+            collected_on="2023-08-06",
         )
     assert exc.value.code == "overfill_reason_required"
     overfilled = waste.record_collection(
@@ -321,7 +321,7 @@ def test_collection_rules() -> None:
         contractor_code="CITY",
         keeper_code="ANA",
         weight_kg=600,
-        collected_on="2026-08-06",
+        collected_on="2023-08-06",
         contamination_percent=4,
         overfill_reason="holiday weekend, compacted",
         cost_cents=6000,
@@ -336,7 +336,7 @@ def test_collection_rules() -> None:
             contractor_code="HAZCO",
             keeper_code="BEN",
             weight_kg=50,
-            collected_on="2026-08-10",
+            collected_on="2023-08-10",
         )
     assert exc.value.code == "manifest_required"
     with pytest.raises(ConflictError) as exc:
@@ -347,7 +347,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="BEN",
             weight_kg=50,
-            collected_on="2026-08-10",
+            collected_on="2023-08-10",
             manifest_ref="MAN-1",
         )
     assert exc.value.code == "contractor_not_licensed"
@@ -359,7 +359,7 @@ def test_collection_rules() -> None:
             contractor_code="HAZCO",
             keeper_code="BEN",
             weight_kg=50,
-            collected_on="2027-02-05",
+            collected_on="2024-02-05",
             manifest_ref="MAN-1",
         )
     assert exc.value.code == "licence_expired"
@@ -370,7 +370,7 @@ def test_collection_rules() -> None:
         contractor_code="HAZCO",
         keeper_code="BEN",
         weight_kg=50,
-        collected_on="2026-08-10",
+        collected_on="2023-08-10",
         manifest_ref="MAN-1",
         cost_cents=25000,
     )
@@ -384,7 +384,7 @@ def test_collection_rules() -> None:
             contractor_code="CITY",
             keeper_code="ANA",
             weight_kg=100,
-            collected_on="2026-08-11",
+            collected_on="2023-08-11",
         )
     assert exc.value.code == "contractor_suspended"
     rows = waste.list_collections(store, outcome="rejected")
@@ -403,7 +403,7 @@ def test_goals_due_and_report() -> None:
         waste.set_goal(
             store,
             ACTOR,
-            month="2026-13",
+            month="2023-13",
             diversion_target_percent=60,
             keeper_code="ANA",
         )
@@ -411,14 +411,14 @@ def test_goals_due_and_report() -> None:
     waste.set_goal(
         store,
         ACTOR,
-        month="2026-08",
+        month="2023-08",
         diversion_target_percent=60,
         keeper_code="ANA",
     )
     updated = waste.set_goal(
         store,
         ACTOR,
-        month="2026-08",
+        month="2023-08",
         diversion_target_percent=50,
         keeper_code="BEN",
         notes="revised after cafe audit",
@@ -432,7 +432,7 @@ def test_goals_due_and_report() -> None:
         contractor_code="CITY",
         keeper_code="ANA",
         weight_kg=600,
-        collected_on="2026-08-06",
+        collected_on="2023-08-06",
         contamination_percent=4,
         overfill_reason="compacted",
         cost_cents=6000,
@@ -444,7 +444,7 @@ def test_goals_due_and_report() -> None:
         contractor_code="CITY",
         keeper_code="ANA",
         weight_kg=400,
-        collected_on="2026-08-06",
+        collected_on="2023-08-06",
         cost_cents=9000,
     )
     waste.record_collection(
@@ -454,12 +454,12 @@ def test_goals_due_and_report() -> None:
         contractor_code="CITY",
         keeper_code="ANA",
         weight_kg=100,
-        collected_on="2026-08-07",
+        collected_on="2023-08-07",
         contamination_percent=40,
         outcome="rejected",
         rejection_reason="wet and soiled",
     )
-    report = waste.waste_report(store, as_of="2026-08-31", days=31)
+    report = waste.waste_report(store, as_of="2023-08-31", days=31)
     assert report["accepted_kg"] == 1000
     assert report["diverted_kg"] == 600
     assert report["landfill_kg"] == 400
@@ -467,19 +467,19 @@ def test_goals_due_and_report() -> None:
     assert report["rejected_loads"] == 1
     assert report["cost_cents"] == 15000
     assert report["cost_per_tonne_cents"] == 15000
-    assert report["current_month"]["month"] == "2026-08"
+    assert report["current_month"]["month"] == "2023-08"
     assert report["current_month"]["target_percent"] == 50
     assert report["current_month"]["target_met"] is True
     assert report["by_stream"][0]["stream_code"] == "CARD"
-    due = waste.due_waste(store, as_of="2026-08-31")
+    due = waste.due_waste(store, as_of="2023-08-31")
     kinds = {(row["kind"], row["code"]) for row in due}
     assert ("bin-collection", "BIN-GEN") in kinds
     assert ("stream-no-bin", "FOOD") in kinds
-    due_later = waste.due_waste(store, as_of="2027-01-15")
+    due_later = waste.due_waste(store, as_of="2024-01-15")
     assert ("licence-expiring", "HAZCO") in {
         (row["kind"], row["code"]) for row in due_later
     }
-    due_expired = waste.due_waste(store, as_of="2027-02-15")
+    due_expired = waste.due_waste(store, as_of="2024-02-15")
     assert ("licence-expired", "HAZCO") in {
         (row["kind"], row["code"]) for row in due_expired
     }
@@ -496,7 +496,7 @@ def test_import_invariants() -> None:
         contractor_code="HAZCO",
         keeper_code="BEN",
         weight_kg=50,
-        collected_on="2026-08-10",
+        collected_on="2023-08-10",
         manifest_ref="MAN-1",
     )
     assert ops.domain_violations(store) == []
@@ -563,7 +563,7 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
             "--weight-kg",
             "300",
             "--on",
-            "2026-08-05",
+            "2023-08-05",
             "--contamination-percent",
             "3",
             "--cost-cents",
@@ -582,7 +582,7 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
             "waste",
             "goal-set",
             "--month",
-            "2026-08",
+            "2023-08",
             "--diversion-target-percent",
             "60",
             "--keeper",
@@ -591,8 +591,8 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
         == 0
     )
     assert run("waste", "goals") == 0
-    assert run("waste", "due", "--as-of", "2026-09-01") == 0
-    assert run("waste", "report", "--as-of", "2026-08-31") == 0
+    assert run("waste", "due", "--as-of", "2023-09-01") == 0
+    assert run("waste", "report", "--as-of", "2023-08-31") == 0
     assert (
         run(
             "waste",
@@ -612,7 +612,7 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
             "--reason",
             "replaced",
             "--on",
-            "2026-08-06",
+            "2023-08-06",
         )
         == 0
     )

@@ -32,7 +32,7 @@ def book(store: Store, **overrides: object) -> dict:
         "cargo_kind": "frozen",
         "vehicle_registration": "AB12 CDE",
         "vehicle_length_m": 10,
-        "booked_on": "2026-01-05",
+        "booked_on": "2023-01-05",
         "start_at": "08:00",
         "duration_minutes": 60,
     }
@@ -170,7 +170,7 @@ def test_failed_temperature_forces_rejection() -> None:
     assert inspection["verdict"] == "fail"
     assert inspection["quantity_accepted"] == 0
     dock.complete(store, ACTOR, int(booking["id"]), departed_at="08:45")
-    report = dock.dock_report(store, as_of="2026-01-05")
+    report = dock.dock_report(store, as_of="2023-01-05")
     assert report["temperature_failures_by_supplier"] == {"OceanFeed Ltd": 1}
     assert report["rejection_percent"] == 100.0
 
@@ -186,12 +186,12 @@ def test_no_show_cancel_and_due() -> None:
         vehicle_length_m=6,
         start_at="12:00",
     )
-    due = dock.dock_due(store, as_of="2026-01-05", at="09:00")
+    due = dock.dock_due(store, as_of="2023-01-05", at="09:00")
     assert [b["id"] for b in due["late_or_missing"]] == [missing["id"]]
     with pytest.raises(ValidationError) as exc:
-        dock.mark_no_show(store, ACTOR, int(missing["id"]), as_of="2026-01-05")
+        dock.mark_no_show(store, ACTOR, int(missing["id"]), as_of="2023-01-05")
     assert exc.value.code == "date_order"
-    no_show = dock.mark_no_show(store, ACTOR, int(missing["id"]), as_of="2026-01-06")
+    no_show = dock.mark_no_show(store, ACTOR, int(missing["id"]), as_of="2023-01-06")
     assert no_show["status"] == "no-show"
     cancelled = dock.cancel_booking(
         store, ACTOR, int(later["id"]), reason="supplier van broke down"
@@ -220,7 +220,7 @@ def test_door_status_guard_and_report() -> None:
     dock.complete(store, ACTOR, int(booking["id"]), departed_at="08:50")
     door = dock.set_door_status(store, ACTOR, "DOOR-2", status="maintenance")
     assert door["status"] == "maintenance"
-    report = dock.dock_report(store, as_of="2026-01-05")
+    report = dock.dock_report(store, as_of="2023-01-05")
     assert report["completed"] == 1
     assert report["on_time_percent"] == 100.0
     assert report["median_dwell_minutes"] == 40.0

@@ -20,7 +20,7 @@ def make_reactor(store: Store, **overrides: object) -> dict:
         "consumable_capacity": 200,
         "chamber_volume_litres": 100,
         "co2_cylinder_kg": 30,
-        "installed_on": "2026-01-01",
+        "installed_on": "2023-01-01",
     }
     kwargs.update(overrides)
     return alkalinity.create_system(store, ACTOR, **kwargs)
@@ -42,7 +42,7 @@ def fit_reading(store: Store, **overrides: object) -> dict:
         "effluent_flow_lph": 294,
         "chamber_ph": 6.6,
         "period_days": 7,
-        "read_on": "2026-01-08",
+        "read_on": "2023-01-08",
     }
     kwargs.update(overrides)
     return alkalinity.record_reading(store, ACTOR, "CR-1", **kwargs)
@@ -142,12 +142,12 @@ def test_under_delivery_degrades_and_adjustment_recovers() -> None:
     assert reading["verdict"] == "under-delivery"
     assert reading["system_status"] == "degraded"
     # Fit reading alone does not clear it.
-    reading = fit_reading(store, read_on="2026-01-09")
+    reading = fit_reading(store, read_on="2023-01-09")
     assert reading["system_status"] == "degraded"
     alkalinity.adjust_demand(
-        store, ACTOR, "CR-1", demand_dkh_day=1.0, adjusted_on="2026-01-10"
+        store, ACTOR, "CR-1", demand_dkh_day=1.0, adjusted_on="2023-01-10"
     )
-    reading = fit_reading(store, read_on="2026-01-11")
+    reading = fit_reading(store, read_on="2023-01-11")
     assert reading["system_status"] == "running"
     assert alkalinity.list_incidents(store, status="closed")
 
@@ -176,8 +176,8 @@ def test_consumable_exhaustion_and_refill_recovery() -> None:
     with pytest.raises(ValidationError) as exc:
         alkalinity.refill(store, ACTOR, "CR-1", amount=500)
     assert exc.value.code == "refill_overfills"
-    alkalinity.refill(store, ACTOR, "CR-1", amount=100, refilled_on="2026-01-09")
-    reading = fit_reading(store, read_on="2026-01-10", period_days=1)
+    alkalinity.refill(store, ACTOR, "CR-1", amount=100, refilled_on="2023-01-09")
+    reading = fit_reading(store, read_on="2023-01-10", period_days=1)
     assert reading["system_status"] == "running"
 
 
@@ -193,7 +193,7 @@ def test_kalkwasser_dose_over_evaporation_is_ph_risk() -> None:
         demand_dkh_day=1.0,
         consumable_capacity=50,
         evaporation_litres_day=1_500,
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     alkalinity.set_status(store, ACTOR, "KW-1", status="running")
     # 1,071 L/day of saturated kalk meets 1.0 dKH/day.
@@ -206,7 +206,7 @@ def test_kalkwasser_dose_over_evaporation_is_ph_risk() -> None:
         ph=8.2,
         dose_litres_day=1_071,
         period_days=7,
-        read_on="2026-01-08",
+        read_on="2023-01-08",
     )
     assert reading["verdict"] == "fit"
     assert reading["delivery_dkh_day"] == pytest.approx(1.0, abs=0.01)
@@ -219,10 +219,10 @@ def test_kalkwasser_dose_over_evaporation_is_ph_risk() -> None:
         ph=8.5,
         dose_litres_day=2_000,
         period_days=1,
-        read_on="2026-01-09",
+        read_on="2023-01-09",
     )
     assert reading["verdict"] == "ph-risk"
-    plan = alkalinity.alkalinity_plan(store, "KW-1", as_of="2026-01-09")
+    plan = alkalinity.alkalinity_plan(store, "KW-1", as_of="2023-01-09")
     assert plan["required_dose_litres_day"] == pytest.approx(1_071, abs=1)
     assert plan["max_delivery_dkh_day"] == pytest.approx(1.4, abs=0.01)
 
@@ -239,7 +239,7 @@ def test_two_part_plan_salt_creep() -> None:
         demand_dkh_day=1.0,
         consumable_capacity=500,
         solution_meq_per_litre=1_000,
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     alkalinity.set_status(store, ACTOR, "TP-1", status="running")
     reading = alkalinity.record_reading(
@@ -251,11 +251,11 @@ def test_two_part_plan_salt_creep() -> None:
         ph=8.1,
         dose_litres_day=42.84,
         period_days=7,
-        read_on="2026-01-08",
+        read_on="2023-01-08",
     )
     assert reading["verdict"] == "fit"
     assert reading["consumable_used"] == pytest.approx(299.88, abs=0.1)
-    plan = alkalinity.alkalinity_plan(store, "TP-1", as_of="2026-01-08")
+    plan = alkalinity.alkalinity_plan(store, "TP-1", as_of="2023-01-08")
     assert plan["required_dose_litres_day"] == pytest.approx(42.84, abs=0.1)
     assert plan["salt_creep_kg_per_month"] > 50
 
@@ -264,7 +264,7 @@ def test_reactor_plan_solves_effluent_flow() -> None:
     store = make_store()
     running_reactor(store)
     fit_reading(store)
-    plan = alkalinity.alkalinity_plan(store, "CR-1", as_of="2026-01-08")
+    plan = alkalinity.alkalinity_plan(store, "CR-1", as_of="2023-01-08")
     assert plan["required_effluent_flow_lph"] == pytest.approx(294, abs=2)
     assert plan["media_burn_kg_day"] == pytest.approx(2.14, abs=0.05)
     assert plan["co2_days_left"] is not None
@@ -276,13 +276,13 @@ def test_co2_change_and_calibrations() -> None:
     running_reactor(store)
     fit_reading(store)
     assert alkalinity.get_system(store, "CR-1")["co2_remaining_kg"] < 30
-    alkalinity.change_co2(store, ACTOR, "CR-1", changed_on="2026-01-09")
+    alkalinity.change_co2(store, ACTOR, "CR-1", changed_on="2023-01-09")
     assert alkalinity.get_system(store, "CR-1")["co2_remaining_kg"] == 30
-    alkalinity.calibrate_probe(store, ACTOR, "CR-1", calibrated_on="2026-01-09")
-    alkalinity.calibrate_pump(store, ACTOR, "CR-1", calibrated_on="2026-01-09")
+    alkalinity.calibrate_probe(store, ACTOR, "CR-1", calibrated_on="2023-01-09")
+    alkalinity.calibrate_pump(store, ACTOR, "CR-1", calibrated_on="2023-01-09")
     system = alkalinity.get_system(store, "CR-1")
-    assert system["next_probe_cal_due_on"] == "2026-02-08"
-    assert system["next_pump_cal_due_on"] == "2026-04-09"
+    assert system["next_probe_cal_due_on"] == "2023-02-08"
+    assert system["next_pump_cal_due_on"] == "2023-04-09"
     assert len(alkalinity.list_events(store, system_code="CR-1")) == 3
 
 
@@ -290,13 +290,13 @@ def test_due_and_report() -> None:
     store = make_store()
     running_reactor(store, consumable_level=20)
     fit_reading(store, effluent_flow_lph=100)
-    due = alkalinity.alkalinity_due(store, as_of="2026-03-01")
+    due = alkalinity.alkalinity_due(store, as_of="2023-03-01")
     kinds = {item["kind"] for item in due["due"]}
     assert "degraded" in kinds
     assert "probe-calibration-overdue" in kinds
     assert "reading-stale" in kinds
     assert "balance-off" in kinds
-    report = alkalinity.alkalinity_report(store, as_of="2026-01-08")
+    report = alkalinity.alkalinity_report(store, as_of="2023-01-08")
     assert report["systems"] == 1
     assert report["by_method"] == {"calcium-reactor": 1}
     assert report["verdicts_30d"] == {"under-delivery": 1}

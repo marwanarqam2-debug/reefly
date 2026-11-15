@@ -16,7 +16,7 @@ from reefly import (
 )
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-07-10"
+DAY = "2023-07-10"
 
 
 def seeded():
@@ -48,7 +48,7 @@ def seeded():
         name="Return pump",
         kind="pump",
         tank_code="REEF-1",
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     emergency.create_playbook(
         store,
@@ -59,7 +59,7 @@ def seeded():
         severity="high",
         response_target_minutes=60,
         review_interval_days=90,
-        last_reviewed_on="2026-01-01",
+        last_reviewed_on="2023-01-01",
     )
     emergency.add_step(
         store,
@@ -135,7 +135,7 @@ def test_playbook_scope_matching_and_review_due():
         name="Reef pump response",
         trigger_kind="pump-failure",
         tank_code="REEF-1",
-        last_reviewed_on="2026-07-01",
+        last_reviewed_on="2023-07-01",
     )
     matched = emergency.matching_playbook(
         store, trigger_kind="pump-failure", tank_code="REEF-1"
@@ -147,7 +147,7 @@ def test_playbook_scope_matching_and_review_due():
     assert matched["code"] == "PB-PUMP"
     assert emergency.matching_playbook(store, trigger_kind="leak") is None
     playbook = emergency.get_playbook(store, "PB-PUMP", as_of=DAY)
-    assert playbook["next_review_on"] == "2026-04-01"
+    assert playbook["next_review_on"] == "2023-04-01"
     assert playbook["review_due"] is True
     assert playbook["critical_step_count"] == 2
     due = emergency.list_playbooks(store, review_due=True, as_of=DAY)
@@ -326,11 +326,11 @@ def test_impact_assessment_and_closure():
         ACTOR,
         "EM-1",
         review_summary="backup pump held; main pump replaced",
-        on="2026-07-11",
+        on="2023-07-11",
     )
     assert closed["status"] == "closed"
     assert closed["impact_assessed"] == 2
-    report = emergency.emergency_report(store, as_of="2026-07-11")
+    report = emergency.emergency_report(store, as_of="2023-07-11")
     assert report["impact_outcomes"] == {"moved": 1, "stressed": 1}
     assert report["mean_stabilise_minutes"] == 40.0
     assert report["within_target_percent"] == 100.0
@@ -369,7 +369,7 @@ def test_review_actions_owners_and_overdue():
         code="BEN",
         name="Ben Diver",
         role="diver",
-        hired_on="2025-01-01",
+        hired_on="2022-01-01",
     )
     with pytest.raises(ValidationError):
         emergency.add_review_action(
@@ -377,14 +377,14 @@ def test_review_actions_owners_and_overdue():
             ACTOR,
             "EM-1",
             title="Fit flow alarm",
-            due_on="2026-07-20",
+            due_on="2023-07-20",
         )
     action = emergency.add_review_action(
         store,
         ACTOR,
         "EM-1",
         title="Fit flow alarm",
-        due_on="2026-07-20",
+        due_on="2023-07-20",
         owner_keeper_code="BEN",
     )
     emergency.add_review_action(
@@ -392,20 +392,20 @@ def test_review_actions_owners_and_overdue():
         ACTOR,
         "EM-1",
         title="Re-train night shift",
-        due_on="2026-07-15",
+        due_on="2023-07-15",
         owner_name="Duty manager",
     )
-    overdue = emergency.list_review_actions(store, overdue_as_of="2026-07-21")
+    overdue = emergency.list_review_actions(store, overdue_as_of="2023-07-21")
     assert len(overdue) == 2
     done = emergency.set_review_action_status(
-        store, ACTOR, action["id"], "done", on="2026-07-19"
+        store, ACTOR, action["id"], "done", on="2023-07-19"
     )
     assert done["completed_by"] == ACTOR
     with pytest.raises(ConflictError):
         emergency.set_review_action_status(
-            store, ACTOR, action["id"], "done", on="2026-07-19"
+            store, ACTOR, action["id"], "done", on="2023-07-19"
         )
-    report = emergency.emergency_report(store, as_of="2026-07-21")
+    report = emergency.emergency_report(store, as_of="2023-07-21")
     assert len(report["overdue_review_actions"]) == 1
     assert report["live_events"][0]["code"] == "EM-1"
     with pytest.raises(NotFoundError):
@@ -460,7 +460,7 @@ def test_cli_emergency_round_trip(tmp_path, capsys):
         "--trigger",
         "leak",
         "--last-reviewed-on",
-        "2026-07-01",
+        "2023-07-01",
     )
     out = run(
         "emergency",

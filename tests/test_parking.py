@@ -53,7 +53,7 @@ def test_accessible_and_coach_bay_rules() -> None:
             ACTOR,
             bay_code="A-2",
             registration="ABC123",
-            parked_on="2026-01-05",
+            parked_on="2023-01-05",
             parked_at="09:00",
         )
     assert exc.value.code == "badge_required"
@@ -62,7 +62,7 @@ def test_accessible_and_coach_bay_rules() -> None:
         ACTOR,
         bay_code="A-2",
         registration="ABC123",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
         parked_at="09:00",
         blue_badge=True,
     )
@@ -74,7 +74,7 @@ def test_accessible_and_coach_bay_rules() -> None:
             ACTOR,
             bay_code="A-1",
             registration="XYZ9",
-            parked_on="2026-01-05",
+            parked_on="2023-01-05",
             vehicle_kind="coach",
         )
     assert exc.value.code == "coach_needs_coach_bay"
@@ -84,7 +84,7 @@ def test_accessible_and_coach_bay_rules() -> None:
             ACTOR,
             bay_code="C-1",
             registration="XYZ9",
-            parked_on="2026-01-05",
+            parked_on="2023-01-05",
         )
     assert exc.value.code == "coach_bay_only"
     coach = parking.park(
@@ -92,7 +92,7 @@ def test_accessible_and_coach_bay_rules() -> None:
         ACTOR,
         bay_code="C-1",
         registration="COACH1",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
         vehicle_kind="coach",
     )
     assert coach["status"] == "parked"
@@ -103,7 +103,7 @@ def test_accessible_and_coach_bay_rules() -> None:
             ACTOR,
             bay_code="A-1",
             registration="ABC123",
-            parked_on="2026-01-05",
+            parked_on="2023-01-05",
         )
     with pytest.raises(ConflictError):
         parking.park(
@@ -111,7 +111,7 @@ def test_accessible_and_coach_bay_rules() -> None:
             ACTOR,
             bay_code="A-2",
             registration="OTHER1",
-            parked_on="2026-01-05",
+            parked_on="2023-01-05",
             blue_badge=True,
         )
     assert domain_violations(store) == []
@@ -128,24 +128,24 @@ def test_overstay_arithmetic_and_charge() -> None:
         ACTOR,
         bay_code="A-1",
         registration="ABC123",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
         parked_at="09:00",
     )
     assert session["allowed_minutes"] == 240
-    due = parking.parking_due(store, as_of="2026-01-05", at="14:30")
+    due = parking.parking_due(store, as_of="2023-01-05", at="14:30")
     assert [s["id"] for s in due["overstaying"]] == [session["id"]]
     assert due["overstaying"][0]["overstay_minutes_now"] == 90
     departed = parking.depart(
         store,
         ACTOR,
         session["id"],
-        departed_on="2026-01-05",
+        departed_on="2023-01-05",
         departed_at="14:30",
     )
     assert departed["stayed_minutes"] == 330
     assert departed["overstay_minutes"] == 90
     assert departed["charge_cents"] == 1000
-    report = parking.parking_report(store, as_of="2026-01-05")
+    report = parking.parking_report(store, as_of="2023-01-05")
     assert report["sessions_overstayed"] == 1
     assert report["overstay_charge_cents_total"] == 1000
     assert domain_violations(store) == []
@@ -160,7 +160,7 @@ def test_staff_bay_needs_valid_permit() -> None:
             ACTOR,
             bay_code="S-1",
             registration="STAFF1",
-            parked_on="2026-01-05",
+            parked_on="2023-01-05",
         )
     assert exc.value.code == "staff_permit_required"
     permit = parking.create_permit(
@@ -170,18 +170,18 @@ def test_staff_bay_needs_valid_permit() -> None:
         holder="Ana Keeper",
         kind="staff",
         registration="STAFF1",
-        issued_on="2026-01-01",
-        expires_on="2026-12-31",
+        issued_on="2023-01-01",
+        expires_on="2023-12-31",
     )
     assert permit["code"] == "P-1"
-    assert parking.get_permit(store, "P-1", as_of="2026-06-01")["valid"] is True
-    assert parking.get_permit(store, "P-1", as_of="2027-06-01")["valid"] is False
+    assert parking.get_permit(store, "P-1", as_of="2023-06-01")["valid"] is True
+    assert parking.get_permit(store, "P-1", as_of="2024-06-01")["valid"] is False
     session = parking.park(
         store,
         ACTOR,
         bay_code="S-1",
         registration="STAFF1",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
         parked_at="08:00",
     )
     assert session["permit_code"] == "P-1"
@@ -190,7 +190,7 @@ def test_staff_bay_needs_valid_permit() -> None:
         store,
         ACTOR,
         session["id"],
-        departed_on="2026-01-05",
+        departed_on="2023-01-05",
         departed_at="17:00",
     )
     # An expired permit authorises nothing.
@@ -200,11 +200,11 @@ def test_staff_bay_needs_valid_permit() -> None:
             ACTOR,
             bay_code="S-1",
             registration="STAFF1",
-            parked_on="2027-01-05",
+            parked_on="2024-01-05",
         )
-    due = parking.parking_due(store, as_of="2026-12-15")
+    due = parking.parking_due(store, as_of="2023-12-15")
     assert [p["code"] for p in due["permits_expiring_soon"]] == ["P-1"]
-    due = parking.parking_due(store, as_of="2027-01-05")
+    due = parking.parking_due(store, as_of="2024-01-05")
     assert [p["code"] for p in due["permits_expired"]] == ["P-1"]
     with pytest.raises(ConflictError) as exc:
         parking.create_permit(
@@ -214,8 +214,8 @@ def test_staff_bay_needs_valid_permit() -> None:
             holder="Ana Keeper",
             kind="annual",
             registration="STAFF1",
-            issued_on="2026-06-01",
-            expires_on="2027-05-31",
+            issued_on="2023-06-01",
+            expires_on="2024-05-31",
             fee="120.00",
         )
     assert exc.value.code == "permit_overlap"
@@ -226,7 +226,7 @@ def test_staff_bay_needs_valid_permit() -> None:
             ACTOR,
             bay_code="S-1",
             registration="STAFF1",
-            parked_on="2026-06-01",
+            parked_on="2023-06-01",
         )
     assert domain_violations(store) == []
 
@@ -239,7 +239,7 @@ def test_ev_charging_tied_to_bay_and_metered() -> None:
         ACTOR,
         bay_code="A-1",
         registration="PETROL1",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
         parked_at="09:00",
     )
     with pytest.raises(ConflictError) as exc:
@@ -250,14 +250,14 @@ def test_ev_charging_tied_to_bay_and_metered() -> None:
         ACTOR,
         bay_code="EV-1",
         registration="EV123",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
         parked_at="09:00",
     )
     charging = parking.start_charging(
         store,
         ACTOR,
         session_id=session["id"],
-        started_on="2026-01-05",
+        started_on="2023-01-05",
         started_at="09:05",
     )
     # The car cannot depart mid-charge.
@@ -266,7 +266,7 @@ def test_ev_charging_tied_to_bay_and_metered() -> None:
             store,
             ACTOR,
             session["id"],
-            departed_on="2026-01-05",
+            departed_on="2023-01-05",
             departed_at="12:00",
         )
     assert exc.value.code == "still_charging"
@@ -277,7 +277,7 @@ def test_ev_charging_tied_to_bay_and_metered() -> None:
             ACTOR,
             charging["id"],
             kwh=30,
-            finished_on="2026-01-05",
+            finished_on="2023-01-05",
             finished_at="10:00",
         )
     assert exc.value.code == "energy_exceeds_charger"
@@ -286,7 +286,7 @@ def test_ev_charging_tied_to_bay_and_metered() -> None:
         ACTOR,
         charging["id"],
         kwh=20,
-        finished_on="2026-01-05",
+        finished_on="2023-01-05",
         finished_at="10:05",
     )
     assert finished["cost_cents"] == 1000
@@ -294,10 +294,10 @@ def test_ev_charging_tied_to_bay_and_metered() -> None:
         store,
         ACTOR,
         session["id"],
-        departed_on="2026-01-05",
+        departed_on="2023-01-05",
         departed_at="12:00",
     )
-    report = parking.parking_report(store, as_of="2026-01-05")
+    report = parking.parking_report(store, as_of="2023-01-05")
     assert report["ev_kwh_total"] == 20.0
     assert report["ev_cost_cents_total"] == 1000
     assert domain_violations(store) == []
@@ -312,7 +312,7 @@ def test_coach_bookings_against_daily_capacity() -> None:
         ACTOR,
         code="CB-1",
         operator="Seaside Tours",
-        visit_on="2026-01-06",
+        visit_on="2023-01-06",
         passengers=40,
     )
     assert booking["status"] == "booked"
@@ -322,7 +322,7 @@ def test_coach_bookings_against_daily_capacity() -> None:
             ACTOR,
             code="CB-2",
             operator="Other Tours",
-            visit_on="2026-01-06",
+            visit_on="2023-01-06",
         )
     assert exc.value.code == "coach_capacity_full"
     # Another day is fine.
@@ -331,7 +331,7 @@ def test_coach_bookings_against_daily_capacity() -> None:
         ACTOR,
         code="CB-3",
         operator="Other Tours",
-        visit_on="2026-01-07",
+        visit_on="2023-01-07",
     )
     with pytest.raises(ConflictError) as exc:
         parking.set_coach_booking_status(store, ACTOR, "CB-1", status="departed")
@@ -341,7 +341,7 @@ def test_coach_bookings_against_daily_capacity() -> None:
         ACTOR,
         bay_code="C-1",
         registration="COACH1",
-        parked_on="2026-01-06",
+        parked_on="2023-01-06",
         parked_at="10:00",
         vehicle_kind="coach",
     )
@@ -350,7 +350,7 @@ def test_coach_bookings_against_daily_capacity() -> None:
     )
     assert arrived["session_id"] == session["id"]
     parking.set_coach_booking_status(store, ACTOR, "CB-3", status="no-show")
-    due = parking.parking_due(store, as_of="2026-01-06")
+    due = parking.parking_due(store, as_of="2023-01-06")
     assert [b["code"] for b in due["coach_bookings_today"]] == ["CB-1"]
     assert domain_violations(store) == []
 
@@ -365,7 +365,7 @@ def test_accessible_misuse_incidents_escalate() -> None:
             bay_code="A-1",
             kind="accessible-misuse",
             registration="ABC123",
-            observed_on="2026-01-05",
+            observed_on="2023-01-05",
         )
     assert exc.value.code == "incident_bay_mismatch"
     first = parking.record_incident(
@@ -374,7 +374,7 @@ def test_accessible_misuse_incidents_escalate() -> None:
         bay_code="A-2",
         kind="accessible-misuse",
         registration="ABC123",
-        observed_on="2026-01-05",
+        observed_on="2023-01-05",
         observed_by="ana",
     )
     assert first["repeat_count"] == 1
@@ -384,7 +384,7 @@ def test_accessible_misuse_incidents_escalate() -> None:
         bay_code="A-2",
         kind="accessible-misuse",
         registration="ABC123",
-        observed_on="2026-01-12",
+        observed_on="2023-01-12",
         observed_by="ana",
     )
     assert second["repeat_count"] == 2
@@ -393,10 +393,10 @@ def test_accessible_misuse_incidents_escalate() -> None:
         ACTOR,
         first["id"],
         resolution="warning letter sent",
-        resolved_on="2026-01-06",
+        resolved_on="2023-01-06",
     )
     assert resolved["status"] == "resolved"
-    report = parking.parking_report(store, as_of="2026-01-12")
+    report = parking.parking_report(store, as_of="2023-01-12")
     assert report["incidents_open"] == 1
     assert report["incidents_total"] == 2
     assert domain_violations(store) == []
@@ -410,7 +410,7 @@ def test_zone_closes_only_empty() -> None:
         ACTOR,
         bay_code="A-1",
         registration="ABC123",
-        parked_on="2026-01-05",
+        parked_on="2023-01-05",
     )
     with pytest.raises(ConflictError) as exc:
         parking.set_zone_status(store, ACTOR, "MAIN", status="closed")
@@ -419,7 +419,7 @@ def test_zone_closes_only_empty() -> None:
         store,
         ACTOR,
         session["id"],
-        departed_on="2026-01-05",
+        departed_on="2023-01-05",
         departed_at="12:00",
     )
     parking.set_zone_status(store, ACTOR, "MAIN", status="closed")
@@ -429,7 +429,7 @@ def test_zone_closes_only_empty() -> None:
             ACTOR,
             bay_code="A-1",
             registration="XYZ9",
-            parked_on="2026-01-06",
+            parked_on="2023-01-06",
         )
     assert exc.value.code == "zone_closed"
 
@@ -464,10 +464,10 @@ def test_parking_cli_round_trip() -> None:
         "--registration",
         "ABC123",
         "--parked-on",
-        "2026-01-05",
+        "2023-01-05",
         "--parked-at",
         "09:00",
     )
     assert isinstance(session, dict) and session["allowed_minutes"] == 240
-    report = run("parking", "report", "--as-of", "2026-01-05")
+    report = run("parking", "report", "--as-of", "2023-01-05")
     assert isinstance(report, dict) and report["bays_occupied"] == 1

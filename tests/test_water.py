@@ -102,18 +102,18 @@ def test_empty_and_impossible_readings_refused() -> None:
 def test_trend_and_due() -> None:
     store = seeded()
     seed_tank(store, code="QT-1", name="Quarantine", status="quarantine")
-    for day, nitrate in (("2026-01-01", 5), ("2026-01-08", 9), ("2026-01-15", 7)):
+    for day, nitrate in (("2023-01-01", 5), ("2023-01-08", 9), ("2023-01-15", 7)):
         water.record_test(store, ACTOR, "REEF-1", tested_on=day, nitrate=nitrate)
     trend = water.trend(store, "REEF-1", "nitrate", days=3650)
     assert trend["readings"] == 3
     assert trend["min"] == 5
     assert trend["max"] == 9
     assert trend["change"] == 2
-    due = {d["tank_code"]: d for d in water.due_tests(store, on="2026-01-20")}
+    due = {d["tank_code"]: d for d in water.due_tests(store, on="2023-01-20")}
     assert "QT-1" in due  # never tested, daily interval
     assert due["QT-1"]["last_tested_on"] is None
     assert "REEF-1" not in due  # tested 5 days ago, weekly interval
-    due_later = {d["tank_code"] for d in water.due_tests(store, on="2026-01-23")}
+    due_later = {d["tank_code"] for d in water.due_tests(store, on="2023-01-23")}
     assert "REEF-1" in due_later
 
 

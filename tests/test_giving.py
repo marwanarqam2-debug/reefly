@@ -12,7 +12,7 @@ from reefly.store import Store
 
 
 def seed_donor(store: Store, code: str = "PAT", **overrides: object) -> dict:
-    kwargs: dict = {"code": code, "name": "Pat Patron", "joined_on": "2025-01-01"}
+    kwargs: dict = {"code": code, "name": "Pat Patron", "joined_on": "2022-01-01"}
     kwargs.update(overrides)
     return giving.create_donor(store, ACTOR, **kwargs)
 
@@ -20,10 +20,10 @@ def seed_donor(store: Store, code: str = "PAT", **overrides: object) -> dict:
 def seed_campaign(store: Store, code: str = "REEF26", **overrides: object) -> dict:
     kwargs: dict = {
         "code": code,
-        "name": "Save the Reef 2026",
+        "name": "Save the Reef 2023",
         "goal": "10000.00",
-        "starts_on": "2026-01-01",
-        "ends_on": "2026-12-31",
+        "starts_on": "2023-01-01",
+        "ends_on": "2023-12-31",
     }
     kwargs.update(overrides)
     campaign = giving.create_campaign(store, ACTOR, **kwargs)
@@ -73,8 +73,8 @@ def test_campaign_lifecycle_and_progress() -> None:
         code="REEF26",
         name="Save the Reef",
         goal="1000.00",
-        starts_on="2026-01-01",
-        ends_on="2026-06-30",
+        starts_on="2023-01-01",
+        ends_on="2023-06-30",
     )
     assert campaign["status"] == "draft"
     with pytest.raises(ConflictError):  # draft campaigns take no donations
@@ -84,7 +84,7 @@ def test_campaign_lifecycle_and_progress() -> None:
             amount="50.00",
             donor_code="PAT",
             campaign_code="REEF26",
-            donated_on="2026-02-01",
+            donated_on="2023-02-01",
         )
     giving.set_campaign_status(store, ACTOR, "REEF26", "active")
     with pytest.raises(ConflictError):  # outside the window
@@ -94,7 +94,7 @@ def test_campaign_lifecycle_and_progress() -> None:
             amount="50.00",
             donor_code="PAT",
             campaign_code="REEF26",
-            donated_on="2026-09-01",
+            donated_on="2023-09-01",
         )
     giving.record_donation(
         store,
@@ -102,9 +102,9 @@ def test_campaign_lifecycle_and_progress() -> None:
         amount="250.00",
         donor_code="PAT",
         campaign_code="REEF26",
-        donated_on="2026-02-01",
+        donated_on="2023-02-01",
     )
-    summary = giving.campaign_summary(store, "REEF26", as_of="2026-02-02")
+    summary = giving.campaign_summary(store, "REEF26", as_of="2023-02-02")
     assert summary["raised_cents"] == 25_000
     assert summary["percent_of_goal"] == 25.0
     assert summary["goal_reached"] is False
@@ -115,7 +115,7 @@ def test_campaign_lifecycle_and_progress() -> None:
         ACTOR,
         amount="750.00",
         campaign_code="REEF26",
-        donated_on="2026-03-01",
+        donated_on="2023-03-01",
     )
     assert giving.campaign_summary(store, "REEF26")["goal_reached"] is True
     giving.set_campaign_status(store, ACTOR, "REEF26", "closed")
@@ -133,10 +133,10 @@ def test_donation_receipts_ledger_and_refund() -> None:
     store = make_store()
     seed_donor(store)
     first = giving.record_donation(
-        store, ACTOR, amount="25.50", donor_code="PAT", donated_on="2026-01-10"
+        store, ACTOR, amount="25.50", donor_code="PAT", donated_on="2023-01-10"
     )
     second = giving.record_donation(
-        store, ACTOR, amount="10.00", donated_on="2026-01-11"
+        store, ACTOR, amount="10.00", donated_on="2023-01-11"
     )
     assert first["receipt_number"] == "DON-000001"
     assert second["receipt_number"] == "DON-000002"
@@ -146,13 +146,13 @@ def test_donation_receipts_ledger_and_refund() -> None:
     summary = giving.donor_summary(store, "PAT")
     assert summary["total_cents"] == 2550
     assert summary["donation_count"] == 1
-    assert summary["last_gift_on"] == "2026-01-10"
+    assert summary["last_gift_on"] == "2023-01-10"
     refunded = giving.refund_donation(
         store,
         ACTOR,
         int(first["id"]),
         reason="duplicate charge",
-        on="2026-01-12",
+        on="2023-01-12",
     )
     assert refunded["status"] == "refunded"
     refunds = store.all("SELECT * FROM payments WHERE kind = 'refund'")
@@ -184,24 +184,24 @@ def test_pledge_schedule_payments_and_completion() -> None:
         instalment="300.00",
         frequency="monthly",
         campaign_code="REEF26",
-        starts_on="2026-01-15",
+        starts_on="2023-01-15",
     )
     assert pledge["instalments_total"] == 4
     schedule = pledge["schedule"]
     assert [s["amount_cents"] for s in schedule] == [30000, 30000, 30000, 10000]
-    assert schedule[1]["due_on"] == "2026-02-15"
-    assert giving.expected_paid_by(pledge, "2026-02-20") == 60000
+    assert schedule[1]["due_on"] == "2023-02-15"
+    assert giving.expected_paid_by(pledge, "2023-02-20") == 60000
     paid = giving.pay_pledge_instalment(
-        store, ACTOR, int(pledge["id"]), on="2026-01-15"
+        store, ACTOR, int(pledge["id"]), on="2023-01-15"
     )
     assert paid["paid_cents"] == 30000
     assert paid["percent_paid"] == 30.0
     with pytest.raises(ConflictError):  # more than remains
         giving.pay_pledge_instalment(
-            store, ACTOR, int(pledge["id"]), amount="800.00", on="2026-02-15"
+            store, ACTOR, int(pledge["id"]), amount="800.00", on="2023-02-15"
         )
     giving.pay_pledge_instalment(
-        store, ACTOR, int(pledge["id"]), amount="700.00", on="2026-02-15"
+        store, ACTOR, int(pledge["id"]), amount="700.00", on="2023-02-15"
     )
     done = giving.get_pledge(store, int(pledge["id"]))
     assert done["status"] == "completed"
@@ -226,16 +226,16 @@ def test_pledge_overdue_cancel_and_validation() -> None:
         total="600.00",
         instalment="100.00",
         frequency="quarterly",
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
-    overdue = giving.overdue_pledges(store, "2026-05-01")
+    overdue = giving.overdue_pledges(store, "2023-05-01")
     assert len(overdue) == 1
     assert overdue[0]["expected_cents"] == 20000  # Jan + Apr instalments
     assert overdue[0]["shortfall"] == "$200.00"
     giving.pay_pledge_instalment(
-        store, ACTOR, int(pledge["id"]), amount="200.00", on="2026-05-01"
+        store, ACTOR, int(pledge["id"]), amount="200.00", on="2023-05-01"
     )
-    assert giving.overdue_pledges(store, "2026-05-01") == []
+    assert giving.overdue_pledges(store, "2023-05-01") == []
     with pytest.raises(ValidationError):
         giving.set_pledge_status(
             store, ACTOR, int(pledge["id"]), "completed", reason="x"
@@ -273,12 +273,12 @@ def test_sponsorship_lifecycle_and_exclusivity() -> None:
         monthly="20.00",
         specimen_code="NEMO-1",
         term_months=3,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
         exclusive=True,
     )
     assert sponsorship["target"] == "specimen NEMO-1"
-    assert sponsorship["ends_on"] == "2026-04-01"
-    assert sponsorship["next_due_on"] == "2026-01-01"
+    assert sponsorship["ends_on"] == "2023-04-01"
+    assert sponsorship["next_due_on"] == "2023-01-01"
     with pytest.raises(ConflictError):  # exclusive blocks another sponsor
         giving.create_sponsorship(
             store,
@@ -286,17 +286,17 @@ def test_sponsorship_lifecycle_and_exclusivity() -> None:
             donor_code="SAM",
             monthly="15.00",
             specimen_code="NEMO-1",
-            starts_on="2026-01-01",
+            starts_on="2023-01-01",
         )
     paid = giving.pay_sponsorship(
-        store, ACTOR, int(sponsorship["id"]), months=2, on="2026-01-01"
+        store, ACTOR, int(sponsorship["id"]), months=2, on="2023-01-01"
     )
     assert paid["paid_cents"] == 4000
-    assert paid["next_due_on"] == "2026-03-01"
+    assert paid["next_due_on"] == "2023-03-01"
     with pytest.raises(ConflictError):  # runs past the term
         giving.pay_sponsorship(store, ACTOR, int(sponsorship["id"]), months=3)
     done = giving.pay_sponsorship(
-        store, ACTOR, int(sponsorship["id"]), months=1, on="2026-03-01"
+        store, ACTOR, int(sponsorship["id"]), months=1, on="2023-03-01"
     )
     assert done["status"] == "completed"
     # Target is free again once the exclusive sponsorship completes.
@@ -306,7 +306,7 @@ def test_sponsorship_lifecycle_and_exclusivity() -> None:
         donor_code="SAM",
         monthly="15.00",
         specimen_code="NEMO-1",
-        starts_on="2026-04-01",
+        starts_on="2023-04-01",
     )
     assert giving.donor_summary(store, "PAT")["total_cents"] == 6000
 
@@ -322,24 +322,24 @@ def test_sponsorship_lapse_renew_cancel() -> None:
         monthly="50.00",
         tank_code="REEF-1",
         term_months=12,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
     # Within the 30-day grace period nothing lapses.
     assert (
-        giving.lapse_overdue_sponsorships(store, ACTOR, as_of="2026-01-20")[
+        giving.lapse_overdue_sponsorships(store, ACTOR, as_of="2023-01-20")[
             "lapsed_count"
         ]
         == 0
     )
-    result = giving.lapse_overdue_sponsorships(store, ACTOR, as_of="2026-03-01")
+    result = giving.lapse_overdue_sponsorships(store, ACTOR, as_of="2023-03-01")
     assert result["lapsed_ids"] == [int(sponsorship["id"])]
     assert giving.get_sponsorship(store, int(sponsorship["id"]))["status"] == "lapsed"
     renewed = giving.renew_sponsorship(
-        store, ACTOR, int(sponsorship["id"]), term_months=6, on="2026-03-05"
+        store, ACTOR, int(sponsorship["id"]), term_months=6, on="2023-03-05"
     )
     assert renewed["status"] == "active"
-    assert renewed["next_due_on"] == "2026-03-05"
-    assert renewed["ends_on"] == "2027-07-01"
+    assert renewed["next_due_on"] == "2023-03-05"
+    assert renewed["ends_on"] == "2024-07-01"
     cancelled = giving.cancel_sponsorship(
         store, ACTOR, int(sponsorship["id"]), reason="budget cut"
     )
@@ -366,19 +366,19 @@ def test_giving_report_masks_anonymous() -> None:
         amount="100.00",
         donor_code="PAT",
         campaign_code="REEF26",
-        donated_on="2026-02-01",
+        donated_on="2023-02-01",
     )
     giving.record_donation(
-        store, ACTOR, amount="500.00", donor_code="SHY", donated_on="2026-02-02"
+        store, ACTOR, amount="500.00", donor_code="SHY", donated_on="2023-02-02"
     )
-    report = giving.giving_report(store, since="2026-01-01", until="2026-12-31")
+    report = giving.giving_report(store, since="2023-01-01", until="2023-12-31")
     assert report["total_cents"] == 60_000
     assert report["donation_count"] == 2
     assert report["top_donors"][0]["name"] == "Anonymous"
     assert report["top_donors"][0]["recognition_name"] == "Anonymous"
     assert report["by_campaign"][0]["campaign_code"] == "GENERAL"
     with pytest.raises(ValidationError):
-        giving.giving_report(store, since="2026-12-31", until="2026-01-01")
+        giving.giving_report(store, since="2023-12-31", until="2023-01-01")
 
 
 def test_giving_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
@@ -397,9 +397,9 @@ def test_giving_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-unt
                 "--goal",
                 "10000.00",
                 "--starts-on",
-                "2026-01-01",
+                "2023-01-01",
                 "--ends-on",
-                "2026-12-31",
+                "2023-12-31",
             ]
         )
         == 0
@@ -418,7 +418,7 @@ def test_giving_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-unt
                 "--campaign",
                 "REEF26",
                 "--on",
-                "2026-02-01",
+                "2023-02-01",
             ]
         )
         == 0
@@ -437,13 +437,13 @@ def test_giving_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-unt
                 "--instalment",
                 "100.00",
                 "--starts-on",
-                "2026-01-01",
+                "2023-01-01",
             ]
         )
         == 0
     )
-    assert main(base + ["pledge", "pay", "1", "--on", "2026-01-01"]) == 0
-    assert main(base + ["pledge", "overdue", "--as-of", "2026-06-01"]) == 0
+    assert main(base + ["pledge", "pay", "1", "--on", "2023-01-01"]) == 0
+    assert main(base + ["pledge", "overdue", "--as-of", "2023-06-01"]) == 0
     assert main(base + ["exhibit", "create", "REEF", "--name", "Reef"]) == 0
     assert (
         main(
@@ -458,12 +458,12 @@ def test_giving_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-unt
                 "--exhibit",
                 "REEF",
                 "--starts-on",
-                "2026-01-01",
+                "2023-01-01",
             ]
         )
         == 0
     )
-    assert main(base + ["sponsorship", "pay", "1", "--on", "2026-01-01"]) == 0
+    assert main(base + ["sponsorship", "pay", "1", "--on", "2023-01-01"]) == 0
     assert main(base + ["sponsorship", "list"]) == 0
     assert main(base + ["giving", "report"]) == 0
     assert main(base + ["donor", "show", "PAT"]) == 0

@@ -11,8 +11,8 @@ from reefly import exhibits, keepers, media, ops, tanks
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-10"
-SHOOT = "2026-09-15"
+DAY = "2023-08-10"
+SHOOT = "2023-09-15"
 
 
 def seeded():
@@ -38,7 +38,7 @@ def request(store, code="MED-1", **kwargs):
     kwargs.setdefault("crew_size", 4)
     kwargs.setdefault("exhibit_code", "REEF")
     kwargs.setdefault("insurance_reference", "PL-100")
-    kwargs.setdefault("insurance_expiry_on", "2027-01-01")
+    kwargs.setdefault("insurance_expiry_on", "2024-01-01")
     kwargs.setdefault("on", DAY)
     return media.create_request(store, ACTOR, code=code, **kwargs)
 
@@ -85,7 +85,7 @@ def test_fee_derivation():
         == 15000
     )
     with pytest.raises(ValidationError):
-        request(store, "MED-4", shoot_on="2026-08-01")
+        request(store, "MED-4", shoot_on="2023-08-01")
     with pytest.raises(ValidationError) as exc:
         request(store, "MED-4", insurance_expiry_on=None)
     assert exc.value.code == "insurance_incomplete"
@@ -132,8 +132,8 @@ def test_approval_gates_escort_welfare_insurance():
     request(
         store,
         "MED-2",
-        shoot_on="2026-09-16",
-        insurance_expiry_on="2026-09-01",
+        shoot_on="2023-09-16",
+        insurance_expiry_on="2023-09-01",
     )
     media.start_review(store, ACTOR, "MED-2", reviewer_code="BEN", on=DAY)
     media.assign_escort(store, ACTOR, "MED-2", keeper_code="ANA", on=DAY)
@@ -141,7 +141,7 @@ def test_approval_gates_escort_welfare_insurance():
         media.approve_request(store, ACTOR, "MED-2", on=DAY)
     assert exc.value.code == "insurance_expired"
     media.record_insurance(
-        store, ACTOR, "MED-2", reference="PL-200", expiry_on="2027-06-01", on=DAY
+        store, ACTOR, "MED-2", reference="PL-200", expiry_on="2024-06-01", on=DAY
     )
     assert media.approve_request(store, ACTOR, "MED-2", on=DAY)["status"] == "approved"
     assert ops.domain_violations(store) == []
@@ -197,16 +197,16 @@ def test_schedule_pay_complete_footage_publish():
     with pytest.raises(ValidationError):
         media.complete_request(store, ACTOR, "MED-1", on=DAY)
     row = media.complete_request(store, ACTOR, "MED-1", on=SHOOT)
-    assert row["footage_due_on"] == "2026-10-15"
-    due = media.due_media(store, as_of="2026-10-20")
+    assert row["footage_due_on"] == "2023-10-15"
+    due = media.due_media(store, as_of="2023-10-20")
     assert ("MED-1", "footage-overdue") in {(r["code"], r["kind"]) for r in due}
-    media.record_footage(store, ACTOR, "MED-1", on="2026-10-20")
+    media.record_footage(store, ACTOR, "MED-1", on="2023-10-20")
     with pytest.raises(ConflictError):
-        media.record_footage(store, ACTOR, "MED-1", on="2026-10-21")
+        media.record_footage(store, ACTOR, "MED-1", on="2023-10-21")
     row = media.record_publication(
-        store, ACTOR, "MED-1", url="https://example.org/film", on="2026-11-01"
+        store, ACTOR, "MED-1", url="https://example.org/film", on="2023-11-01"
     )
-    assert row["published_on"] == "2026-11-01"
+    assert row["published_on"] == "2023-11-01"
     assert ops.domain_violations(store) == []
 
 
@@ -222,12 +222,12 @@ def test_decline_and_cancellation_refunds():
     assert row["refund_cents"] == 25000
     # Cancel 20 days out: full refund. 10 days: half. 3 days: none.
     for code, cancel_on, refund in (
-        ("MED-2", "2026-08-26", 25000),
-        ("MED-3", "2026-09-05", 12500),
-        ("MED-4", "2026-09-12", 0),
+        ("MED-2", "2023-08-26", 25000),
+        ("MED-3", "2023-09-05", 12500),
+        ("MED-4", "2023-09-12", 0),
     ):
         approved(
-            store, code, shoot_on="2026-09-15", start_time="14:00", end_time="16:00"
+            store, code, shoot_on="2023-09-15", start_time="14:00", end_time="16:00"
         )
         media.record_payment(store, ACTOR, code, amount_cents=25000, on=DAY)
         row = media.cancel_request(store, ACTOR, code, on=cancel_on)
@@ -256,19 +256,19 @@ def test_closed_exhibit_and_inactive_tank_block_approval():
 def test_due_list_and_report():
     store = seeded()
     request(store, "MED-1", flash=True)
-    due = media.due_media(store, as_of="2026-08-20")
+    due = media.due_media(store, as_of="2023-08-20")
     kinds = {(r["code"], r["kind"]) for r in due}
     assert ("MED-1", "review-overdue") in kinds
     assert ("MED-1", "welfare-missing") in kinds
-    due = media.due_media(store, as_of="2026-09-10")
+    due = media.due_media(store, as_of="2023-09-10")
     kinds = {(r["code"], r["kind"]) for r in due}
     assert ("MED-1", "shoot-soon-unapproved") in kinds
-    approved(store, "MED-2", shoot_on="2026-09-16")
+    approved(store, "MED-2", shoot_on="2023-09-16")
     media.record_payment(store, ACTOR, "MED-2", amount_cents=25000, on=DAY)
     media.schedule_request(store, ACTOR, "MED-2", on=DAY)
-    media.complete_request(store, ACTOR, "MED-2", on="2026-09-16")
-    media.record_footage(store, ACTOR, "MED-2", on="2026-09-20")
-    report = media.media_report(store, as_of="2026-09-30", days=90)
+    media.complete_request(store, ACTOR, "MED-2", on="2023-09-16")
+    media.record_footage(store, ACTOR, "MED-2", on="2023-09-20")
+    report = media.media_report(store, as_of="2023-09-30", days=90)
     assert report["permits"] == 2
     assert report["completed"] == 1
     assert report["charged_cents"] == 50000
@@ -328,7 +328,7 @@ def test_cli_media_flow(tmp_path, capsys):
                 "--insurance-reference",
                 "PL-100",
                 "--insurance-expiry-on",
-                "2027-01-01",
+                "2024-01-01",
                 "--on",
                 DAY,
             ]
@@ -356,11 +356,11 @@ def test_cli_media_flow(tmp_path, capsys):
     capsys.readouterr()
     assert main(base + ["media", "complete", "MED-1", "--on", SHOOT]) == 0
     done = json.loads(capsys.readouterr().out)
-    assert done["footage_due_on"] == "2026-10-15"
+    assert done["footage_due_on"] == "2023-10-15"
     assert main(base + ["media", "list", "--status", "completed"]) == 0
     listed = json.loads(capsys.readouterr().out)
     assert [row["code"] for row in listed] == ["MED-1"]
     assert main(base + ["media", "due", "--as-of", DAY]) == 0
     capsys.readouterr()
-    assert main(base + ["media", "report", "--as-of", "2026-09-30"]) == 0
+    assert main(base + ["media", "report", "--as-of", "2023-09-30"]) == 0
     capsys.readouterr()

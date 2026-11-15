@@ -24,7 +24,7 @@ def test_doctor_healthy_database(tmp_path) -> None:  # type: ignore[no-untyped-d
     path = tmp_path / "reefly.db"
     with Store(path) as store:
         seed_exhibit(store)
-        payload = doctor.run_doctor(store, as_of="2026-02-01")
+        payload = doctor.run_doctor(store, as_of="2023-02-01")
     assert payload["healthy"] is True
     assert payload["schema_version"] == LATEST_VERSION
     assert payload["summary"]["fail"] == 0
@@ -50,7 +50,7 @@ def test_doctor_healthy_database(tmp_path) -> None:  # type: ignore[no-untyped-d
 
 def test_doctor_in_memory_warns_about_permissions_and_audit() -> None:
     store = make_store()
-    payload = doctor.run_doctor(store, as_of="2026-02-01")
+    payload = doctor.run_doctor(store, as_of="2023-02-01")
     checks = checks_by_name(payload)
     assert payload["healthy"] is True  # warnings are not failures
     assert checks["file_permissions"]["status"] == "warn"
@@ -66,7 +66,7 @@ def test_doctor_fails_on_loose_file_permissions(tmp_path) -> None:  # type: igno
     # Reopening an existing database does not silently re-restrict
     # it; doctor must surface the tampered mode as a failure.
     with Store(path) as store:
-        payload = doctor.run_doctor(store, as_of="2026-02-01")
+        payload = doctor.run_doctor(store, as_of="2023-02-01")
     checks = checks_by_name(payload)
     assert payload["healthy"] is False
     assert checks["file_permissions"]["status"] == "fail"
@@ -87,10 +87,10 @@ def test_doctor_warns_on_overdue_work(tmp_path) -> None:  # type: ignore[no-unty
             name="Wheelchair 1",
             deposit="50.00",
             exhibit_code="REEF",
-            on="2026-01-05",
+            on="2023-01-05",
         )
         accessibility.loan_equipment(
-            store, ACTOR, "WC-1", code="LN-1", guest_name="Sam", on="2026-02-01"
+            store, ACTOR, "WC-1", code="LN-1", guest_name="Sam", on="2023-02-01"
         )
         accessibility.create_assistance(
             store,
@@ -98,11 +98,11 @@ def test_doctor_warns_on_overdue_work(tmp_path) -> None:  # type: ignore[no-unty
             code="AS-1",
             guest_name="Jo",
             kind="mobility",
-            needed_on="2026-02-02",
+            needed_on="2023-02-02",
             description="Escort to gallery",
-            on="2026-02-01",
+            on="2023-02-01",
         )
-        payload = doctor.run_doctor(store, as_of="2026-02-10")
+        payload = doctor.run_doctor(store, as_of="2023-02-10")
     checks = checks_by_name(payload)
     assert payload["healthy"] is True  # backlog warns, never fails
     assert checks["overdue_access_loans"]["status"] == "warn"
@@ -122,16 +122,16 @@ def test_doctor_fails_on_domain_invariant_violation() -> None:
         name="Wheelchair 1",
         deposit="50.00",
         exhibit_code="REEF",
-        on="2026-01-05",
+        on="2023-01-05",
     )
     accessibility.loan_equipment(
-        store, ACTOR, "WC-1", code="LN-1", guest_name="Sam", on="2026-02-01"
+        store, ACTOR, "WC-1", code="LN-1", guest_name="Sam", on="2023-02-01"
     )
     # Corrupt: equipment available while its loan is still active.
     store.conn.execute(
         "UPDATE access_equipment SET status = 'available' WHERE code = 'WC-1'"
     )
-    payload = doctor.run_doctor(store, as_of="2026-02-01")
+    payload = doctor.run_doctor(store, as_of="2023-02-01")
     checks = checks_by_name(payload)
     assert payload["healthy"] is False
     assert checks["domain_invariants"]["status"] == "fail"
@@ -173,7 +173,7 @@ def test_doctor_cli_exit_codes_and_json(tmp_path, capsys) -> None:  # type: igno
     base = ["--db", db, "--actor", ACTOR]
     assert main(base + ["init"]) == 0
     capsys.readouterr()
-    assert main(base + ["--json", "doctor", "--as-of", "2026-02-01"]) == 0
+    assert main(base + ["--json", "doctor", "--as-of", "2023-02-01"]) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["healthy"] is True
     assert payload["checks"]

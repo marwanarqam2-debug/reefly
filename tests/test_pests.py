@@ -9,7 +9,7 @@ from reefly import chemicals, exhibits, keepers, ops, pests
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -123,7 +123,7 @@ def test_profile_validation_and_retirement() -> None:
         sighting["id"],
         keeper_code="BEN",
         resolution="proofed and trapped out",
-        closed_on="2026-08-05",
+        closed_on="2023-08-05",
     )
     retired = pests.retire_profile(store, ACTOR, "RAT", reason="eradicated")
     assert retired["status"] == "retired"
@@ -166,7 +166,7 @@ def test_zone_rules() -> None:
         pests.close_zone(store, ACTOR, "REEF-HALL", reason="refit")
     assert exc.value.code == "monitors_deployed"
     pests.remove_monitor(
-        store, ACTOR, "TRAP-1", reason="refit", removed_on="2026-08-04"
+        store, ACTOR, "TRAP-1", reason="refit", removed_on="2023-08-04"
     )
     sighting = pests.report_sighting(
         store,
@@ -174,7 +174,7 @@ def test_zone_rules() -> None:
         zone_code="REEF-HALL",
         reported_by="ANA",
         description="flies",
-        reported_on="2026-08-04",
+        reported_on="2023-08-04",
     )
     with pytest.raises(ConflictError) as exc:
         pests.close_zone(store, ACTOR, "REEF-HALL", reason="refit")
@@ -185,7 +185,7 @@ def test_zone_rules() -> None:
         sighting["id"],
         keeper_code="ANA",
         resolution="drains cleaned",
-        closed_on="2026-08-05",
+        closed_on="2023-08-05",
     )
     closed = pests.close_zone(store, ACTOR, "REEF-HALL", reason="refit")
     assert closed["status"] == "closed"
@@ -224,9 +224,9 @@ def test_zone_rules() -> None:
 def test_monitor_and_inspection_rules() -> None:
     store = seeded()
     monitor = pests.get_monitor(store, "TRAP-1", as_of=DAY)
-    assert monitor["next_due_on"] == "2026-08-10"
+    assert monitor["next_due_on"] == "2023-08-10"
     assert monitor["overdue"] is False
-    assert pests.get_monitor(store, "TRAP-1", as_of="2026-08-11")["overdue"]
+    assert pests.get_monitor(store, "TRAP-1", as_of="2023-08-11")["overdue"]
     with pytest.raises(ConflictError):
         pests.create_monitor(
             store, ACTOR, code="TRAP-1", zone_code="CAFE", kind="glue-board"
@@ -247,7 +247,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="catch",
-            inspected_on="2026-08-04",
+            inspected_on="2023-08-04",
         )
     assert exc.value.code == "catch_count_required"
     with pytest.raises(ValidationError) as exc:
@@ -257,7 +257,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="catch",
-            inspected_on="2026-08-04",
+            inspected_on="2023-08-04",
             catch_count=2,
         )
     assert exc.value.code == "catch_pest_required"
@@ -268,7 +268,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="clear",
-            inspected_on="2026-08-04",
+            inspected_on="2023-08-04",
             catch_count=1,
         )
     assert exc.value.code == "catch_count_not_allowed"
@@ -279,7 +279,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="damaged",
-            inspected_on="2026-08-04",
+            inspected_on="2023-08-04",
             pest_code="RAT",
         )
     assert exc.value.code == "catch_pest_not_allowed"
@@ -290,7 +290,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="clear",
-            inspected_on="2026-08-01",
+            inspected_on="2023-08-01",
         )
     catch = pests.record_inspection(
         store,
@@ -298,7 +298,7 @@ def test_monitor_and_inspection_rules() -> None:
         "TRAP-1",
         keeper_code="ANA",
         result="catch",
-        inspected_on="2026-08-04",
+        inspected_on="2023-08-04",
         catch_count=2,
         pest_code="RAT",
     )
@@ -310,7 +310,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="clear",
-            inspected_on="2026-08-03",
+            inspected_on="2023-08-03",
         )
     pests.record_inspection(
         store,
@@ -318,23 +318,23 @@ def test_monitor_and_inspection_rules() -> None:
         "TRAP-1",
         keeper_code="BEN",
         result="damaged",
-        inspected_on="2026-08-06",
+        inspected_on="2023-08-06",
         notes="sprung and chewed",
     )
-    monitor = pests.get_monitor(store, "TRAP-1", as_of="2026-08-06")
+    monitor = pests.get_monitor(store, "TRAP-1", as_of="2023-08-06")
     assert monitor["needs_attention"] is True
     assert monitor["total_catches"] == 2
     assert monitor["inspections"] == 2
-    profile = pests.get_profile(store, "RAT", as_of="2026-08-06")
+    profile = pests.get_profile(store, "RAT", as_of="2023-08-06")
     assert profile["total_catches"] == 2
     assert profile["caught_recently"] is True
-    assert profile["last_catch_on"] == "2026-08-04"
+    assert profile["last_catch_on"] == "2023-08-04"
     with pytest.raises(ValidationError):
         pests.remove_monitor(
-            store, ACTOR, "TRAP-1", reason="x", removed_on="2026-08-05"
+            store, ACTOR, "TRAP-1", reason="x", removed_on="2023-08-05"
         )
     removed = pests.remove_monitor(
-        store, ACTOR, "TRAP-1", reason="replaced", removed_on="2026-08-07"
+        store, ACTOR, "TRAP-1", reason="replaced", removed_on="2023-08-07"
     )
     assert removed["status"] == "removed"
     with pytest.raises(ConflictError) as exc:
@@ -344,7 +344,7 @@ def test_monitor_and_inspection_rules() -> None:
             "TRAP-1",
             keeper_code="ANA",
             result="clear",
-            inspected_on="2026-08-08",
+            inspected_on="2023-08-08",
         )
     assert exc.value.code == "monitor_removed"
     with pytest.raises(ConflictError):
@@ -384,7 +384,7 @@ def test_sighting_lifecycle() -> None:
         reported_on=DAY,
     )
     assert sighting["overdue"] is False
-    later = pests.get_sighting(store, sighting["id"], as_of="2026-08-04")
+    later = pests.get_sighting(store, sighting["id"], as_of="2023-08-04")
     assert later["age_days"] == 1 and later["overdue"] is True
     with pytest.raises(ConflictError) as exc:
         pests.close_sighting(
@@ -393,7 +393,7 @@ def test_sighting_lifecycle() -> None:
             sighting["id"],
             keeper_code="ANA",
             resolution="sorted",
-            closed_on="2026-08-04",
+            closed_on="2023-08-04",
         )
     assert exc.value.code == "independent_closure_required"
     with pytest.raises(ValidationError):
@@ -403,7 +403,7 @@ def test_sighting_lifecycle() -> None:
             sighting["id"],
             keeper_code="BEN",
             resolution="sorted",
-            closed_on="2026-08-01",
+            closed_on="2023-08-01",
         )
     closed = pests.close_sighting(
         store,
@@ -411,7 +411,7 @@ def test_sighting_lifecycle() -> None:
         sighting["id"],
         keeper_code="BEN",
         resolution="trapped, bins replaced",
-        closed_on="2026-08-04",
+        closed_on="2023-08-04",
     )
     assert closed["status"] == "closed" and closed["age_days"] == 1
     with pytest.raises(ConflictError):
@@ -558,7 +558,7 @@ def test_treatment_rules() -> None:
         zone_code="CAFE",
         keeper_code="BEN",
         method="sanitation",
-        treated_on="2026-08-04",
+        treated_on="2023-08-04",
         sighting_id=sighting["id"],
     )
     assert pests.get_sighting(store, sighting["id"])["status"] == "actioned"
@@ -568,7 +568,7 @@ def test_treatment_rules() -> None:
         sighting["id"],
         keeper_code="ANA",
         resolution="drains jetted",
-        closed_on="2026-08-05",
+        closed_on="2023-08-05",
     )
     with pytest.raises(ConflictError):
         pests.record_treatment(
@@ -577,7 +577,7 @@ def test_treatment_rules() -> None:
             zone_code="CAFE",
             keeper_code="ANA",
             method="sanitation",
-            treated_on="2026-08-06",
+            treated_on="2023-08-06",
             sighting_id=sighting["id"],
         )
     rows = pests.list_treatments(store, zone_code="PLANT", method="baiting")
@@ -605,7 +605,7 @@ def test_due_and_report() -> None:
         "TRAP-1",
         keeper_code="ANA",
         result="catch",
-        inspected_on="2026-08-04",
+        inspected_on="2023-08-04",
         catch_count=3,
         pest_code="RAT",
     )
@@ -615,7 +615,7 @@ def test_due_and_report() -> None:
         "BAIT-1",
         keeper_code="ANA",
         result="activity",
-        inspected_on="2026-08-04",
+        inspected_on="2023-08-04",
         pest_code="RAT",
     )
     sighting = pests.report_sighting(
@@ -628,14 +628,14 @@ def test_due_and_report() -> None:
         pest_code="RAT",
         reported_on=DAY,
     )
-    due = pests.due_pests(store, as_of="2026-08-20")
+    due = pests.due_pests(store, as_of="2023-08-20")
     kinds = {(row["kind"], row["code"]) for row in due}
     assert ("monitor-check", "TRAP-1") in kinds
     assert ("monitor-check", "BAIT-1") in kinds
     assert ("sighting", str(sighting["id"])) in kinds
     assert ("zone-unmonitored", "CAFE") in kinds
     assert all(row["overdue"] for row in due)
-    report = pests.pest_report(store, as_of="2026-08-20", days=30)
+    report = pests.pest_report(store, as_of="2023-08-20", days=30)
     assert report["inspections"] == 2
     assert report["catches"] == 3
     assert report["catch_rate_percent"] == 50.0
@@ -658,7 +658,7 @@ def test_import_invariants() -> None:
         "TRAP-1",
         keeper_code="ANA",
         result="catch",
-        inspected_on="2026-08-04",
+        inspected_on="2023-08-04",
         catch_count=1,
         pest_code="RAT",
     )
@@ -734,7 +734,7 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
             "--result",
             "catch",
             "--on",
-            "2026-08-04",
+            "2023-08-04",
             "--catch-count",
             "2",
             "--pest",
@@ -779,15 +779,15 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
             "--method",
             "baiting",
             "--on",
-            "2026-08-04",
+            "2023-08-04",
             "--sighting",
             "1",
         )
         == 0
     )
     assert run("pest", "treatments") == 0
-    assert run("pest", "due", "--as-of", "2026-09-01") == 0
-    assert run("pest", "report", "--as-of", "2026-09-01") == 0
+    assert run("pest", "due", "--as-of", "2023-09-01") == 0
+    assert run("pest", "report", "--as-of", "2023-09-01") == 0
     assert (
         run(
             "pest",
@@ -796,7 +796,7 @@ def test_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-untyped-de
             "--reason",
             "moved",
             "--on",
-            "2026-08-05",
+            "2023-08-05",
         )
         == 0
     )

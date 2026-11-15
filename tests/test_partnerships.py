@@ -26,7 +26,7 @@ def seed_partnership(store, code: str = "PS-1", **overrides: object) -> dict:
         "our_contact_code": "ANA",
         "their_contact": "Dr. Lee",
         "notice_days": 90,
-        "on": "2026-01-05",
+        "on": "2023-01-05",
     }
     kwargs.update(overrides)
     return partnerships.create_partnership(store, ACTOR, **kwargs)
@@ -34,10 +34,10 @@ def seed_partnership(store, code: str = "PS-1", **overrides: object) -> dict:
 
 def seed_active(store, code: str = "PS-1", **overrides: object) -> dict:
     kwargs: dict = {
-        "starts_on": "2026-02-01",
+        "starts_on": "2023-02-01",
         "ends_on": "2028-01-31",
         "signed_by": "MAX",
-        "on": "2026-01-20",
+        "on": "2023-01-20",
     }
     kwargs.update(overrides)
     return partnerships.activate_partnership(store, ACTOR, code, **kwargs)
@@ -50,12 +50,12 @@ def seed_live(store, code: str = "PS-1", **overrides: object) -> dict:
 
 
 def test_review_schedule() -> None:
-    assert partnerships.review_due_dates("2026-02-01", "2028-01-31") == [
-        "2027-02-01",
+    assert partnerships.review_due_dates("2023-02-01", "2028-01-31") == [
+        "2024-02-01",
         "2028-01-31",
     ]
-    assert partnerships.review_due_dates("2026-02-01", "2026-12-31") == [
-        "2026-12-31",
+    assert partnerships.review_due_dates("2023-02-01", "2023-12-31") == [
+        "2023-12-31",
     ]
 
 
@@ -64,7 +64,7 @@ def test_create_and_activate() -> None:
     active = seed_live(store)
     assert active["status"] == "active"
     assert [r["due_on"] for r in active["reviews"]] == [
-        "2027-02-01",
+        "2024-02-01",
         "2028-01-31",
     ]
     with pytest.raises(ConflictError):
@@ -89,12 +89,12 @@ def test_activation_guards() -> None:
         store,
         ACTOR,
         "PS-1",
-        starts_on="2026-02-01",
+        starts_on="2023-02-01",
         ends_on="2028-01-31",
         signed_by="MAX",
         our_contact_code="ANA",
         their_contact="Dr. Lee",
-        on="2026-01-20",
+        on="2023-01-20",
     )
     assert active["status"] == "active"
 
@@ -130,8 +130,8 @@ def test_obligations() -> None:
         obligation_code="OB-1",
         title="Deliver samples quarterly",
         owner="us",
-        due_on="2026-06-01",
-        on="2026-02-02",
+        due_on="2023-06-01",
+        on="2023-02-02",
     )
     with pytest.raises(ValidationError):
         partnerships.add_obligation(
@@ -142,7 +142,7 @@ def test_obligations() -> None:
             title="Too late",
             owner="them",
             due_on="2028-06-01",
-            on="2026-02-02",
+            on="2023-02-02",
         )
     done = partnerships.complete_obligation(
         store,
@@ -150,7 +150,7 @@ def test_obligations() -> None:
         "PS-1",
         "OB-1",
         evidence="samples shipped, ref S-100",
-        on="2026-05-20",
+        on="2023-05-20",
     )
     assert done["obligations"][0]["status"] == "complete"
     partnerships.add_obligation(
@@ -160,8 +160,8 @@ def test_obligations() -> None:
         obligation_code="OB-3",
         title="Host workshop",
         owner="joint",
-        due_on="2026-09-01",
-        on="2026-02-02",
+        due_on="2023-09-01",
+        on="2023-02-02",
     )
     with pytest.raises(ConflictError) as exc:
         partnerships.waive_obligation(
@@ -171,7 +171,7 @@ def test_obligations() -> None:
             "OB-3",
             reason="postponed",
             waived_by="EVE",
-            on="2026-08-01",
+            on="2023-08-01",
         )
     assert exc.value.code == "senior_required"
     waived = partnerships.waive_obligation(
@@ -181,7 +181,7 @@ def test_obligations() -> None:
         "OB-3",
         reason="postponed by mutual" " agreement",
         waived_by="MAX",
-        on="2026-08-01",
+        on="2023-08-01",
     )
     assert waived["obligations_overdue"] == 0
 
@@ -196,24 +196,24 @@ def test_contributions() -> None:
         contribution_code="CT-1",
         kind="cash",
         pledged="50000.00",
-        due_on="2026-06-01",
+        due_on="2023-06-01",
         description="annual research contribution",
-        on="2026-02-02",
+        on="2023-02-02",
     )
     with pytest.raises(ConflictError) as exc:
         partnerships.receive_contribution(
-            store, ACTOR, "PS-1", "CT-1", amount="50000.01", on="2026-05-01"
+            store, ACTOR, "PS-1", "CT-1", amount="50000.01", on="2023-05-01"
         )
     assert exc.value.code == "contribution_overrun"
     partial = partnerships.receive_contribution(
-        store, ACTOR, "PS-1", "CT-1", amount="20000.00", on="2026-05-01"
+        store, ACTOR, "PS-1", "CT-1", amount="20000.00", on="2023-05-01"
     )
     assert partial["received_cents"] == 2_000_000
     assert partial["contribution_shortfall_cents"] == 3_000_000
     full = partnerships.receive_contribution(
-        store, ACTOR, "PS-1", "CT-1", amount="30000.00", on="2026-05-15"
+        store, ACTOR, "PS-1", "CT-1", amount="30000.00", on="2023-05-15"
     )
-    assert full["contributions"][0]["received_on"] == "2026-05-15"
+    assert full["contributions"][0]["received_on"] == "2023-05-15"
 
 
 def test_reviews_in_order_and_poor_score_blocks_renewal() -> None:
@@ -231,7 +231,7 @@ def test_reviews_in_order_and_poor_score_blocks_renewal() -> None:
         seq=1,
         score=2,
         summary="communication poor",
-        on="2027-02-01",
+        on="2024-02-01",
     )
     assert reviewed["latest_review_score"] == 2
     with pytest.raises(ConflictError) as exc:
@@ -242,7 +242,7 @@ def test_reviews_in_order_and_poor_score_blocks_renewal() -> None:
             new_code="PS-1B",
             ends_on="2030-01-31",
             signed_by="MAX",
-            on="2027-06-01",
+            on="2024-06-01",
         )
     assert exc.value.code == "action_plan_required"
 
@@ -251,7 +251,7 @@ def test_renewal_creates_successor() -> None:
     store = make_store()
     seed_live(store)
     partnerships.complete_review(
-        store, ACTOR, "PS-1", seq=1, score=5, summary="excellent", on="2027-02-01"
+        store, ACTOR, "PS-1", seq=1, score=5, summary="excellent", on="2024-02-01"
     )
     successor = partnerships.renew_partnership(
         store,
@@ -260,7 +260,7 @@ def test_renewal_creates_successor() -> None:
         new_code="PS-1B",
         ends_on="2030-01-31",
         signed_by="MAX",
-        on="2027-12-01",
+        on="2024-12-01",
     )
     assert successor["code"] == "PS-1B"
     assert successor["starts_on"] == "2028-02-01"
@@ -280,8 +280,8 @@ def test_renewal_blocked_by_overdue_obligation() -> None:
         obligation_code="OB-1",
         title="Deliver report",
         owner="them",
-        due_on="2026-06-01",
-        on="2026-02-02",
+        due_on="2023-06-01",
+        on="2023-02-02",
     )
     with pytest.raises(ConflictError) as exc:
         partnerships.renew_partnership(
@@ -291,7 +291,7 @@ def test_renewal_blocked_by_overdue_obligation() -> None:
             new_code="PS-1B",
             ends_on="2030-01-31",
             signed_by="MAX",
-            on="2026-07-01",
+            on="2023-07-01",
         )
     assert exc.value.code == "obligations_overdue"
 
@@ -300,7 +300,7 @@ def test_suspend_reinstate_terminate_notice() -> None:
     store = make_store()
     seed_live(store)
     suspended = partnerships.suspend_partnership(
-        store, ACTOR, "PS-1", reason="funding freeze", on="2026-06-01"
+        store, ACTOR, "PS-1", reason="funding freeze", on="2023-06-01"
     )
     assert suspended["status"] == "suspended"
     with pytest.raises(ConflictError):
@@ -311,16 +311,16 @@ def test_suspend_reinstate_terminate_notice() -> None:
             obligation_code="OB-1",
             title="X",
             owner="us",
-            due_on="2026-09-01",
-            on="2026-06-02",
+            due_on="2023-09-01",
+            on="2023-06-02",
         )
     reinstated = partnerships.reinstate_partnership(
-        store, ACTOR, "PS-1", on="2026-07-01"
+        store, ACTOR, "PS-1", on="2023-07-01"
     )
     assert reinstated["status"] == "active"
     with pytest.raises(ConflictError) as exc:
         partnerships.terminate_partnership(
-            store, ACTOR, "PS-1", reason="strategy change", on="2026-08-01"
+            store, ACTOR, "PS-1", reason="strategy change", on="2023-08-01"
         )
     assert exc.value.code == "notice_required"
     with pytest.raises(ConflictError) as exc:
@@ -329,8 +329,8 @@ def test_suspend_reinstate_terminate_notice() -> None:
             ACTOR,
             "PS-1",
             reason="strategy change",
-            notice_given_on="2026-08-01",
-            on="2026-09-01",
+            notice_given_on="2023-08-01",
+            on="2023-09-01",
         )
     assert exc.value.code == "notice_period"
     terminated = partnerships.terminate_partnership(
@@ -338,8 +338,8 @@ def test_suspend_reinstate_terminate_notice() -> None:
         ACTOR,
         "PS-1",
         reason="strategy change",
-        notice_given_on="2026-08-01",
-        on="2026-11-15",
+        notice_given_on="2023-08-01",
+        on="2023-11-15",
     )
     assert terminated["status"] == "terminated"
 
@@ -354,11 +354,11 @@ def test_terminate_with_senior_notice_waiver() -> None:
             "PS-1",
             reason="breach",
             notice_waived_by="EVE",
-            on="2026-08-01",
+            on="2023-08-01",
         )
     assert exc.value.code == "senior_required"
     terminated = partnerships.terminate_partnership(
-        store, ACTOR, "PS-1", reason="breach", notice_waived_by="MAX", on="2026-08-01"
+        store, ACTOR, "PS-1", reason="breach", notice_waived_by="MAX", on="2023-08-01"
     )
     assert terminated["status"] == "terminated"
 
@@ -373,8 +373,8 @@ def test_due_and_report() -> None:
         obligation_code="OB-1",
         title="Deliver samples",
         owner="us",
-        due_on="2026-06-01",
-        on="2026-02-02",
+        due_on="2023-06-01",
+        on="2023-02-02",
     )
     partnerships.add_contribution(
         store,
@@ -383,21 +383,21 @@ def test_due_and_report() -> None:
         contribution_code="CT-1",
         kind="cash",
         pledged="50000.00",
-        due_on="2026-06-01",
-        on="2026-02-02",
+        due_on="2023-06-01",
+        on="2023-02-02",
     )
-    due = partnerships.due_partnerships(store, as_of="2027-03-01")
+    due = partnerships.due_partnerships(store, as_of="2024-03-01")
     reasons = {(r["code"], r["reason"]) for r in due}
     assert ("PS-1", "obligation-overdue") in reasons
     assert ("PS-1", "contribution-overdue") in reasons
     assert ("PS-1", "review-overdue") in reasons
-    due = partnerships.due_partnerships(store, as_of="2027-12-15")
+    due = partnerships.due_partnerships(store, as_of="2024-12-15")
     assert ("PS-1", "expiring-soon") in {(r["code"], r["reason"]) for r in due}
-    report = partnerships.partnership_report(store, as_of="2027-03-01")
+    report = partnerships.partnership_report(store, as_of="2024-03-01")
     assert report["active"] == 1
     assert report["pledged_cents"] == 5_000_000
     assert report["by_kind"][0]["agreement_kind"] == "research"
-    listed = partnerships.list_partnerships(store, status="active", as_of="2027-03-01")
+    listed = partnerships.list_partnerships(store, status="active", as_of="2024-03-01")
     assert [p["code"] for p in listed] == ["PS-1"]
 
 
@@ -435,7 +435,7 @@ def test_cli_partner_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
                 "--their-contact",
                 "Dr. Lee",
                 "--on",
-                "2026-01-05",
+                "2023-01-05",
             ]
         )
         == 0
@@ -448,13 +448,13 @@ def test_cli_partner_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
                 "activate",
                 "PS-1",
                 "--starts-on",
-                "2026-02-01",
+                "2023-02-01",
                 "--ends-on",
                 "2028-01-31",
                 "--signed-by",
                 "MAX",
                 "--on",
-                "2026-01-20",
+                "2023-01-20",
             ]
         )
         == 0
@@ -473,9 +473,9 @@ def test_cli_partner_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
                 "--owner",
                 "us",
                 "--due-on",
-                "2026-06-01",
+                "2023-06-01",
                 "--on",
-                "2026-02-02",
+                "2023-02-02",
             ]
         )
         == 0
@@ -494,15 +494,15 @@ def test_cli_partner_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
                 "--pledged",
                 "50000.00",
                 "--due-on",
-                "2026-06-01",
+                "2023-06-01",
                 "--on",
-                "2026-02-02",
+                "2023-02-02",
             ]
         )
         == 0
     )
     assert main(base + ["partner", "list"]) == 0
     assert main(base + ["partner", "show", "PS-1"]) == 0
-    assert main(base + ["partner", "due", "--as-of", "2027-03-01"]) == 0
+    assert main(base + ["partner", "due", "--as-of", "2024-03-01"]) == 0
     assert main(base + ["partner", "report"]) == 0
     assert "PS-1" in capsys.readouterr().out

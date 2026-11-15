@@ -22,7 +22,7 @@ from reefly import (
 from reefly.cli import main
 from reefly.store import Store
 
-DAY = "2026-07-10"
+DAY = "2023-07-10"
 
 
 def seed_cross_domain(store: Store) -> None:
@@ -35,7 +35,7 @@ def seed_cross_domain(store: Store) -> None:
         species_code="CLOWN",
         tank_code="REEF-1",
         quantity=4,
-        acquired_on="2026-07-08",
+        acquired_on="2023-07-08",
     )
     # Quarantine intake whose observation period has elapsed by DAY.
     seed_tank(store, "QT-1", status="quarantine", name="Quarantine")
@@ -46,7 +46,7 @@ def seed_cross_domain(store: Store) -> None:
         species_code="CLOWN",
         tank_code="QT-1",
         quantity=2,
-        acquired_on="2026-06-20",
+        acquired_on="2023-06-20",
         quarantine_days=14,
     )
     feeding.create_feed(
@@ -58,7 +58,7 @@ def seed_cross_domain(store: Store) -> None:
         tank_code="REEF-1",
         feed_code="PELLET",
         ration_grams=100,
-        starts_on="2026-07-09",
+        starts_on="2023-07-09",
     )
     equipment.create_equipment(
         store,
@@ -67,12 +67,12 @@ def seed_cross_domain(store: Store) -> None:
         name="Return pump",
         kind="pump",
         tank_code="REEF-1",
-        installed_on="2026-06-01",
+        installed_on="2023-06-01",
         maintenance_interval_days=30,
         critical=True,
     )
     keepers.create_task(
-        store, ACTOR, title="Scrub glass", due_on="2026-07-08", tank_code="REEF-1"
+        store, ACTOR, title="Scrub glass", due_on="2023-07-08", tank_code="REEF-1"
     )
     keepers.create_task(store, ACTOR, title="Feed anemones", due_on=DAY)
     events.create_event(
@@ -115,15 +115,15 @@ def seed_cross_domain(store: Store) -> None:
         kind="animal-collection",
         authority="City Council",
         reference_number="CC-1",
-        issued_on="2026-01-01",
-        expires_on="2026-08-01",
+        issued_on="2023-01-01",
+        expires_on="2023-08-01",
     )
     inspection = compliance.schedule_inspection(
         store,
         ACTOR,
         kind="internal",
         inspector_name="Ana",
-        scheduled_on="2026-07-01",
+        scheduled_on="2023-07-01",
     )
     compliance.start_inspection(store, ACTOR, inspection["id"])
     compliance.add_finding(
@@ -133,8 +133,8 @@ def seed_cross_domain(store: Store) -> None:
         severity="major",
         area="life-support",
         description="Backup pump untested",
-        raised_on="2026-07-01",
-        due_on="2026-07-05",
+        raised_on="2023-07-01",
+        due_on="2023-07-05",
     )
     giving.create_donor(store, ACTOR, code="PAT", name="Pat Patron")
     giving.record_donation(
@@ -222,7 +222,7 @@ def test_range_digest_roll_up() -> None:
     task = keepers.list_tasks(store, overdue_as_of=DAY)[0]
     keepers.set_task_status(store, ACTOR, task["id"], "done", completed_on=DAY)
     result = digest.range_digest(store, end=DAY, days=7)
-    assert result["from"] == "2026-07-04"
+    assert result["from"] == "2023-07-04"
     assert result["to"] == DAY
     assert result["revenue_by_kind_cents"]["tickets"] == 7500
     assert result["revenue_by_kind_cents"]["memberships"] == 12000
@@ -236,12 +236,12 @@ def test_range_digest_roll_up() -> None:
     assert result["donations_received"] == 1
     assert result["new_specimens"] == 4  # CLOWN-1 only; CLOWN-2 is older
     assert result["quarantine_intakes"] == 0
-    assert result["findings_opened"] == 0  # raised 2026-07-01, before window
+    assert result["findings_opened"] == 0  # raised 2023-07-01, before window
     assert result["findings_corrected"] == 0
     assert result["tasks_completed"] == 1
     assert result["tasks_overdue_at_end"] == 0
     text = digest.render_range(result)
-    assert "2026-07-04..2026-07-10" in text
+    assert "2023-07-04..2023-07-10" in text
     assert "tickets: $75.00" in text
 
 

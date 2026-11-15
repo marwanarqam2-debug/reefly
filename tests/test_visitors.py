@@ -44,7 +44,7 @@ def seed_member(store: Store, code: str = "MEM-1", **overrides: object) -> dict:
         "name": "Ana Keeper",
         "email": f"{code.lower()}@example.org",
         "household_size": 3,
-        "joined_on": "2026-01-01",
+        "joined_on": "2023-01-01",
     }
     kwargs.update(overrides)
     return visitors.join_member(store, ACTOR, **kwargs)
@@ -57,7 +57,7 @@ def test_ticket_type_lifecycle_and_price_freeze() -> None:
     with pytest.raises(ConflictError):
         seed_ticket(store)
     sale = visitors.sell_tickets(
-        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2026-06-01"
+        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2023-06-01"
     )
     assert sale["total_cents"] == 5000
     visitors.update_ticket_price(store, ACTOR, "ADULT", price="30.00")
@@ -78,10 +78,10 @@ def test_member_join_rules() -> None:
     store = make_store()
     seed_plan(store)
     member = seed_member(store)
-    assert member["expires_on"] == "2026-12-31"
+    assert member["expires_on"] == "2023-12-31"
     assert member["guest_passes_remaining"] == 4
-    assert visitors.member_summary(store, "MEM-1", on="2027-06-01")["live"] is False
-    assert visitors.member_summary(store, "MEM-1", on="2026-06-01")["live"]
+    assert visitors.member_summary(store, "MEM-1", on="2024-06-01")["live"] is False
+    assert visitors.member_summary(store, "MEM-1", on="2023-06-01")["live"]
     with pytest.raises(ConflictError) as exc:
         seed_member(store, code="MEM-2", household_size=6)
     assert exc.value.code == "household_too_large"
@@ -113,21 +113,21 @@ def test_member_discount_and_guest_ticket() -> None:
         ACTOR,
         ticket_type_code="ADULT",
         quantity=2,
-        sold_on="2026-06-01",
+        sold_on="2023-06-01",
         member_code="MEM-1",
     )
     assert sale["discount_percent"] == 20
     assert sale["total_cents"] == 4000
     with pytest.raises(ConflictError) as exc:
         visitors.sell_tickets(
-            store, ACTOR, ticket_type_code="GUEST", sold_on="2026-06-01"
+            store, ACTOR, ticket_type_code="GUEST", sold_on="2023-06-01"
         )
     assert exc.value.code == "member_required"
     guest = visitors.sell_tickets(
         store,
         ACTOR,
         ticket_type_code="GUEST",
-        sold_on="2026-06-01",
+        sold_on="2023-06-01",
         member_code="MEM-1",
     )
     assert guest["total_cents"] == 800
@@ -136,7 +136,7 @@ def test_member_discount_and_guest_ticket() -> None:
             store,
             ACTOR,
             ticket_type_code="ADULT",
-            sold_on="2027-06-01",
+            sold_on="2024-06-01",
             member_code="MEM-1",
         )
     assert exc.value.code == "member_not_live"
@@ -152,20 +152,20 @@ def test_ticket_admission_window_and_exhaustion() -> None:
         ACTOR,
         ticket_type_code="ADULT",
         quantity=3,
-        sold_on="2026-06-01",
-        valid_from="2026-06-10",
+        sold_on="2023-06-01",
+        valid_from="2023-06-10",
     )
-    assert sale["valid_until"] == "2026-06-12"
+    assert sale["valid_until"] == "2023-06-12"
     with pytest.raises(ConflictError):
         visitors.admit_ticket(
-            store, ACTOR, int(sale["id"]), admitted_on_date="2026-06-09"
+            store, ACTOR, int(sale["id"]), admitted_on_date="2023-06-09"
         )
     admitted = visitors.admit_ticket(
         store,
         ACTOR,
         int(sale["id"]),
         party_size=2,
-        admitted_on_date="2026-06-10",
+        admitted_on_date="2023-06-10",
         exhibit_code="REEF",
     )
     assert admitted["remaining_quantity"] == 1
@@ -176,14 +176,14 @@ def test_ticket_admission_window_and_exhaustion() -> None:
             ACTOR,
             int(sale["id"]),
             party_size=2,
-            admitted_on_date="2026-06-11",
+            admitted_on_date="2023-06-11",
         )
     assert exc.value.code == "ticket_exhausted"
     done = visitors.admit_ticket(
-        store, ACTOR, int(sale["id"]), admitted_on_date="2026-06-12"
+        store, ACTOR, int(sale["id"]), admitted_on_date="2023-06-12"
     )
     assert done["sale_status"] == "used"
-    assert visitors.admitted_on(store, "2026-06-10") == 2
+    assert visitors.admitted_on(store, "2023-06-10") == 2
 
 
 def test_refund_policy() -> None:
@@ -194,14 +194,14 @@ def test_refund_policy() -> None:
         ACTOR,
         ticket_type_code="ADULT",
         quantity=2,
-        sold_on="2026-06-01",
-        valid_from="2026-07-01",
+        sold_on="2023-06-01",
+        valid_from="2023-07-01",
     )
     refunded = visitors.refund_sale(
         store,
         ACTOR,
         int(early["id"]),
-        refunded_on="2026-06-10",
+        refunded_on="2023-06-10",
         reason="plans changed",
     )
     assert refunded["refund_percent_applied"] == 100
@@ -211,38 +211,38 @@ def test_refund_policy() -> None:
             store,
             ACTOR,
             int(early["id"]),
-            refunded_on="2026-06-11",
+            refunded_on="2023-06-11",
             reason="again",
         )
     with pytest.raises(ConflictError):
         visitors.admit_ticket(
-            store, ACTOR, int(early["id"]), admitted_on_date="2026-07-01"
+            store, ACTOR, int(early["id"]), admitted_on_date="2023-07-01"
         )
     late = visitors.sell_tickets(
         store,
         ACTOR,
         ticket_type_code="ADULT",
-        sold_on="2026-06-01",
-        valid_from="2026-06-05",
+        sold_on="2023-06-01",
+        valid_from="2023-06-05",
     )
-    assert visitors.refund_percent(late, visitors.date(2026, 6, 1)) == 80
+    assert visitors.refund_percent(late, visitors.date(2023, 6, 1)) == 80
     during = visitors.refund_sale(
-        store, ACTOR, int(late["id"]), refunded_on="2026-06-06", reason="ill"
+        store, ACTOR, int(late["id"]), refunded_on="2023-06-06", reason="ill"
     )
     assert during["refund_percent_applied"] == 50
     expired = visitors.sell_tickets(
         store,
         ACTOR,
         ticket_type_code="ADULT",
-        sold_on="2026-06-01",
-        valid_from="2026-06-02",
+        sold_on="2023-06-01",
+        valid_from="2023-06-02",
     )
     with pytest.raises(ConflictError) as exc:
         visitors.refund_sale(
             store,
             ACTOR,
             int(expired["id"]),
-            refunded_on="2026-08-01",
+            refunded_on="2023-08-01",
             reason="too late",
         )
     assert exc.value.code == "refund_window_closed"
@@ -253,18 +253,18 @@ def test_member_admission_guest_passes_and_capacity() -> None:
     seed_exhibit(store)  # capacity 400
     seed_member(store)
     admitted = visitors.admit_member(
-        store, ACTOR, "MEM-1", party_size=5, admitted_on_date="2026-06-01"
+        store, ACTOR, "MEM-1", party_size=5, admitted_on_date="2023-06-01"
     )
     assert admitted["guest_passes_used"] == 2
     assert admitted["guest_passes_remaining"] == 2
     with pytest.raises(ConflictError) as exc:
         visitors.admit_member(
-            store, ACTOR, "MEM-1", party_size=6, admitted_on_date="2026-06-02"
+            store, ACTOR, "MEM-1", party_size=6, admitted_on_date="2023-06-02"
         )
     assert exc.value.code == "guest_passes_exhausted"
     with pytest.raises(ConflictError):
-        visitors.admit_member(store, ACTOR, "MEM-1", admitted_on_date="2027-02-01")
-    summary = visitors.admissions_summary(store, on="2026-06-01")
+        visitors.admit_member(store, ACTOR, "MEM-1", admitted_on_date="2024-02-01")
+    summary = visitors.admissions_summary(store, on="2023-06-01")
     assert summary["admitted"] == 5
     assert summary["by_kind"] == {"member": 5}
     assert summary["capacity"] == 400
@@ -272,11 +272,11 @@ def test_member_admission_guest_passes_and_capacity() -> None:
         store,
         ACTOR,
         party_size=2,
-        admitted_on_date="2026-06-01",
+        admitted_on_date="2023-06-01",
         reason="press visit",
     )
     assert comp["kind"] == "comp"
-    assert visitors.list_admissions(store, on="2026-06-01", kind="comp")
+    assert visitors.list_admissions(store, on="2023-06-01", kind="comp")
 
 
 def test_capacity_exceeded() -> None:
@@ -285,14 +285,14 @@ def test_capacity_exceeded() -> None:
     store.conn.execute("UPDATE exhibits SET visitor_capacity = 3 WHERE code = 'REEF'")
     seed_ticket(store)
     sale = visitors.sell_tickets(
-        store, ACTOR, ticket_type_code="ADULT", quantity=5, sold_on="2026-06-01"
+        store, ACTOR, ticket_type_code="ADULT", quantity=5, sold_on="2023-06-01"
     )
     visitors.admit_ticket(
-        store, ACTOR, int(sale["id"]), party_size=3, admitted_on_date="2026-06-01"
+        store, ACTOR, int(sale["id"]), party_size=3, admitted_on_date="2023-06-01"
     )
     with pytest.raises(ConflictError) as exc:
         visitors.admit_ticket(
-            store, ACTOR, int(sale["id"]), admitted_on_date="2026-06-01"
+            store, ACTOR, int(sale["id"]), admitted_on_date="2023-06-01"
         )
     assert exc.value.code == "capacity_exceeded"
 
@@ -300,27 +300,27 @@ def test_capacity_exceeded() -> None:
 def test_member_renewal_lapse_and_status() -> None:
     store = make_store()
     seed_member(store)
-    renewed = visitors.renew_member(store, ACTOR, "MEM-1", renewed_on="2026-06-01")
-    assert renewed["expires_on"] == "2027-12-31"
+    renewed = visitors.renew_member(store, ACTOR, "MEM-1", renewed_on="2023-06-01")
+    assert renewed["expires_on"] == "2024-12-31"
     assert renewed["renewals"] == 1
     seed_member(store, code="MEM-9", joined_on="2024-01-01")
-    lapsed = visitors.lapse_expired_members(store, ACTOR, on="2026-06-01")
+    lapsed = visitors.lapse_expired_members(store, ACTOR, on="2023-06-01")
     assert lapsed["lapsed"] == ["MEM-9"]
-    revived = visitors.renew_member(store, ACTOR, "MEM-9", renewed_on="2026-06-02")
+    revived = visitors.renew_member(store, ACTOR, "MEM-9", renewed_on="2023-06-02")
     assert revived["status"] == "active"
-    assert revived["expires_on"] == "2027-06-01"
+    assert revived["expires_on"] == "2024-06-01"
     with pytest.raises(ValidationError):
         visitors.set_member_status(store, ACTOR, "MEM-1", "suspended")
     visitors.set_member_status(store, ACTOR, "MEM-1", "suspended", reason="chargeback")
     with pytest.raises(ConflictError):
-        visitors.renew_member(store, ACTOR, "MEM-1", renewed_on="2026-07-01")
+        visitors.renew_member(store, ACTOR, "MEM-1", renewed_on="2023-07-01")
     visitors.set_member_status(store, ACTOR, "MEM-1", "active")
     visitors.set_member_status(
         store, ACTOR, "MEM-1", "cancelled", reason="moved abroad"
     )
     with pytest.raises(ConflictError):
         visitors.set_member_status(store, ACTOR, "MEM-1", "active")
-    expiring = visitors.list_members(store, expiring_within_days=400, on="2026-06-02")
+    expiring = visitors.list_members(store, expiring_within_days=400, on="2023-06-02")
     assert [m["code"] for m in expiring] == ["MEM-9"]
 
 
@@ -328,7 +328,7 @@ def seed_group(store: Store, code: str = "SCHOOL-1", **overrides: object) -> dic
     kwargs: dict = {
         "code": code,
         "organisation": "Riverside School",
-        "visit_on": "2026-07-15",
+        "visit_on": "2023-07-15",
         "adults": 4,
         "children": 26,
         "adult_price": "15.00",
@@ -352,20 +352,20 @@ def test_group_booking_flow() -> None:
     confirmed = groups.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed")
     assert confirmed["status"] == "confirmed"
     with pytest.raises(ConflictError) as exc:
-        groups.set_group_status(store, ACTOR, "SCHOOL-1", "checked-in", on="2026-07-14")
+        groups.set_group_status(store, ACTOR, "SCHOOL-1", "checked-in", on="2023-07-14")
     assert exc.value.code == "wrong_day"
     checked = groups.set_group_status(
         store,
         ACTOR,
         "SCHOOL-1",
         "checked-in",
-        on="2026-07-15",
+        on="2023-07-15",
         actual_party_size=28,
     )
     assert checked["actual_party_size"] == 28
-    assert visitors.admitted_on(store, "2026-07-15") == 28
+    assert visitors.admitted_on(store, "2023-07-15") == 28
     done = groups.set_group_status(
-        store, ACTOR, "SCHOOL-1", "completed", on="2026-07-15"
+        store, ACTOR, "SCHOOL-1", "completed", on="2023-07-15"
     )
     assert done["status"] == "completed"
     with pytest.raises(ConflictError):
@@ -387,23 +387,23 @@ def test_group_validation_and_cancellation_refunds() -> None:
         ACTOR,
         "SCHOOL-1",
         "cancelled",
-        on="2026-06-01",
+        on="2023-06-01",
         reason="term dates moved",
     )
     assert cancelled["refund_applied_cents"] == 10000  # >=14 days: full
     seed_group(store, code="SCHOOL-2")
     groups.pay_group_deposit(store, ACTOR, "SCHOOL-2", amount="100.00")
     half = groups.set_group_status(
-        store, ACTOR, "SCHOOL-2", "cancelled", on="2026-07-05"
+        store, ACTOR, "SCHOOL-2", "cancelled", on="2023-07-05"
     )
     assert half["refund_applied_cents"] == 5000  # 10 days: half
     seed_group(store, code="SCHOOL-3")
     groups.pay_group_deposit(store, ACTOR, "SCHOOL-3", amount="100.00")
     groups.set_group_status(store, ACTOR, "SCHOOL-3", "confirmed")
     with pytest.raises(ConflictError):
-        groups.set_group_status(store, ACTOR, "SCHOOL-3", "no-show", on="2026-07-15")
+        groups.set_group_status(store, ACTOR, "SCHOOL-3", "no-show", on="2023-07-15")
     noshow = groups.set_group_status(
-        store, ACTOR, "SCHOOL-3", "no-show", on="2026-07-16"
+        store, ACTOR, "SCHOOL-3", "no-show", on="2023-07-16"
     )
     assert noshow["status"] == "no-show"
     assert groups.list_groups(store, status="cancelled")
@@ -428,30 +428,30 @@ def test_revenue_report() -> None:
     seed_ticket(store)
     seed_member(store)
     visitors.sell_tickets(
-        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2026-06-01"
+        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2023-06-01"
     )
     sale = visitors.sell_tickets(
         store,
         ACTOR,
         ticket_type_code="ADULT",
-        sold_on="2026-06-01",
-        valid_from="2026-07-01",
+        sold_on="2023-06-01",
+        valid_from="2023-07-01",
     )
     visitors.refund_sale(
-        store, ACTOR, int(sale["id"]), refunded_on="2026-06-02", reason="x"
+        store, ACTOR, int(sale["id"]), refunded_on="2023-06-02", reason="x"
     )
     seed_group(store)
     groups.pay_group_deposit(
-        store, ACTOR, "SCHOOL-1", amount="100.00", paid_on="2026-06-03"
+        store, ACTOR, "SCHOOL-1", amount="100.00", paid_on="2023-06-03"
     )
     report = visitors.revenue_report(
-        store, date_from="2026-01-01", date_to="2026-12-31"
+        store, date_from="2023-01-01", date_to="2023-12-31"
     )
     assert report["by_kind"]["membership"]["total_cents"] == 18000
     assert report["by_kind"]["ticket"]["total_cents"] == 7500
     assert report["by_kind"]["refund"]["total_cents"] == -2500
     assert report["by_kind"]["group-deposit"]["total_cents"] == 10000
     assert report["net_cents"] == 18000 + 7500 - 2500 + 10000
-    june = visitors.revenue_report(store, date_from="2026-06-01", date_to="2026-06-30")
+    june = visitors.revenue_report(store, date_from="2023-06-01", date_to="2023-06-30")
     assert "membership" not in june["by_kind"]
     assert visitors.list_payments(store, kind="ticket")

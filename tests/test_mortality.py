@@ -46,7 +46,7 @@ def test_expected_death_full_walk_and_preventive_task() -> None:
     mid = death_id(
         store,
         quantity=1,
-        died_on="2026-01-10",
+        died_on="2023-01-10",
         cause="old age",
         necropsy="senescent changes",
     )
@@ -56,10 +56,10 @@ def test_expected_death_full_walk_and_preventive_task() -> None:
         code="MR-1",
         mortality_id=mid,
         reviewer_code="EVE",
-        opened_on="2026-01-11",
+        opened_on="2023-01-11",
     )
     assert review["classification"] == "expected"
-    assert review["due_on"] == "2026-02-10"
+    assert review["due_on"] == "2023-02-10"
     assert review["tank_code"] == "REEF-1"
     assert review["cluster_deaths_14d"] == 1
     # Expected cases may conclude straight from triaged.
@@ -73,8 +73,8 @@ def test_expected_death_full_walk_and_preventive_task() -> None:
         concluded_by="EVE",
         preventive_action="review senior diet",
         action_owner="ANA",
-        action_due_on="2026-02-01",
-        concluded_on="2026-01-20",
+        action_due_on="2023-02-01",
+        concluded_on="2023-01-20",
     )
     assert done["status"] == "concluded"
     assert done["preventive_task_id"] is not None
@@ -110,7 +110,7 @@ def test_classification_floor_for_unexplained_and_threatened() -> None:
         store,
         ACTOR,
         "TURTLE-1",
-        died_on="2026-01-10",
+        died_on="2023-01-10",
         cause="entanglement",
         necropsy="line marks",
     )
@@ -124,7 +124,7 @@ def test_classification_floor_for_unexplained_and_threatened() -> None:
             mortality_id=int(row["id"]),
             reviewer_code="ANA",
             classification="expected",
-            opened_on="2026-01-11",
+            opened_on="2023-01-11",
         )
     assert exc.value.code == "classification_below_floor"
     review = mortality.open_review(
@@ -133,7 +133,7 @@ def test_classification_floor_for_unexplained_and_threatened() -> None:
         code="MR-T",
         mortality_id=int(row["id"]),
         reviewer_code="ANA",
-        opened_on="2026-01-11",
+        opened_on="2023-01-11",
     )
     assert review["classification"] == "unexpected"
     assert review["tank_code"] is None  # sole animal: tank cleared
@@ -142,21 +142,21 @@ def test_classification_floor_for_unexplained_and_threatened() -> None:
 def test_cluster_floor_necropsy_and_four_eyes() -> None:
     store = seeded()
     health.record_check(
-        store, ACTOR, "CLOWNS-A", condition="poor", checked_on="2026-01-05"
+        store, ACTOR, "CLOWNS-A", condition="poor", checked_on="2023-01-05"
     )
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-01-09", ammonia=0.5)
-    mid = death_id(store, quantity=3, died_on="2026-01-10")
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-01-09", ammonia=0.5)
+    mid = death_id(store, quantity=3, died_on="2023-01-10")
     review = mortality.open_review(
         store,
         ACTOR,
         code="MR-C",
         mortality_id=mid,
         reviewer_code="EVE",
-        opened_on="2026-01-10",
+        opened_on="2023-01-10",
     )
     assert review["classification"] == "suspicious"
     assert review["cluster_deaths_14d"] == 3
-    assert review["due_on"] == "2026-01-17"
+    assert review["due_on"] == "2023-01-17"
     assert review["last_health_condition"] == "poor"
     assert review["open_water_alerts"] >= 1
     mortality.triage(store, ACTOR, "MR-C")
@@ -169,7 +169,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
             cause_category="disease",
             findings="x",
             concluded_by="ANA",
-            concluded_on="2026-01-12",
+            concluded_on="2023-01-12",
         )
     assert exc.value.code == "invalid_transition"
     mortality.investigate(store, ACTOR, "MR-C")
@@ -181,7 +181,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
             cause_category="disease",
             findings="x",
             concluded_by="ANA",
-            concluded_on="2026-01-12",
+            concluded_on="2023-01-12",
         )
     assert exc.value.code == "necropsy_required"
     # A plain keeper cannot record necropsy findings.
@@ -192,7 +192,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
             "MR-C",
             findings="gill lesions",
             performed_by="EVE",
-            performed_on="2026-01-11",
+            performed_on="2023-01-11",
         )
     assert exc.value.code == "necropsy_role_required"
     mortality.record_necropsy(
@@ -201,7 +201,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
         "MR-C",
         findings="gill lesions, bacterial culture sent",
         performed_by="VET",
-        performed_on="2026-01-11",
+        performed_on="2023-01-11",
     )
     legacy = store.one("SELECT necropsy FROM mortality_records WHERE id = ?", (mid,))
     assert legacy is not None and "gill lesions" in legacy["necropsy"]
@@ -214,7 +214,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
             cause_category="unknown",
             findings="inconclusive",
             concluded_by="EVE",
-            concluded_on="2026-01-12",
+            concluded_on="2023-01-12",
         )
     assert exc.value.code == "four_eyes_required"
     # Unknown cause on a suspicious case needs a preventive action.
@@ -226,7 +226,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
             cause_category="unknown",
             findings="inconclusive",
             concluded_by="ANA",
-            concluded_on="2026-01-12",
+            concluded_on="2023-01-12",
         )
     assert exc.value.code == "preventive_action_required"
     done = mortality.conclude(
@@ -237,7 +237,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
         findings="inconclusive; cultures negative",
         concluded_by="ANA",
         preventive_action="quarantine new arrivals 30 days",
-        concluded_on="2026-01-12",
+        concluded_on="2023-01-12",
     )
     assert done["status"] == "concluded"
     assert ops.domain_violations(store) == []
@@ -245,7 +245,7 @@ def test_cluster_floor_necropsy_and_four_eyes() -> None:
 
 def test_opening_guards() -> None:
     store = seeded()
-    mid = death_id(store, quantity=1, died_on="2026-01-10", cause="x", necropsy="y")
+    mid = death_id(store, quantity=1, died_on="2023-01-10", cause="x", necropsy="y")
     with pytest.raises(NotFoundError):
         mortality.open_review(
             store, ACTOR, code="MR-X", mortality_id=999, reviewer_code="ANA"
@@ -257,7 +257,7 @@ def test_opening_guards() -> None:
             code="MR-X",
             mortality_id=mid,
             reviewer_code="ANA",
-            opened_on="2026-01-09",
+            opened_on="2023-01-09",
         )
     mortality.open_review(
         store,
@@ -265,7 +265,7 @@ def test_opening_guards() -> None:
         code="MR-1",
         mortality_id=mid,
         reviewer_code="ANA",
-        opened_on="2026-01-11",
+        opened_on="2023-01-11",
     )
     with pytest.raises(ConflictError) as exc:
         mortality.open_review(
@@ -283,33 +283,33 @@ def test_opening_guards() -> None:
 
 def test_triage_raise_pulls_due_in_and_escalation() -> None:
     store = seeded()
-    mid = death_id(store, quantity=1, died_on="2026-01-10")
+    mid = death_id(store, quantity=1, died_on="2023-01-10")
     review = mortality.open_review(
         store,
         ACTOR,
         code="MR-1",
         mortality_id=mid,
         reviewer_code="EVE",
-        opened_on="2026-01-10",
+        opened_on="2023-01-10",
     )
     assert review["classification"] == "unexpected"  # no cause/necropsy
-    assert review["due_on"] == "2026-01-24"
+    assert review["due_on"] == "2023-01-24"
     with pytest.raises(ValidationError):
         mortality.triage(store, ACTOR, "MR-1", classification="expected")
     triaged = mortality.triage(
         store, ACTOR, "MR-1", classification="infectious-suspected"
     )
-    assert triaged["due_on"] == "2026-01-13"
+    assert triaged["due_on"] == "2023-01-13"
     escalated = mortality.escalate(
         store,
         ACTOR,
         "MR-1",
         reason="second tank affected",
-        escalated_on="2026-01-12",
+        escalated_on="2023-01-12",
     )
     assert escalated["status"] == "escalated"
     assert escalated["escalation_count"] == 1
-    assert escalated["due_on"] == "2026-01-13"
+    assert escalated["due_on"] == "2023-01-13"
     back = mortality.investigate(store, ACTOR, "MR-1")
     assert back["status"] == "investigating"
     with pytest.raises(ConflictError):
@@ -318,29 +318,29 @@ def test_triage_raise_pulls_due_in_and_escalation() -> None:
 
 def test_due_unreviewed_clusters_and_report() -> None:
     store = seeded()
-    first = death_id(store, quantity=2, died_on="2026-01-02")
-    death_id(store, quantity=2, died_on="2026-01-10", cause="x", necropsy="y")
+    first = death_id(store, quantity=2, died_on="2023-01-02")
+    death_id(store, quantity=2, died_on="2023-01-10", cause="x", necropsy="y")
     mortality.open_review(
         store,
         ACTOR,
         code="MR-1",
         mortality_id=first,
         reviewer_code="EVE",
-        opened_on="2026-01-03",
+        opened_on="2023-01-03",
     )
-    backlog = mortality.unreviewed(store, as_of="2026-01-20")
+    backlog = mortality.unreviewed(store, as_of="2023-01-20")
     assert len(backlog) == 1
     assert backlog[0]["age_days"] == 10
     assert backlog[0]["cluster_deaths_14d"] == 4
     assert backlog[0]["classification_floor"] == "suspicious"
-    due = mortality.due(store, as_of="2026-01-20")
+    due = mortality.due(store, as_of="2023-01-20")
     assert [r["code"] for r in due] == ["MR-1"]
     assert due[0]["days_overdue"] == 3  # unexpected: opened +14d
-    found = mortality.clusters(store, as_of="2026-01-15")
+    found = mortality.clusters(store, as_of="2023-01-15")
     assert len(found) == 1
     assert found[0]["species_code"] == "CLOWN"
     assert found[0]["deaths"] == 4
-    report = mortality.report(store, as_of="2026-01-20")
+    report = mortality.report(store, as_of="2023-01-20")
     assert report["reviews"] == 1
     assert report["deaths_recorded"] == 4
     assert report["deaths_reviewed"] == 2
@@ -353,14 +353,14 @@ def test_due_unreviewed_clusters_and_report() -> None:
 
 def test_conclude_action_task_guards() -> None:
     store = seeded()
-    mid = death_id(store, quantity=1, died_on="2026-01-10", cause="x", necropsy="y")
+    mid = death_id(store, quantity=1, died_on="2023-01-10", cause="x", necropsy="y")
     mortality.open_review(
         store,
         ACTOR,
         code="MR-1",
         mortality_id=mid,
         reviewer_code="EVE",
-        opened_on="2026-01-11",
+        opened_on="2023-01-11",
     )
     mortality.triage(store, ACTOR, "MR-1")
     with pytest.raises(ValidationError) as exc:
@@ -373,7 +373,7 @@ def test_conclude_action_task_guards() -> None:
             concluded_by="EVE",
             preventive_action="pad the intake",
             action_owner="ANA",
-            concluded_on="2026-01-12",
+            concluded_on="2023-01-12",
         )
     assert exc.value.code == "action_task_incomplete"
     with pytest.raises(ValidationError):
@@ -385,8 +385,8 @@ def test_conclude_action_task_guards() -> None:
             findings="x",
             concluded_by="EVE",
             action_owner="ANA",
-            action_due_on="2026-02-01",
-            concluded_on="2026-01-12",
+            action_due_on="2023-02-01",
+            concluded_on="2023-01-12",
         )
 
 
@@ -396,7 +396,7 @@ def test_cli_mortality_round_trip(capsys: pytest.CaptureFixture[str]) -> None:
     from reefly.cli import main
 
     store = seeded()
-    mid = death_id(store, quantity=1, died_on="2026-01-10", cause="x", necropsy="y")
+    mid = death_id(store, quantity=1, died_on="2023-01-10", cause="x", necropsy="y")
     store.close()
     # Rebuild on disk through the CLI helpers used elsewhere: use a
     # fresh file database seeded via domain calls.
@@ -421,7 +421,7 @@ def test_cli_mortality_round_trip(capsys: pytest.CaptureFixture[str]) -> None:
             file_store,
             ACTOR,
             "CLOWNS-A",
-            died_on="2026-01-10",
+            died_on="2023-01-10",
             cause="x",
             necropsy="y",
         )
@@ -442,7 +442,7 @@ def test_cli_mortality_round_trip(capsys: pytest.CaptureFixture[str]) -> None:
                 "--reviewer",
                 "EVE",
                 "--opened-on",
-                "2026-01-11",
+                "2023-01-11",
             ]
         )
         assert rc == 0

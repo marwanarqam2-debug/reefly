@@ -96,8 +96,8 @@ def test_issue_clearance_and_span_gates() -> None:
             ACTOR,
             "K-PLANT-1",
             keeper_code="EDU",
-            issued_on="2026-01-01",
-            due_on="2026-02-01",
+            issued_on="2023-01-01",
+            due_on="2023-02-01",
         )
     assert exc.value.code == "clearance_denied"
     with pytest.raises(ValidationError) as exc:
@@ -106,8 +106,8 @@ def test_issue_clearance_and_span_gates() -> None:
             ACTOR,
             "K-PLANT-1",
             keeper_code="ANA",
-            issued_on="2026-01-01",
-            due_on="2026-06-01",
+            issued_on="2023-01-01",
+            due_on="2023-06-01",
         )
     assert exc.value.code == "issue_span_too_long"
     issue = keys.issue_key(
@@ -115,8 +115,8 @@ def test_issue_clearance_and_span_gates() -> None:
         ACTOR,
         "K-PLANT-1",
         keeper_code="ANA",
-        issued_on="2026-01-01",
-        due_on="2026-02-01",
+        issued_on="2023-01-01",
+        due_on="2023-02-01",
         purpose="rounds",
     )
     assert issue["status"] == "issued"
@@ -126,8 +126,8 @@ def test_issue_clearance_and_span_gates() -> None:
             ACTOR,
             "K-PLANT-1",
             keeper_code="MAX",
-            issued_on="2026-01-02",
-            due_on="2026-02-01",
+            issued_on="2023-01-02",
+            due_on="2023-02-01",
         )
     keys.create_key(
         store,
@@ -142,8 +142,8 @@ def test_issue_clearance_and_span_gates() -> None:
             ACTOR,
             "K-GRAND",
             keeper_code="ANA",
-            issued_on="2026-01-01",
-            due_on="2026-01-01",
+            issued_on="2023-01-01",
+            due_on="2023-01-01",
         )
     assert exc.value.code == "level_clearance_denied"
     with pytest.raises(ValidationError):
@@ -152,19 +152,19 @@ def test_issue_clearance_and_span_gates() -> None:
             ACTOR,
             "K-GRAND",
             keeper_code="MAX",
-            issued_on="2026-01-01",
-            due_on="2026-01-03",
+            issued_on="2023-01-01",
+            due_on="2023-01-03",
         )
     grand = keys.issue_key(
         store,
         ACTOR,
         "K-GRAND",
         keeper_code="MAX",
-        issued_on="2026-01-01",
-        due_on="2026-01-02",
+        issued_on="2023-01-01",
+        due_on="2023-01-02",
     )
     assert grand["days_overdue"] >= 0
-    due = keys.keys_due(store, as_of="2026-03-01")
+    due = keys.keys_due(store, as_of="2023-03-01")
     assert {i["key_code"] for i in due["overdue_issues"]} == {
         "K-PLANT-1",
         "K-GRAND",
@@ -180,14 +180,14 @@ def test_return_damaged_and_destroy() -> None:
         ACTOR,
         "K-PLANT-1",
         keeper_code="ANA",
-        issued_on="2026-01-01",
-        due_on="2026-01-10",
+        issued_on="2023-01-01",
+        due_on="2023-01-10",
     )
     returned = keys.return_key(
         store,
         ACTOR,
         "K-PLANT-1",
-        returned_on="2026-01-15",
+        returned_on="2023-01-15",
         condition="damaged",
     )
     assert returned["days_overdue"] == 5
@@ -195,7 +195,7 @@ def test_return_damaged_and_destroy() -> None:
     with pytest.raises(ConflictError):
         keys.return_key(store, ACTOR, "K-PLANT-1")
     destroyed = keys.destroy_key(
-        store, ACTOR, "K-PLANT-1", reason="bent blade", on="2026-01-16"
+        store, ACTOR, "K-PLANT-1", reason="bent blade", on="2023-01-16"
     )
     assert destroyed["status"] == "destroyed"
     # The serial frees up once the old copy is destroyed.
@@ -219,14 +219,14 @@ def test_lost_change_key_opens_rekey_and_blocks_issue() -> None:
         ACTOR,
         "K-PLANT-1",
         keeper_code="ANA",
-        issued_on="2026-01-01",
-        due_on="2026-02-01",
+        issued_on="2023-01-01",
+        due_on="2023-02-01",
     )
     lost = keys.report_key_lost(
         store,
         ACTOR,
         "K-PLANT-1",
-        reported_on="2026-01-05",
+        reported_on="2023-01-05",
         reported_by="ANA",
     )
     assert lost["status"] == "lost"
@@ -240,8 +240,8 @@ def test_lost_change_key_opens_rekey_and_blocks_issue() -> None:
             ACTOR,
             "K-PLANT-2",
             keeper_code="ANA",
-            issued_on="2026-01-06",
-            due_on="2026-02-01",
+            issued_on="2023-01-06",
+            due_on="2023-02-01",
         )
     with pytest.raises(ConflictError):
         keys.create_key(store, ACTOR, code="K-3", lock_code="PLANT-DOOR")
@@ -254,7 +254,7 @@ def test_lost_change_key_opens_rekey_and_blocks_issue() -> None:
         ACTOR,
         job_id,
         completed_by="locksmith",
-        completed_on="2026-01-07",
+        completed_on="2023-01-07",
         cost="120.00",
     )
     assert done["cost_cents"] == 12000
@@ -277,9 +277,9 @@ def test_lost_master_rekeys_whole_zone() -> None:
         installed_on="2024-01-01",
     )
     keys.create_key(store, ACTOR, code="K-MASTER", level="master", zone_code="PLANT")
-    lost = keys.report_key_lost(store, ACTOR, "K-MASTER", reported_on="2026-01-05")
+    lost = keys.report_key_lost(store, ACTOR, "K-MASTER", reported_on="2023-01-05")
     assert len(lost["rekey_job_ids"]) == 2
-    due = keys.keys_due(store, as_of="2026-01-20")
+    due = keys.keys_due(store, as_of="2023-01-20")
     assert len(due["open_rekeys"]) == 2
     assert all(j["days_overdue"] > 0 for j in due["open_rekeys"])
 
@@ -294,15 +294,15 @@ def test_rekey_blocked_while_old_key_issued() -> None:
         ACTOR,
         "K-PLANT-2",
         keeper_code="ANA",
-        issued_on="2026-01-01",
-        due_on="2026-02-01",
+        issued_on="2023-01-01",
+        due_on="2023-02-01",
     )
     job = keys.open_rekey(
         store,
         ACTOR,
         "PLANT-DOOR",
         reason="staff-departure",
-        opened_on="2026-01-03",
+        opened_on="2023-01-03",
     )
     with pytest.raises(ConflictError) as exc:
         keys.complete_rekey(
@@ -310,16 +310,16 @@ def test_rekey_blocked_while_old_key_issued() -> None:
             ACTOR,
             int(job["id"]),
             completed_by="locksmith",
-            completed_on="2026-01-04",
+            completed_on="2023-01-04",
         )
     assert exc.value.code == "keys_still_issued"
-    keys.return_key(store, ACTOR, "K-PLANT-2", returned_on="2026-01-04")
+    keys.return_key(store, ACTOR, "K-PLANT-2", returned_on="2023-01-04")
     done = keys.complete_rekey(
         store,
         ACTOR,
         int(job["id"]),
         completed_by="locksmith",
-        completed_on="2026-01-05",
+        completed_on="2023-01-05",
     )
     assert done["status"] == "completed"
 
@@ -332,7 +332,7 @@ def test_scheduled_rekey_can_cancel() -> None:
         ACTOR,
         "PLANT-DOOR",
         reason="scheduled",
-        opened_on="2026-01-01",
+        opened_on="2023-01-01",
     )
     assert keys.get_lock(store, "PLANT-DOOR")["status"] == "rekey-required"
     cancelled = keys.cancel_rekey(
@@ -354,8 +354,8 @@ def test_cabinet_audit_names_missing_and_unexpected() -> None:
         ACTOR,
         "K-PLANT-2",
         keeper_code="ANA",
-        issued_on="2026-01-01",
-        due_on="2026-02-01",
+        issued_on="2023-01-01",
+        due_on="2023-02-01",
     )
     bad = keys.record_audit(
         store,
@@ -363,7 +363,7 @@ def test_cabinet_audit_names_missing_and_unexpected() -> None:
         auditor="MAX",
         zone_code="PLANT",
         found_key_codes="K-PLANT-2",
-        audited_on="2026-01-10",
+        audited_on="2023-01-10",
     )
     assert bad["verdict"] == "fail"
     assert bad["missing_keys"] == "K-PLANT-1"
@@ -374,7 +374,7 @@ def test_cabinet_audit_names_missing_and_unexpected() -> None:
         auditor="MAX",
         zone_code="PLANT",
         found_key_codes="K-PLANT-1",
-        audited_on="2026-01-11",
+        audited_on="2023-01-11",
     )
     assert good["verdict"] == "pass"
     assert keys.get_zone(store, "PLANT")["last_audit_verdict"] == "pass"
@@ -390,26 +390,26 @@ def test_zone_retire_and_report() -> None:
         ACTOR,
         "K-PLANT-1",
         keeper_code="ANA",
-        issued_on="2026-01-01",
-        due_on="2026-02-01",
+        issued_on="2023-01-01",
+        due_on="2023-02-01",
     )
     with pytest.raises(ConflictError):
         keys.set_zone_status(store, ACTOR, "PLANT", status="retired")
-    keys.return_key(store, ACTOR, "K-PLANT-1", returned_on="2026-01-20")
+    keys.return_key(store, ACTOR, "K-PLANT-1", returned_on="2023-01-20")
     retired = keys.set_zone_status(store, ACTOR, "PLANT", status="retired")
     assert retired["status"] == "retired"
-    report = keys.keys_report(store, as_of="2026-02-01")
+    report = keys.keys_report(store, as_of="2023-02-01")
     assert report["locks"] == 1
     assert report["keys_by_status"]["in-cabinet"] == 1
     assert report["keys_by_level"]["change"] == 1
-    due = keys.keys_due(store, as_of="2026-02-01")
+    due = keys.keys_due(store, as_of="2023-02-01")
     assert due["audits_due"] == []  # retired zones need no audit
 
 
 def test_audit_due_for_restricted_zone() -> None:
     store = make_store()
     seed_zone_lock_key(store)
-    due = keys.keys_due(store, as_of="2026-02-01")
+    due = keys.keys_due(store, as_of="2023-02-01")
     assert [a["zone_code"] for a in due["audits_due"]] == ["PLANT"]
     keys.record_audit(
         store,
@@ -417,7 +417,7 @@ def test_audit_due_for_restricted_zone() -> None:
         auditor="MAX",
         zone_code="PLANT",
         found_key_codes="K-PLANT-1",
-        audited_on="2026-02-01",
+        audited_on="2023-02-01",
     )
-    due = keys.keys_due(store, as_of="2026-02-15")
+    due = keys.keys_due(store, as_of="2023-02-15")
     assert due["audits_due"] == []

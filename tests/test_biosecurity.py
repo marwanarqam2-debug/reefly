@@ -51,7 +51,7 @@ def confirmed_outbreak(store):
         code="OB-1",
         threat_code="ICH",
         tank_code="REEF-1",
-        detected_on="2026-07-01",
+        detected_on="2023-07-01",
         source="new arrival",
     )
     biosecurity.record_observation(
@@ -59,12 +59,12 @@ def confirmed_outbreak(store):
         ACTOR,
         "OB-1",
         result="positive",
-        observed_on="2026-07-01",
+        observed_on="2023-07-01",
         affected_count=3,
         specimen_code="CLOWN-1",
     )
     return biosecurity.set_outbreak_status(
-        store, ACTOR, "OB-1", "confirmed", on="2026-07-01"
+        store, ACTOR, "OB-1", "confirmed", on="2023-07-01"
     )
 
 
@@ -76,7 +76,7 @@ def test_outbreak_lifecycle_guards():
         code="OB-1",
         threat_code="ICH",
         tank_code="REEF-1",
-        detected_on="2026-07-01",
+        detected_on="2023-07-01",
     )
     assert outbreak["status"] == "suspected"
     assert outbreak["severity"] == "high"  # inherited from the threat
@@ -94,7 +94,7 @@ def test_outbreak_lifecycle_guards():
         ACTOR,
         "OB-1",
         result="positive",
-        observed_on="2026-07-02",
+        observed_on="2023-07-02",
         affected_count=2,
     )
     biosecurity.set_outbreak_status(store, ACTOR, "OB-1", "confirmed")
@@ -107,43 +107,43 @@ def test_outbreak_lifecycle_guards():
         kind="medication",
         product="copper sulfate",
         dose="0.2 mg/L",
-        applied_on="2026-07-03",
+        applied_on="2023-07-03",
         withdrawal_days=14,
     )
-    assert treatment["withdrawal_until"] == "2026-07-17"
+    assert treatment["withdrawal_until"] == "2023-07-17"
     contained = biosecurity.set_outbreak_status(
-        store, ACTOR, "OB-1", "contained", on="2026-07-04"
+        store, ACTOR, "OB-1", "contained", on="2023-07-04"
     )
     assert contained["restricted"] is True
-    assert contained["eradication_eligible_on"] == "2026-08-01"
+    assert contained["eradication_eligible_on"] == "2023-08-01"
 
 
 def test_eradication_needs_fallow_window_and_negative():
     store = seeded()
     confirmed_outbreak(store)
     biosecurity.record_treatment(
-        store, ACTOR, "OB-1", kind="uv", applied_on="2026-07-02"
+        store, ACTOR, "OB-1", kind="uv", applied_on="2023-07-02"
     )
     biosecurity.set_outbreak_status(store, ACTOR, "OB-1", "contained")
     with pytest.raises(ConflictError, match="not eligible"):
         biosecurity.set_outbreak_status(
-            store, ACTOR, "OB-1", "eradicated", on="2026-07-20"
+            store, ACTOR, "OB-1", "eradicated", on="2023-07-20"
         )
     with pytest.raises(ConflictError, match="no negative observation"):
         biosecurity.set_outbreak_status(
-            store, ACTOR, "OB-1", "eradicated", on="2026-08-05"
+            store, ACTOR, "OB-1", "eradicated", on="2023-08-05"
         )
     biosecurity.record_observation(
-        store, ACTOR, "OB-1", result="negative", observed_on="2026-08-02"
+        store, ACTOR, "OB-1", result="negative", observed_on="2023-08-02"
     )
     eradicated = biosecurity.set_outbreak_status(
-        store, ACTOR, "OB-1", "eradicated", on="2026-08-05"
+        store, ACTOR, "OB-1", "eradicated", on="2023-08-05"
     )
     assert eradicated["status"] == "eradicated"
-    assert eradicated["closed_on"] == "2026-08-05"
+    assert eradicated["closed_on"] == "2023-08-05"
     with pytest.raises(ConflictError, match="observations are closed"):
         biosecurity.record_observation(
-            store, ACTOR, "OB-1", result="negative", observed_on="2026-08-06"
+            store, ACTOR, "OB-1", result="negative", observed_on="2023-08-06"
         )
 
 
@@ -151,7 +151,7 @@ def test_positive_breaks_containment():
     store = seeded()
     confirmed_outbreak(store)
     biosecurity.record_treatment(
-        store, ACTOR, "OB-1", kind="dip", applied_on="2026-07-02"
+        store, ACTOR, "OB-1", kind="dip", applied_on="2023-07-02"
     )
     biosecurity.set_outbreak_status(store, ACTOR, "OB-1", "contained")
     relapse = biosecurity.record_observation(
@@ -159,13 +159,13 @@ def test_positive_breaks_containment():
         ACTOR,
         "OB-1",
         result="positive",
-        observed_on="2026-07-10",
+        observed_on="2023-07-10",
         affected_count=1,
     )
     assert relapse["outbreak_status"] == "confirmed"
     outbreak = biosecurity.get_outbreak(store, "OB-1")
-    assert outbreak["last_positive_on"] == "2026-07-10"
-    assert outbreak["eradication_eligible_on"] == "2026-08-09"
+    assert outbreak["last_positive_on"] == "2023-07-10"
+    assert outbreak["eradication_eligible_on"] == "2023-08-09"
 
 
 def test_restricted_tank_blocks_transfers_both_ways():
@@ -195,7 +195,7 @@ def test_restricted_tank_blocks_transfers_both_ways():
         code="OB-9",
         threat_code="AIPTASIA",
         tank_code="REEF-2",
-        detected_on="2026-07-01",
+        detected_on="2023-07-01",
     )
     assert biosecurity.check_tank(store, "REEF-2")["verdict"] == "clear"
 
@@ -208,7 +208,7 @@ def test_observation_validation():
         code="OB-1",
         threat_code="ICH",
         tank_code="REEF-1",
-        detected_on="2026-07-01",
+        detected_on="2023-07-01",
     )
     with pytest.raises(ValidationError, match="negative observation"):
         biosecurity.record_observation(
@@ -238,7 +238,7 @@ def test_fallow_period_rules():
             code="FAL-1",
             tank_code="REEF-1",
             threat_code="ICH",
-            started_on="2026-07-01",
+            started_on="2023-07-01",
         )
     fallow = biosecurity.start_fallow(
         store,
@@ -246,10 +246,10 @@ def test_fallow_period_rules():
         code="FAL-1",
         tank_code="EMPTY-1",
         threat_code="ICH",
-        started_on="2026-07-01",
+        started_on="2023-07-01",
     )
     assert fallow["required_days"] == 30
-    assert fallow["eligible_on"] == "2026-07-31"
+    assert fallow["eligible_on"] == "2023-07-31"
     with pytest.raises(ConflictError, match="already in fallow"):
         biosecurity.start_fallow(
             store,
@@ -257,11 +257,11 @@ def test_fallow_period_rules():
             code="FAL-2",
             tank_code="EMPTY-1",
             threat_code="ICH",
-            started_on="2026-07-02",
+            started_on="2023-07-02",
         )
     with pytest.raises(ConflictError, match="restock into a live threat"):
-        biosecurity.complete_fallow(store, ACTOR, "FAL-1", on="2026-07-20")
-    done = biosecurity.complete_fallow(store, ACTOR, "FAL-1", on="2026-08-01")
+        biosecurity.complete_fallow(store, ACTOR, "FAL-1", on="2023-07-20")
+    done = biosecurity.complete_fallow(store, ACTOR, "FAL-1", on="2023-08-01")
     assert done["status"] == "completed"
     assert biosecurity.list_fallows(store, status="completed")[0]["code"] == "FAL-1"
 
@@ -275,14 +275,14 @@ def test_biosecurity_report():
         "OB-1",
         kind="medication",
         product="copper",
-        applied_on="2026-07-02",
+        applied_on="2023-07-02",
         withdrawal_days=21,
     )
     biosecurity.set_outbreak_status(store, ACTOR, "OB-1", "contained")
     biosecurity.record_observation(
-        store, ACTOR, "OB-1", result="negative", observed_on="2026-07-15"
+        store, ACTOR, "OB-1", result="negative", observed_on="2023-07-15"
     )
-    report = biosecurity.biosecurity_report(store, as_of="2026-08-10")
+    report = biosecurity.biosecurity_report(store, as_of="2023-08-10")
     assert report["restricted_tanks"] == ["REEF-1"]
     assert report["eradication_candidates"] == ["OB-1"]
     assert report["outbreaks_by_status"] == {"contained": 1}

@@ -29,7 +29,7 @@ def seed_diver(store: Store, code: str = "BEN", **overrides: object) -> dict:
         "role": "diver",
         "hired_on": "2024-01-01",
         "dive_cert_level": "rescue",
-        "dive_cert_expires_on": "2027-01-01",
+        "dive_cert_expires_on": "2024-01-01",
     }
     kwargs.update(overrides)
     return keepers.create_keeper(store, ACTOR, **kwargs)
@@ -58,7 +58,7 @@ def test_dive_cert_needs_expiry_and_vice_versa() -> None:
     with pytest.raises(ValidationError):
         seed_keeper(store, dive_cert_level="advanced")
     with pytest.raises(ValidationError):
-        seed_keeper(store, dive_cert_expires_on="2027-01-01")
+        seed_keeper(store, dive_cert_expires_on="2024-01-01")
     with pytest.raises(ValidationError):
         seed_keeper(store, role="wizard")
     with pytest.raises(ValidationError):
@@ -69,7 +69,7 @@ def test_keeper_status_transitions_and_open_task_guard() -> None:
     store = make_store()
     seed_keeper(store)
     task = keepers.create_task(
-        store, ACTOR, title="Scrub glass", keeper_code="ANA", due_on="2026-01-10"
+        store, ACTOR, title="Scrub glass", keeper_code="ANA", due_on="2023-01-10"
     )
     with pytest.raises(ConflictError):
         keepers.set_keeper_status(store, ACTOR, "ANA", "on-leave")
@@ -89,20 +89,20 @@ def test_keeper_status_transitions_and_open_task_guard() -> None:
 def test_renew_and_expiring_certs() -> None:
     store = make_store()
     seed_diver(
-        store, dive_cert_expires_on="2026-02-01", first_aid_expires_on="2026-01-20"
+        store, dive_cert_expires_on="2023-02-01", first_aid_expires_on="2023-01-20"
     )
     seed_keeper(store)
-    rows = keepers.expiring_certs(store, within_days=30, as_of="2026-01-15")
+    rows = keepers.expiring_certs(store, within_days=30, as_of="2023-01-15")
     assert [r["code"] for r in rows] == ["BEN"]
     assert rows[0]["dive_cert_expired"] is False
-    rows = keepers.expiring_certs(store, within_days=0, as_of="2026-03-01")
+    rows = keepers.expiring_certs(store, within_days=0, as_of="2023-03-01")
     assert rows[0]["dive_cert_expired"] is True
     assert rows[0]["first_aid_expired"] is True
     renewed = keepers.renew_dive_cert(
         store, ACTOR, "BEN", level="divemaster", expires_on="2028-01-01"
     )
     assert renewed["dive_cert_level"] == "divemaster"
-    assert keepers.dive_cert_valid_on(renewed, "2027-06-01")
+    assert keepers.dive_cert_valid_on(renewed, "2024-06-01")
     assert not keepers.dive_cert_valid_on(renewed, "2028-06-01")
     with pytest.raises(ValidationError):
         keepers.renew_dive_cert(
@@ -122,7 +122,7 @@ def test_schedule_shift_and_roster() -> None:
         store,
         ACTOR,
         keeper_code="ANA",
-        shift_date="2026-01-05",
+        shift_date="2023-01-05",
         start_time="08:00",
         end_time="16:00",
         exhibit_code="REEF",
@@ -133,12 +133,12 @@ def test_schedule_shift_and_roster() -> None:
         store,
         ACTOR,
         keeper_code="BEN",
-        shift_date="2026-01-05",
+        shift_date="2023-01-05",
         start_time="09:00",
         end_time="13:00",
         kind="day",
     )
-    roster = keepers.roster(store, "2026-01-05")
+    roster = keepers.roster(store, "2023-01-05")
     assert roster["shift_count"] == 2
     assert roster["keeper_count"] == 2
     assert roster["total_hours"] == 12.0
@@ -156,7 +156,7 @@ def test_shift_overlap_rest_and_weekly_cap() -> None:
         store,
         ACTOR,
         keeper_code="ANA",
-        shift_date="2026-01-05",
+        shift_date="2023-01-05",
         start_time="14:00",
         end_time="22:00",
         kind="evening",
@@ -166,7 +166,7 @@ def test_shift_overlap_rest_and_weekly_cap() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-05",
+            shift_date="2023-01-05",
             start_time="21:00",
             end_time="23:00",
         )
@@ -175,7 +175,7 @@ def test_shift_overlap_rest_and_weekly_cap() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-06",
+            shift_date="2023-01-06",
             start_time="04:00",
             end_time="08:00",
         )
@@ -183,7 +183,7 @@ def test_shift_overlap_rest_and_weekly_cap() -> None:
         store,
         ACTOR,
         keeper_code="ANA",
-        shift_date="2026-01-06",
+        shift_date="2023-01-06",
         start_time="08:00",
         end_time="16:00",
     )
@@ -192,15 +192,15 @@ def test_shift_overlap_rest_and_weekly_cap() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-07",
+            shift_date="2023-01-07",
             start_time="08:00",
             end_time="09:00",
         )
-    assert keepers.weekly_hours(store, "ANA", "2026-01-05") == 16.0
-    report = keepers.hours_report(store, "2026-01-05")
+    assert keepers.weekly_hours(store, "ANA", "2023-01-05") == 16.0
+    report = keepers.hours_report(store, "2023-01-05")
     assert report[0]["hours"] == 16.0
     assert report[0]["utilisation_percent"] == 100.0
-    assert report[0]["week_start"] == "2026-01-05"  # a Monday
+    assert report[0]["week_start"] == "2023-01-05"  # a Monday
 
 
 def test_shift_validation_and_status() -> None:
@@ -211,7 +211,7 @@ def test_shift_validation_and_status() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-05",
+            shift_date="2023-01-05",
             start_time="16:00",
             end_time="08:00",
         )
@@ -220,7 +220,7 @@ def test_shift_validation_and_status() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-05",
+            shift_date="2023-01-05",
             start_time="00:00",
             end_time="17:00",
         )
@@ -229,7 +229,7 @@ def test_shift_validation_and_status() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-05",
+            shift_date="2023-01-05",
             start_time="8am",
             end_time="16:00",
         )
@@ -246,7 +246,7 @@ def test_shift_validation_and_status() -> None:
         store,
         ACTOR,
         keeper_code="ANA",
-        shift_date="2026-01-05",
+        shift_date="2023-01-05",
         start_time="08:00",
         end_time="16:00",
     )
@@ -264,7 +264,7 @@ def test_shift_validation_and_status() -> None:
             store,
             ACTOR,
             keeper_code="ANA",
-            shift_date="2026-01-12",
+            shift_date="2023-01-12",
             start_time="08:00",
             end_time="16:00",
         )
@@ -285,7 +285,7 @@ def test_task_lifecycle_and_recurrence() -> None:
         priority="high",
         keeper_code="ANA",
         tank_code="REEF-1",
-        due_on="2026-01-05",
+        due_on="2023-01-05",
         due_time="09:00",
         recurrence_days=7,
     )
@@ -298,11 +298,11 @@ def test_task_lifecycle_and_recurrence() -> None:
     )
     keepers.set_task_status(store, ACTOR, int(task["id"]), "in-progress")
     done = keepers.set_task_status(
-        store, ACTOR, int(task["id"]), "done", completed_on="2026-01-20"
+        store, ACTOR, int(task["id"]), "done", completed_on="2023-01-20"
     )
     assert done["completed_by"] == "ANA"
     # Late completion: next occurrence counts from completion, not due date.
-    assert done["next_due_on"] == "2026-01-27"
+    assert done["next_due_on"] == "2023-01-27"
     nxt = keepers.get_task(store, int(done["next_task_id"]))
     assert nxt["status"] == "open"
     assert nxt["keeper_code"] == "ANA"
@@ -314,7 +314,7 @@ def test_task_rules() -> None:
     store = make_store()
     seed_tank(store)
     seed_keeper(store)
-    seed_diver(store, dive_cert_expires_on="2026-01-31")
+    seed_diver(store, dive_cert_expires_on="2023-01-31")
     with pytest.raises(ValidationError):  # water-test needs a tank
         keepers.create_task(store, ACTOR, title="Test", kind="water-test")
     with pytest.raises(ConflictError):  # ANA has no dive cert
@@ -325,7 +325,7 @@ def test_task_rules() -> None:
             kind="dive",
             keeper_code="ANA",
             tank_code="REEF-1",
-            due_on="2026-01-10",
+            due_on="2023-01-10",
         )
     with pytest.raises(ConflictError):  # BEN's cert lapses before due date
         keepers.create_task(
@@ -335,7 +335,7 @@ def test_task_rules() -> None:
             kind="dive",
             keeper_code="BEN",
             tank_code="REEF-1",
-            due_on="2026-02-10",
+            due_on="2023-02-10",
         )
     task = keepers.create_task(
         store,
@@ -344,7 +344,7 @@ def test_task_rules() -> None:
         kind="dive",
         keeper_code="BEN",
         tank_code="REEF-1",
-        due_on="2026-01-10",
+        due_on="2023-01-10",
     )
     with pytest.raises(ConflictError):  # ANA is not the assignee or senior
         keepers.set_task_status(
@@ -369,15 +369,15 @@ def test_task_assignment_overdue_and_workload() -> None:
         title="Old",
         keeper_code="ANA",
         priority="urgent",
-        due_on="2026-01-01",
+        due_on="2023-01-01",
     )
     keepers.create_task(
-        store, ACTOR, title="Later", keeper_code="ANA", due_on="2026-02-01"
+        store, ACTOR, title="Later", keeper_code="ANA", due_on="2023-02-01"
     )
-    loose = keepers.create_task(store, ACTOR, title="Loose", due_on="2026-01-02")
-    overdue = keepers.list_tasks(store, overdue_as_of="2026-01-10")
+    loose = keepers.create_task(store, ACTOR, title="Loose", due_on="2023-01-02")
+    overdue = keepers.list_tasks(store, overdue_as_of="2023-01-10")
     assert [t["title"] for t in overdue] == ["Old", "Loose"]
-    workload = keepers.workload_report(store, "2026-01-10")
+    workload = keepers.workload_report(store, "2023-01-10")
     by_keeper = {r["keeper_code"]: r for r in workload}
     assert by_keeper["ANA"]["open_tasks"] == 2
     assert by_keeper["ANA"]["overdue_tasks"] == 1
@@ -411,7 +411,7 @@ def test_dive_planning_rules() -> None:
             ACTOR,
             tank_code="REEF-1",
             keeper_code="BEN",
-            dive_date="2026-01-05",
+            dive_date="2023-01-05",
             start_time="10:00",
         )
     with pytest.raises(ConflictError):  # ANA cannot dive
@@ -420,7 +420,7 @@ def test_dive_planning_rules() -> None:
             ACTOR,
             tank_code="SMALL-1",
             keeper_code="ANA",
-            dive_date="2026-01-05",
+            dive_date="2023-01-05",
             start_time="10:00",
         )
     with pytest.raises(ValidationError):  # buddy is the diver
@@ -430,7 +430,7 @@ def test_dive_planning_rules() -> None:
             tank_code="REEF-1",
             keeper_code="BEN",
             buddy_code="BEN",
-            dive_date="2026-01-05",
+            dive_date="2023-01-05",
             start_time="10:00",
         )
     dive = keepers.plan_dive(
@@ -439,7 +439,7 @@ def test_dive_planning_rules() -> None:
         tank_code="REEF-1",
         keeper_code="BEN",
         buddy_code="CAL",
-        dive_date="2026-01-05",
+        dive_date="2023-01-05",
         start_time="10:00",
         duration_minutes=90,
         purpose="inspection",
@@ -451,7 +451,7 @@ def test_dive_planning_rules() -> None:
             ACTOR,
             tank_code="SMALL-1",
             keeper_code="CAL",
-            dive_date="2026-01-05",
+            dive_date="2023-01-05",
             start_time="10:30",
         )
     small = keepers.plan_dive(
@@ -459,7 +459,7 @@ def test_dive_planning_rules() -> None:
         ACTOR,
         tank_code="SMALL-1",
         keeper_code="BEN",
-        dive_date="2026-01-05",
+        dive_date="2023-01-05",
         start_time="13:00",
     )
     assert small["buddy_code"] is None
@@ -476,7 +476,7 @@ def test_dive_completion_abort_and_report() -> None:
         ACTOR,
         tank_code="REEF-1",
         keeper_code="BEN",
-        dive_date="2026-01-05",
+        dive_date="2023-01-05",
         start_time="10:00",
         duration_minutes=60,
     )
@@ -498,16 +498,16 @@ def test_dive_completion_abort_and_report() -> None:
         ACTOR,
         tank_code="REEF-1",
         keeper_code="BEN",
-        dive_date="2026-01-06",
+        dive_date="2023-01-06",
         start_time="10:00",
     )
     aborted = keepers.abort_dive(store, ACTOR, int(second["id"]), reason="pump fault")
     assert aborted["abort_reason"] == "pump fault"
-    report = keepers.dive_report(store, since="2026-01-01")
+    report = keepers.dive_report(store, since="2023-01-01")
     assert report[0]["completed"] == 1
     assert report[0]["aborted"] == 1
     assert report[0]["hours_underwater"] == 1.25
-    assert report[0]["last_dive_on"] == "2026-01-05"
+    assert report[0]["last_dive_on"] == "2023-01-05"
     with pytest.raises(NotFoundError):
         keepers.get_dive(store, 999)
 
@@ -546,7 +546,7 @@ def test_keepers_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-un
                 "--dive-cert-level",
                 "rescue",
                 "--dive-cert-expires-on",
-                "2027-01-01",
+                "2024-01-01",
                 "--hired-on",
                 "2024-01-01",
             ]
@@ -588,7 +588,7 @@ def test_keepers_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-un
                 "--keeper",
                 "ANA",
                 "--date",
-                "2026-01-05",
+                "2023-01-05",
                 "--start-time",
                 "08:00",
                 "--end-time",
@@ -599,8 +599,8 @@ def test_keepers_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-un
         )
         == 0
     )
-    assert main(base + ["shift", "roster", "--date", "2026-01-05"]) == 0
-    assert main(base + ["shift", "hours", "--date", "2026-01-05"]) == 0
+    assert main(base + ["shift", "roster", "--date", "2023-01-05"]) == 0
+    assert main(base + ["shift", "hours", "--date", "2023-01-05"]) == 0
     assert (
         main(
             base
@@ -616,13 +616,13 @@ def test_keepers_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-un
                 "--tank",
                 "REEF-1",
                 "--due-on",
-                "2026-01-05",
+                "2023-01-05",
             ]
         )
         == 0
     )
     assert main(base + ["task", "list"]) == 0
-    assert main(base + ["task", "overdue", "--as-of", "2026-01-10"]) == 0
+    assert main(base + ["task", "overdue", "--as-of", "2023-01-10"]) == 0
     assert main(base + ["task", "status", "1", "done", "--completed-by", "ANA"]) == 0
     assert main(base + ["task", "workload"]) == 0
     assert (
@@ -636,7 +636,7 @@ def test_keepers_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no-un
                 "--keeper",
                 "BEN",
                 "--date",
-                "2026-01-05",
+                "2023-01-05",
                 "--start-time",
                 "10:00",
             ]

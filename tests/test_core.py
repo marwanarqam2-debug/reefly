@@ -36,9 +36,9 @@ def test_money_round_trip() -> None:
 
 
 def test_dates_and_ranges() -> None:
-    assert values.parse_date("2026-12-24") == "2026-12-24"
+    assert values.parse_date("2023-12-24") == "2023-12-24"
     with pytest.raises(ValidationError):
-        values.parse_date("24/12/2026")
+        values.parse_date("24/12/2023")
     with pytest.raises(ValidationError):
         values.validate_range(5, 5, "temperature")
     assert values.validate_range(5, 5, "salinity", allow_equal=True) == (5, 5)
@@ -66,7 +66,7 @@ def test_mutation_rolls_back_on_error() -> None:
     with pytest.raises(RuntimeError), store.mutate(ACTOR) as conn:
         conn.execute(
             "INSERT INTO exhibits (code, name, opened_on, created_at,"
-            " updated_at) VALUES ('X1', 'x', '2026-01-01', 't', 't')"
+            " updated_at) VALUES ('X1', 'x', '2023-01-01', 't', 't')"
         )
         raise RuntimeError("boom")
     assert store.one("SELECT code FROM exhibits WHERE code='X1'") is None
@@ -98,20 +98,20 @@ def test_rendering() -> None:
 
 
 def test_shared_date_helpers() -> None:
-    assert values.date_or_today("2026-08-03", "on") == "2026-08-03"
+    assert values.date_or_today("2023-08-03", "on") == "2023-08-03"
     assert values.date_or_today(None, "on") == values.today_iso()
     assert values.date_or_today("", "on") == values.today_iso()
     with pytest.raises(ValidationError) as exc:
-        values.date_or_today("03/08/2026", "on")
+        values.date_or_today("03/08/2023", "on")
     assert exc.value.code == "invalid_date"
-    assert values.add_days("2026-01-31", 1) == "2026-02-01"
-    assert values.add_days("2026-03-01", -1) == "2026-02-28"
+    assert values.add_days("2023-01-31", 1) == "2023-02-01"
+    assert values.add_days("2023-03-01", -1) == "2023-02-28"
     assert values.add_days("2024-02-28", 1) == "2024-02-29"
-    assert values.days_between("2026-08-03", "2026-08-10") == 7
-    assert values.days_between("2026-08-10", "2026-08-03") == -7
-    values.require_not_before("2026-08-03", "2026-08-03", "on", "start")
+    assert values.days_between("2023-08-03", "2023-08-10") == 7
+    assert values.days_between("2023-08-10", "2023-08-03") == -7
+    values.require_not_before("2023-08-03", "2023-08-03", "on", "start")
     with pytest.raises(ValidationError) as exc:
-        values.require_not_before("2026-08-02", "2026-08-03", "on", "start")
+        values.require_not_before("2023-08-02", "2023-08-03", "on", "start")
     assert exc.value.code == "date_order"
 
 

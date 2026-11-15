@@ -19,7 +19,7 @@ def seed_event(store: Store, code: str = "FEED-1", **overrides: object) -> dict:
         "code": code,
         "title": "Reef feeding show",
         "kind": "feeding-show",
-        "event_date": "2026-07-10",
+        "event_date": "2023-07-10",
         "start_time": "11:00",
         "duration_minutes": 45,
         "capacity": 20,
@@ -36,7 +36,7 @@ def test_event_creation_and_clashes() -> None:
     store = make_store()
     seed_tank(store)
     event = seed_event(store, tank_code="REEF-1")
-    assert event["ends_at"] == "2026-07-10 11:45"
+    assert event["ends_at"] == "2023-07-10 11:45"
     assert event["seats_left"] == 20
     with pytest.raises(ConflictError) as exc:  # same exhibit overlap
         seed_event(
@@ -60,7 +60,7 @@ def test_event_creation_and_clashes() -> None:
             store, code="BIG-1", start_time="15:00", capacity=401, presenter="Ben"
         )
     assert events.list_events(store, presenter="ana")
-    assert events.upcoming_events(store, on="2026-07-01", days=14)
+    assert events.upcoming_events(store, on="2023-07-01", days=14)
 
 
 def test_booking_member_price_and_waitlist_promotion() -> None:
@@ -73,7 +73,7 @@ def test_booking_member_price_and_waitlist_promotion() -> None:
         event_code="FEED-1",
         party_size=3,
         member_code="MEM-1",
-        booked_on="2026-07-01",
+        booked_on="2023-07-01",
     )
     assert member_booking["unit_price_cents"] == 600
     assert member_booking["total_cents"] == 1800
@@ -84,7 +84,7 @@ def test_booking_member_price_and_waitlist_promotion() -> None:
         event_code="FEED-1",
         party_size=2,
         name="Walkup",
-        booked_on="2026-07-01",
+        booked_on="2023-07-01",
     )
     assert full["seats_left"] == 0
     waiting_big = events.book_event(
@@ -93,7 +93,7 @@ def test_booking_member_price_and_waitlist_promotion() -> None:
         event_code="FEED-1",
         party_size=4,
         name="Big party",
-        booked_on="2026-07-02",
+        booked_on="2023-07-02",
     )
     assert waiting_big["status"] == "waitlisted"
     assert waiting_big["total_cents"] == 0
@@ -103,7 +103,7 @@ def test_booking_member_price_and_waitlist_promotion() -> None:
         event_code="FEED-1",
         party_size=2,
         name="Small party",
-        booked_on="2026-07-02",
+        booked_on="2023-07-02",
     )
     with pytest.raises(ConflictError) as exc:
         events.book_event(
@@ -111,12 +111,12 @@ def test_booking_member_price_and_waitlist_promotion() -> None:
             ACTOR,
             event_code="FEED-1",
             party_size=1,
-            booked_on="2026-07-02",
+            booked_on="2023-07-02",
             allow_waitlist=False,
         )
     assert exc.value.code == "event_full"
     cancelled = events.cancel_booking(
-        store, ACTOR, int(full["id"]), cancelled_on="2026-07-05"
+        store, ACTOR, int(full["id"]), cancelled_on="2023-07-05"
     )
     assert cancelled["refund_percent_applied"] == 100
     # Big party (4) does not fit in 2 freed seats; small party promoted.
@@ -135,38 +135,38 @@ def test_booking_refund_tiers_and_check_in() -> None:
     store = make_store()
     seed_event(store)
     booking = events.book_event(
-        store, ACTOR, event_code="FEED-1", party_size=2, booked_on="2026-07-01"
+        store, ACTOR, event_code="FEED-1", party_size=2, booked_on="2023-07-01"
     )
     half = events.book_event(
-        store, ACTOR, event_code="FEED-1", party_size=1, booked_on="2026-07-01"
+        store, ACTOR, event_code="FEED-1", party_size=1, booked_on="2023-07-01"
     )
     refunded = events.cancel_booking(
-        store, ACTOR, int(half["id"]), cancelled_on="2026-07-09"
+        store, ACTOR, int(half["id"]), cancelled_on="2023-07-09"
     )
     assert refunded["refund_percent_applied"] == 50
     with pytest.raises(ConflictError):
-        events.check_in_booking(store, ACTOR, int(booking["id"]), on="2026-07-09")
+        events.check_in_booking(store, ACTOR, int(booking["id"]), on="2023-07-09")
     with pytest.raises(ConflictError):
         events.check_in_booking(
             store,
             ACTOR,
             int(booking["id"]),
-            on="2026-07-10",
+            on="2023-07-10",
             actual_party_size=3,
         )
     checked = events.check_in_booking(
-        store, ACTOR, int(booking["id"]), on="2026-07-10", actual_party_size=2
+        store, ACTOR, int(booking["id"]), on="2023-07-10", actual_party_size=2
     )
     assert checked["status"] == "checked-in"
     with pytest.raises(ConflictError):
         events.cancel_booking(
-            store, ACTOR, int(booking["id"]), cancelled_on="2026-07-10"
+            store, ACTOR, int(booking["id"]), cancelled_on="2023-07-10"
         )
     late = events.book_event(
-        store, ACTOR, event_code="FEED-1", party_size=1, booked_on="2026-07-10"
+        store, ACTOR, event_code="FEED-1", party_size=1, booked_on="2023-07-10"
     )
     same_day = events.cancel_booking(
-        store, ACTOR, int(late["id"]), cancelled_on="2026-07-10"
+        store, ACTOR, int(late["id"]), cancelled_on="2023-07-10"
     )
     assert same_day["refund_percent_applied"] == 0
 
@@ -175,17 +175,17 @@ def test_cancel_event_refunds_everyone() -> None:
     store = make_store()
     seed_event(store, capacity=3)
     events.book_event(
-        store, ACTOR, event_code="FEED-1", party_size=3, booked_on="2026-07-01"
+        store, ACTOR, event_code="FEED-1", party_size=3, booked_on="2023-07-01"
     )
     events.book_event(
-        store, ACTOR, event_code="FEED-1", party_size=2, booked_on="2026-07-01"
+        store, ACTOR, event_code="FEED-1", party_size=2, booked_on="2023-07-01"
     )  # waitlisted, unpaid
     cancelled = events.cancel_event(
         store,
         ACTOR,
         "FEED-1",
         reason="tank maintenance",
-        cancelled_on="2026-07-08",
+        cancelled_on="2023-07-08",
     )
     assert cancelled["status"] == "cancelled"
     assert cancelled["refunded_cents"] == 3600
@@ -195,7 +195,7 @@ def test_cancel_event_refunds_everyone() -> None:
         for b in events.list_bookings(store, event_code="FEED-1")
     )
     with pytest.raises(ConflictError):
-        events.book_event(store, ACTOR, event_code="FEED-1", booked_on="2026-07-08")
+        events.book_event(store, ACTOR, event_code="FEED-1", booked_on="2023-07-08")
     with pytest.raises(ConflictError):
         events.cancel_event(store, ACTOR, "FEED-1", reason="again")
 
@@ -204,26 +204,26 @@ def test_reschedule_and_complete() -> None:
     store = make_store()
     seed_event(store)
     seed_event(
-        store, code="TALK-1", kind="talk", event_date="2026-07-12", presenter="Ben"
+        store, code="TALK-1", kind="talk", event_date="2023-07-12", presenter="Ben"
     )
     events.book_event(
-        store, ACTOR, event_code="FEED-1", party_size=2, booked_on="2026-07-01"
+        store, ACTOR, event_code="FEED-1", party_size=2, booked_on="2023-07-01"
     )
     with pytest.raises(ConflictError):
-        events.reschedule_event(store, ACTOR, "FEED-1", event_date="2026-07-12")
+        events.reschedule_event(store, ACTOR, "FEED-1", event_date="2023-07-12")
     moved = events.reschedule_event(
         store,
         ACTOR,
         "FEED-1",
-        event_date="2026-07-13",
+        event_date="2023-07-13",
         start_time="14:00",
         reason="diver unavailable",
     )
-    assert moved["event_date"] == "2026-07-13"
+    assert moved["event_date"] == "2023-07-13"
     assert moved["bookings_carried_over"] == 1
     with pytest.raises(ConflictError):
-        events.complete_event(store, ACTOR, "FEED-1", on="2026-07-12")
-    completed = events.complete_event(store, ACTOR, "FEED-1", on="2026-07-13")
+        events.complete_event(store, ACTOR, "FEED-1", on="2023-07-12")
+    completed = events.complete_event(store, ACTOR, "FEED-1", on="2023-07-13")
     assert completed["status"] == "completed"
     assert completed["no_show_bookings"] == 1
 
@@ -231,7 +231,7 @@ def test_reschedule_and_complete() -> None:
 def test_series_skips_clashes() -> None:
     store = make_store()
     seed_exhibit(store)
-    seed_event(store, code="BLOCK", event_date="2026-07-17", presenter="Ben")
+    seed_event(store, code="BLOCK", event_date="2023-07-17", presenter="Ben")
     result = events.create_series(
         store,
         ACTOR,
@@ -239,7 +239,7 @@ def test_series_skips_clashes() -> None:
         occurrences=4,
         title="Weekly feeding",
         kind="feeding-show",
-        event_date="2026-07-10",
+        event_date="2023-07-10",
         start_time="11:00",
         capacity=20,
         price="5.00",
@@ -248,8 +248,8 @@ def test_series_skips_clashes() -> None:
     )
     assert result["created"] == ["FEEDW-01", "FEEDW-03", "FEEDW-04"]
     assert result["skipped_count"] == 1
-    assert result["skipped"][0]["date"] == "2026-07-17"
-    report = events.events_report(store, date_from="2026-07-01", date_to="2026-08-31")
+    assert result["skipped"][0]["date"] == "2023-07-17"
+    report = events.events_report(store, date_from="2023-07-01", date_to="2023-08-31")
     assert report["by_kind"]["feeding-show"]["events"] == 4
 
 
@@ -273,7 +273,7 @@ def test_event_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--kind",
             "feeding-show",
             "--date",
-            "2026-07-10",
+            "2023-07-10",
             "--start-time",
             "11:00",
             "--capacity",
@@ -299,7 +299,7 @@ def test_event_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--kind",
             "talk",
             "--date",
-            "2026-07-11",
+            "2023-07-11",
             "--start-time",
             "13:00",
             "--exhibit",
@@ -308,7 +308,7 @@ def test_event_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
         == 0
     )
     assert run("event", "list", "--status", "scheduled") == 0
-    assert run("event", "upcoming", "--on", "2026-07-01") == 0
+    assert run("event", "upcoming", "--on", "2023-07-01") == 0
     assert run("event", "show", "FEED-1") == 0
     assert (
         run(
@@ -320,14 +320,14 @@ def test_event_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--name",
             "Sam",
             "--booked-on",
-            "2026-07-01",
+            "2023-07-01",
         )
         == 0
     )
     assert run("event", "bookings", "--event", "FEED-1") == 0
-    assert run("event", "check-in", "1", "--on", "2026-07-10") == 0
-    assert run("event", "complete", "FEED-1", "--on", "2026-07-10") == 0
-    assert run("event", "reschedule", "TALKW-01", "--date", "2026-07-12") == 0
+    assert run("event", "check-in", "1", "--on", "2023-07-10") == 0
+    assert run("event", "complete", "FEED-1", "--on", "2023-07-10") == 0
+    assert run("event", "reschedule", "TALKW-01", "--date", "2023-07-12") == 0
     assert run("event", "cancel", "TALKW-02", "--reason", "staffing") == 0
     assert run("event", "report") == 0
     out = capsys.readouterr().out

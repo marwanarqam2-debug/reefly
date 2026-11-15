@@ -19,7 +19,7 @@ def make_generator(store: Store, **overrides: object) -> dict:
         "fuel_capacity_litres": 2_000,
         "fuel_level_litres": 1_600,
         "ups_kwh": 20,
-        "installed_on": "2026-01-01",
+        "installed_on": "2023-01-01",
     }
     kwargs.update(overrides)
     return power.create_generator(store, ACTOR, **kwargs)
@@ -68,7 +68,7 @@ def pass_test(store: Store, **overrides: object) -> dict:
         "frequency_hz": 50,
         "coolant_temp_c": 85,
         "oil_pressure_bar": 4,
-        "tested_on": "2026-01-15",
+        "tested_on": "2023-01-15",
     }
     kwargs.update(overrides)
     return power.record_test(store, ACTOR, "GEN-1", **kwargs)
@@ -146,7 +146,7 @@ def test_create_gates() -> None:
         code="GEN-GAS",
         fuel_type="natural-gas",
         rated_kw=100,
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     assert gas["fuel_percent"] is None
     assert gas["autonomy_hours"] is None
@@ -200,10 +200,10 @@ def test_recovery_needs_service_and_pass() -> None:
     loaded_generator(store)
     pass_test(store, start_seconds=45)
     # Passing test alone does not clear it.
-    test = pass_test(store, tested_on="2026-01-16")
+    test = pass_test(store, tested_on="2023-01-16")
     assert test["generator_status"] == "degraded"
-    power.service(store, ACTOR, "GEN-1", serviced_on="2026-01-17")
-    test = pass_test(store, tested_on="2026-01-18")
+    power.service(store, ACTOR, "GEN-1", serviced_on="2023-01-17")
+    test = pass_test(store, tested_on="2023-01-18")
     assert test["generator_status"] == "standby"
     assert power.list_incidents(store, status="closed")
 
@@ -215,7 +215,7 @@ def test_outage_outcomes() -> None:
         store,
         ACTOR,
         "GEN-1",
-        started_on="2026-02-01",
+        started_on="2023-02-01",
         duration_minutes=180,
         load_served_kw=120,
     )
@@ -225,7 +225,7 @@ def test_outage_outcomes() -> None:
         store,
         ACTOR,
         "GEN-1",
-        started_on="2026-02-02",
+        started_on="2023-02-02",
         duration_minutes=60,
         load_served_kw=50,
     )
@@ -234,7 +234,7 @@ def test_outage_outcomes() -> None:
         store,
         ACTOR,
         "GEN-1",
-        started_on="2026-02-03",
+        started_on="2023-02-03",
         duration_minutes=45,
         generator_started=False,
         cause="storm",
@@ -246,7 +246,7 @@ def test_outage_outcomes() -> None:
             store,
             ACTOR,
             "GEN-1",
-            started_on="2026-02-04",
+            started_on="2023-02-04",
             duration_minutes=10,
             load_served_kw=500,
         )
@@ -264,13 +264,13 @@ def test_fuel_delivery_and_events() -> None:
         ACTOR,
         "GEN-1",
         amount_litres=400,
-        delivered_on="2026-02-01",
+        delivered_on="2023-02-01",
     )
     assert power.get_generator(store, "GEN-1")["fuel_level_litres"] == 2_000
-    power.polish_fuel(store, ACTOR, "GEN-1", polished_on="2026-02-02")
-    power.replace_battery(store, ACTOR, "GEN-1", replaced_on="2026-02-03")
+    power.polish_fuel(store, ACTOR, "GEN-1", polished_on="2023-02-02")
+    power.replace_battery(store, ACTOR, "GEN-1", replaced_on="2023-02-03")
     generator = power.get_generator(store, "GEN-1")
-    assert generator["next_fuel_polish_due_on"] == "2027-02-02"
+    assert generator["next_fuel_polish_due_on"] == "2024-02-02"
     assert generator["next_battery_due_on"] == "2029-02-02"
     assert len(power.list_events(store, generator_code="GEN-1")) == 3
 
@@ -279,15 +279,15 @@ def test_plan_due_report() -> None:
     store = make_store()
     loaded_generator(store, fuel_level_litres=300)
     pass_test(store)
-    plan = power.power_plan(store, "GEN-1", as_of="2026-01-15")
+    plan = power.power_plan(store, "GEN-1", as_of="2023-01-15")
     assert plan["committed_kw"] == 120
     assert plan["autonomy_hours_critical_only"] is not None
     assert plan["next_due"] == "exercise"
-    due = power.power_due(store, as_of="2026-06-01")
+    due = power.power_due(store, as_of="2023-06-01")
     kinds = {item["kind"] for item in due["due"]}
     assert "exercise-overdue" in kinds
     assert "fuel-low" in kinds
-    report = power.power_report(store, as_of="2026-01-15")
+    report = power.power_report(store, as_of="2023-01-15")
     assert report["generators"] == 1
     assert report["tests_90d"] == {"pass": 1}
     assert report["min_autonomy_hours"] is not None

@@ -34,7 +34,7 @@ def seed(store: Store) -> None:
         cost="8.00",
         stock=5,
     )
-    retail.create_sale(store, ACTOR, lines=[("PLUSH", 2)], sold_on="2026-07-09")
+    retail.create_sale(store, ACTOR, lines=[("PLUSH", 2)], sold_on="2023-07-09")
 
 
 def mode(path) -> int:  # type: ignore[no-untyped-def]
@@ -318,13 +318,13 @@ def rich_seed(store: Store) -> None:
         behavior_code="STATION",
         trainer_code="ANA",
         steps=["Target", "Hold"],
-        started_on="2026-08-03",
+        started_on="2023-08-03",
     )
     training.record_session(
         store,
         ACTOR,
         "PLAN-1",
-        session_on="2026-08-03",
+        session_on="2023-08-03",
         trials=10,
         successes=9,
     )
@@ -334,20 +334,20 @@ def rich_seed(store: Store) -> None:
         code="TALK-1",
         title="Reef talk",
         kind="talk",
-        event_date="2026-08-10",
+        event_date="2023-08-10",
         start_time="11:00",
         capacity=2,
         price="5.00",
         exhibit_code="REEF",
     )
     events.book_event(
-        store, ACTOR, event_code="TALK-1", party_size=2, booked_on="2026-08-01"
+        store, ACTOR, event_code="TALK-1", party_size=2, booked_on="2023-08-01"
     )
     visitors.create_ticket_type(
         store, ACTOR, code="ADULT", name="Adult", category="adult", price="20.00"
     )
     visitors.sell_tickets(
-        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2026-08-01"
+        store, ACTOR, ticket_type_code="ADULT", quantity=2, sold_on="2023-08-01"
     )
     visitors.create_plan(
         store, ACTOR, code="FAMILY", name="Family", price="100.00", guest_passes=2
@@ -359,7 +359,7 @@ def rich_seed(store: Store) -> None:
         plan_code="FAMILY",
         name="Mem",
         email="mem@example.org",
-        joined_on="2026-08-01",
+        joined_on="2023-08-01",
     )
 
 
@@ -380,7 +380,7 @@ def test_import_revalidates_values() -> None:
         lambda p: p["tables"]["products"][0].update(stock="3"),
         lambda p: p["tables"]["products"][0].update(price_cents=12.5),
         lambda p: p["tables"]["products"][0].update(name=42),
-        lambda p: p["tables"]["exhibits"][0].update(opened_on="09/07/2026"),
+        lambda p: p["tables"]["exhibits"][0].update(opened_on="09/07/2023"),
         lambda p: p["tables"]["exhibits"][0].update(code="reef"),
         lambda p: p["tables"]["members"][0].update(email="not-an-email"),
         lambda p: p["tables"]["events"][0].update(start_time="25:99"),
@@ -544,7 +544,7 @@ def test_domain_violations_are_exhaustive() -> None:
         stream_code="GEN",
         location="dock",
         capacity_kg=100,
-        installed_on="2026-08-03",
+        installed_on="2023-08-03",
     )
     # 25 overfilled collections written behind the domain module's
     # back: validate must report all 25, not a capped sample.
@@ -552,8 +552,8 @@ def test_domain_violations_are_exhaustive() -> None:
         store.conn.execute(
             "INSERT INTO waste_collections (bin_code, contractor_code,"
             " keeper_code, collected_on, weight_kg, created_at)"
-            " VALUES ('BIN-GEN', 'CITY', 'ANA', ?, 500, '2026-08-03')",
-            (f"2026-08-{day:02d}",),
+            " VALUES ('BIN-GEN', 'CITY', 'ANA', ?, 500, '2023-08-03')",
+            (f"2023-08-{day:02d}",),
         )
     violations = ops.domain_violations(store)
     overfill = [v for v in violations if "overfill reason" in v]

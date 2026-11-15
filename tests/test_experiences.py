@@ -18,7 +18,7 @@ def seed_people(store) -> None:  # type: ignore[no-untyped-def]
         name="Ana",
         role="senior-keeper",
         dive_cert_level="divemaster",
-        dive_cert_expires_on="2027-01-01",
+        dive_cert_expires_on="2024-01-01",
     )
     keepers.create_keeper(store, ACTOR, code="EVE", name="Eve", role="keeper")
     keepers.create_keeper(
@@ -28,7 +28,7 @@ def seed_people(store) -> None:  # type: ignore[no-untyped-def]
         name="Ben",
         role="diver",
         dive_cert_level="rescue",
-        dive_cert_expires_on="2026-06-01",
+        dive_cert_expires_on="2023-06-01",
     )
 
 
@@ -42,7 +42,7 @@ def seed_experience(store, code: str = "PENGUIN", **overrides: object) -> dict:
         "duration_minutes": 45,
         "min_age": 6,
         "guests_per_keeper": 2,
-        "on": "2026-01-05",
+        "on": "2023-01-05",
     }
     kwargs.update(overrides)
     return experiences.create_experience(store, ACTOR, **kwargs)
@@ -51,10 +51,10 @@ def seed_experience(store, code: str = "PENGUIN", **overrides: object) -> dict:
 def seed_session(store, code: str = "SES-1", **overrides: object) -> dict:
     kwargs: dict = {
         "code": code,
-        "session_date": "2026-02-01",
+        "session_date": "2023-02-01",
         "start_time": "10:00",
         "exhibit_code": "REEF",
-        "on": "2026-01-05",
+        "on": "2023-01-05",
     }
     kwargs.update(overrides)
     return experiences.schedule_session(store, ACTOR, "PENGUIN", **kwargs)
@@ -73,7 +73,7 @@ def book(store, code: str, party: int = 2, **overrides: object) -> dict:  # type
         "guest_name": f"Guest {code}",
         "party_size": party,
         "youngest_age": 10,
-        "on": "2026-01-10",
+        "on": "2023-01-10",
     }
     kwargs.update(overrides)
     return experiences.book_session(store, ACTOR, "SES-1", **kwargs)
@@ -133,10 +133,10 @@ def test_session_scheduling_rules() -> None:
             ACTOR,
             "SHARK",
             code="SH-1",
-            session_date="2026-02-01",
+            session_date="2023-02-01",
             start_time="10:00",
             exhibit_code="REEF",
-            on="2026-01-05",
+            on="2023-01-05",
         )
     assert exc.value.code == "tank_required"
     dive = experiences.schedule_session(
@@ -144,10 +144,10 @@ def test_session_scheduling_rules() -> None:
         ACTOR,
         "SHARK",
         code="SH-1",
-        session_date="2026-02-01",
+        session_date="2023-02-01",
         start_time="10:00",
         tank_code="REEF-1",
-        on="2026-01-05",
+        on="2023-01-05",
     )
     assert dive["exhibit_code"] == "REEF"
     # Overlapping session in the same exhibit clashes.
@@ -161,20 +161,20 @@ def test_session_scheduling_rules() -> None:
         code="TALK-1",
         title="Reef talk",
         kind="talk",
-        event_date="2026-02-02",
+        event_date="2023-02-02",
         start_time="10:00",
         duration_minutes=60,
         capacity=50,
         exhibit_code="REEF",
     )
     with pytest.raises(ConflictError):
-        seed_session(store, "SES-3", session_date="2026-02-02", start_time="10:30")
-    ok = seed_session(store, "SES-3", session_date="2026-02-02", start_time="11:00")
+        seed_session(store, "SES-3", session_date="2023-02-02", start_time="10:30")
+    ok = seed_session(store, "SES-3", session_date="2023-02-02", start_time="11:00")
     assert ok["ends_at"] == "11:45"
     with pytest.raises(ValidationError):
-        seed_session(store, "SES-4", session_date="2026-01-01")
+        seed_session(store, "SES-4", session_date="2023-01-01")
     with pytest.raises(ConflictError):
-        experiences.retire_experience(store, ACTOR, "PENGUIN", on="2026-01-06")
+        experiences.retire_experience(store, ACTOR, "PENGUIN", on="2023-01-06")
     assert ops.domain_violations(store) == []
 
 
@@ -194,9 +194,9 @@ def test_booking_eligibility_and_confirmation() -> None:
     with pytest.raises(ConflictError) as exc:
         experiences.confirm_booking(store, ACTOR, "BK-1")
     assert exc.value.code == "waiver_required"
-    experiences.sign_waiver(store, ACTOR, "BK-1", on="2026-01-11")
+    experiences.sign_waiver(store, ACTOR, "BK-1", on="2023-01-11")
     with pytest.raises(ConflictError):
-        experiences.sign_waiver(store, ACTOR, "BK-1", on="2026-01-11")
+        experiences.sign_waiver(store, ACTOR, "BK-1", on="2023-01-11")
     with pytest.raises(ConflictError) as exc:
         experiences.confirm_booking(store, ACTOR, "BK-1")
     assert exc.value.code == "payment_incomplete"
@@ -242,10 +242,10 @@ def test_requirement_attestation_and_dive_supervision() -> None:
         ACTOR,
         "SHARK",
         code="SH-1",
-        session_date="2026-07-01",
+        session_date="2023-07-01",
         start_time="09:00",
         tank_code="REEF-1",
-        on="2026-01-05",
+        on="2023-01-05",
     )
     with pytest.raises(ConflictError) as exc:
         experiences.book_session(
@@ -256,7 +256,7 @@ def test_requirement_attestation_and_dive_supervision() -> None:
             guest_name="Diver",
             party_size=1,
             youngest_age=30,
-            on="2026-01-10",
+            on="2023-01-10",
         )
     assert exc.value.code == "ineligible_requirement"
     # EVE has no dive cert; BEN's expires before the session.
@@ -281,18 +281,18 @@ def test_waitlist_promotion_and_refund_tiers() -> None:
     small = book(store, "BK-4", party=1)
     assert small["waitlist_position"] == 2
     for code in ("BK-1", "BK-2"):
-        experiences.sign_waiver(store, ACTOR, code, on="2026-01-11")
+        experiences.sign_waiver(store, ACTOR, code, on="2023-01-11")
         experiences.confirm_booking(store, ACTOR, code)
     # Cancel five days out: 50% refund, freed 2 seats promote the
     # party of 1 past the party of 3 that cannot fit.
-    cancelled = experiences.cancel_booking(store, ACTOR, "BK-1", on="2026-01-27")
+    cancelled = experiences.cancel_booking(store, ACTOR, "BK-1", on="2023-01-27")
     assert cancelled["refund_percent"] == 50
     assert cancelled["refund_cents"] == 5000
     assert cancelled["promoted"] == ["BK-4"]
     assert experiences.get_booking(store, "BK-4")["status"] == "reserved"
     assert experiences.get_booking(store, "BK-3")["status"] == "waitlisted"
     # Reserved (never confirmed) cancellation refunds in full.
-    cancelled = experiences.cancel_booking(store, ACTOR, "BK-4", on="2026-01-28")
+    cancelled = experiences.cancel_booking(store, ACTOR, "BK-4", on="2023-01-28")
     assert cancelled["refund_percent"] == 100
     assert ops.domain_violations(store) == []
 
@@ -302,7 +302,7 @@ def test_session_cancellation_refunds_everyone() -> None:
     seed_live(store)
     experiences.assign_keeper(store, ACTOR, "SES-1", "ANA", lead=True)
     book(store, "BK-1")
-    experiences.sign_waiver(store, ACTOR, "BK-1", on="2026-01-11")
+    experiences.sign_waiver(store, ACTOR, "BK-1", on="2023-01-11")
     experiences.confirm_booking(store, ACTOR, "BK-1")
     book(store, "BK-2", party=3)  # waitlisted, still paid
     result = experiences.cancel_session(
@@ -311,7 +311,7 @@ def test_session_cancellation_refunds_everyone() -> None:
         "SES-1",
         kind="animal-welfare",
         reason="penguin moulting",
-        on="2026-01-31",
+        on="2023-01-31",
     )
     assert result["status"] == "cancelled"
     assert result["bookings_refunded"] == 2
@@ -334,20 +334,20 @@ def test_completion_no_show_and_report() -> None:
     book(store, "BK-2")
     book(store, "BK-3", party=1)  # waitlisted
     for code in ("BK-1", "BK-2"):
-        experiences.sign_waiver(store, ACTOR, code, on="2026-01-11")
+        experiences.sign_waiver(store, ACTOR, code, on="2023-01-11")
         experiences.confirm_booking(store, ACTOR, code)
     with pytest.raises(ValidationError):
-        experiences.mark_no_show(store, ACTOR, "BK-2", on="2026-01-31")
+        experiences.mark_no_show(store, ACTOR, "BK-2", on="2023-01-31")
     with pytest.raises(ValidationError):
-        experiences.complete_session(store, ACTOR, "SES-1", on="2026-01-31")
-    experiences.mark_no_show(store, ACTOR, "BK-2", on="2026-02-01")
-    result = experiences.complete_session(store, ACTOR, "SES-1", on="2026-02-01")
+        experiences.complete_session(store, ACTOR, "SES-1", on="2023-01-31")
+    experiences.mark_no_show(store, ACTOR, "BK-2", on="2023-02-01")
+    result = experiences.complete_session(store, ACTOR, "SES-1", on="2023-02-01")
     assert result["attended_bookings"] == 1
     assert result["expired_bookings"] == 1
     assert experiences.get_booking(store, "BK-1")["status"] == "attended"
     expired = experiences.get_booking(store, "BK-3")
     assert expired["refund_cents"] == expired["paid_cents"] == 5000
-    report = experiences.experience_report(store, as_of="2026-02-02")
+    report = experiences.experience_report(store, as_of="2023-02-02")
     assert report["guests_attended"] == 2
     assert report["guests_no_show"] == 2
     assert report["no_show_percent"] == 50.0
@@ -356,10 +356,10 @@ def test_completion_no_show_and_report() -> None:
     assert report["net_cents"] == 20000
     assert report["by_kind"][0]["kind"] == "animal-encounter"
     # Retiring works once no scheduled sessions remain.
-    retired = experiences.retire_experience(store, ACTOR, "PENGUIN", on="2026-02-02")
+    retired = experiences.retire_experience(store, ACTOR, "PENGUIN", on="2023-02-02")
     assert retired["status"] == "retired"
     with pytest.raises(ConflictError):
-        seed_session(store, "SES-9", session_date="2026-03-01", on="2026-02-02")
+        seed_session(store, "SES-9", session_date="2023-03-01", on="2023-02-02")
     assert ops.domain_violations(store) == []
 
 
@@ -367,11 +367,11 @@ def test_due_list() -> None:
     store = make_store()
     seed_live(store)
     book(store, "BK-1", paid="10.00")
-    due = experiences.due_experiences(store, as_of="2026-01-30")
+    due = experiences.due_experiences(store, as_of="2023-01-30")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("SES-1", "supervision") in kinds
     assert ("BK-1", "confirmation") in kinds
-    assert experiences.due_experiences(store, as_of="2026-01-01") == []
+    assert experiences.due_experiences(store, as_of="2023-01-01") == []
 
 
 def test_import_validate_invariants() -> None:

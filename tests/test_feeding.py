@@ -29,7 +29,7 @@ def seeded():
         kind="pellet",
         stock_grams=1000,
         reorder_grams=200,
-        expires_on="2027-01-01",
+        expires_on="2024-01-01",
     )
     return store
 
@@ -59,9 +59,9 @@ def test_plan_and_record_consumes_stock():
         feed_code="PELLET",
         ration_grams=50,
         interval_days=2,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
-    assert plan["next_due_on"] == "2026-01-01"
+    assert plan["next_due_on"] == "2023-01-01"
     with pytest.raises(ConflictError):
         feeding.create_plan(
             store,
@@ -70,18 +70,18 @@ def test_plan_and_record_consumes_stock():
             feed_code="PELLET",
             ration_grams=10,
         )
-    event = feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-01")
+    event = feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-01")
     assert event["grams"] == 50
-    assert event["next_due_on"] == "2026-01-03"
+    assert event["next_due_on"] == "2023-01-03"
     assert event["stock_remaining_grams"] == 950
     assert event["deviation_warning"] is False
     big = feeding.record_feeding(
-        store, ACTOR, plan["id"], grams=100, fed_on="2026-01-03"
+        store, ACTOR, plan["id"], grams=100, fed_on="2023-01-03"
     )
     assert big["deviation_percent"] == 100.0
     assert big["deviation_warning"] is True
     with pytest.raises(ValidationError):
-        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-02")
+        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-02")
     history = feeding.feeding_history(store, tank_code="REEF-1")
     assert len(history) == 2
 
@@ -95,7 +95,7 @@ def test_insufficient_and_expired_stock_refused():
         name="Old flake",
         kind="flake",
         stock_grams=10,
-        expires_on="2025-01-01",
+        expires_on="2022-01-01",
     )
     plan = feeding.create_plan(
         store,
@@ -103,10 +103,10 @@ def test_insufficient_and_expired_stock_refused():
         tank_code="REEF-1",
         feed_code="OLD",
         ration_grams=5,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
     with pytest.raises(ConflictError) as exc:
-        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-01")
+        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-01")
     assert exc.value.code == "feed_expired"
     plan2 = feeding.create_plan(
         store,
@@ -114,10 +114,10 @@ def test_insufficient_and_expired_stock_refused():
         tank_code="REEF-1",
         feed_code="PELLET",
         ration_grams=5000,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
     with pytest.raises(ConflictError) as exc:
-        feeding.record_feeding(store, ACTOR, plan2["id"], fed_on="2026-01-01")
+        feeding.record_feeding(store, ACTOR, plan2["id"], fed_on="2023-01-01")
     assert exc.value.code == "insufficient_stock"
 
 
@@ -129,13 +129,13 @@ def test_pause_resume_end_and_due():
         tank_code="REEF-1",
         feed_code="PELLET",
         ration_grams=50,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
-    due = feeding.due_plans(store, on="2026-01-05")
+    due = feeding.due_plans(store, on="2023-01-05")
     assert due[0]["days_overdue"] == 4
     assert due[0]["stock_covers_ration"] is True
     feeding.set_plan_status(store, ACTOR, plan["id"], "paused", reason="water incident")
-    assert feeding.due_plans(store, on="2026-01-05") == []
+    assert feeding.due_plans(store, on="2023-01-05") == []
     with pytest.raises(ConflictError):
         feeding.record_feeding(store, ACTOR, plan["id"])
     resumed = feeding.set_plan_status(store, ACTOR, plan["id"], "active")
@@ -184,9 +184,9 @@ def test_suggested_ration_and_stock_report():
         feed_code="PELLET",
         ration_grams=200,
         interval_days=1,
-        starts_on="2026-01-01",
+        starts_on="2023-01-01",
     )
-    report = feeding.stock_report(store, on="2026-12-20")
+    report = feeding.stock_report(store, on="2023-12-20")
     item = report["items"][0]
     assert item["days_of_cover"] == 5.0
     assert item["low_stock"] is True

@@ -8,7 +8,7 @@ from helpers import ACTOR, make_store, seed_exhibit
 from reefly import cli, exhibits, groups, timed_entry, visitors
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-07-10"
+DAY = "2023-07-10"
 
 
 def seeded(capacity=400):
@@ -46,7 +46,7 @@ def seeded(capacity=400):
         name="Ana",
         email="ana@example.org",
         household_size=3,
-        joined_on="2026-01-01",
+        joined_on="2023-01-01",
     )
     return store
 
@@ -64,13 +64,13 @@ def make_slot(store, code="SLOT-10", capacity=10, **overrides):
     return timed_entry.create_slot(store, ACTOR, **kwargs)
 
 
-def sale(store, quantity=4, valid_from="2026-07-01"):
+def sale(store, quantity=4, valid_from="2023-07-01"):
     return visitors.sell_tickets(
         store,
         ACTOR,
         ticket_type_code="ADULT",
         quantity=quantity,
-        sold_on="2026-07-01",
+        sold_on="2023-07-01",
         valid_from=valid_from,
     )
 
@@ -140,7 +140,7 @@ def test_generate_slots_is_atomic_and_overlap_aware():
             store,
             ACTOR,
             code_prefix="SUN",
-            slot_date="2026-07-11",
+            slot_date="2023-07-11",
             first_start="09:00",
             last_start="10:00",
             interval_minutes=30,
@@ -148,7 +148,7 @@ def test_generate_slots_is_atomic_and_overlap_aware():
             capacity=60,
             exhibit_code="REEF",
         )
-    assert timed_entry.list_slots(store, slot_date="2026-07-11") == []
+    assert timed_entry.list_slots(store, slot_date="2023-07-11") == []
 
 
 def test_member_reserve_protects_member_places():
@@ -163,7 +163,7 @@ def test_member_reserve_protects_member_places():
         kind="ticket",
         party_size=6,
         sale_id=ticket["id"],
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     with pytest.raises(ConflictError) as exc:
         timed_entry.reserve(
@@ -174,7 +174,7 @@ def test_member_reserve_protects_member_places():
             kind="ticket",
             party_size=1,
             sale_id=ticket["id"],
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "slot_full"
     member = timed_entry.reserve(
@@ -185,7 +185,7 @@ def test_member_reserve_protects_member_places():
         kind="member",
         party_size=4,
         member_code="MEM-1",
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     assert member["status"] == "reserved"
     slot = timed_entry.get_slot(store, "SLOT-10")
@@ -207,7 +207,7 @@ def test_reservation_references_are_checked():
             kind="ticket",
             party_size=3,
             sale_id=ticket["id"],
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "ticket_exhausted"
     timed_entry.reserve(
@@ -218,7 +218,7 @@ def test_reservation_references_are_checked():
         kind="ticket",
         party_size=2,
         sale_id=ticket["id"],
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     # The same admissions cannot be promised twice.
     make_slot(store, code="SLOT-11", start_time="11:00", end_time="12:00")
@@ -231,7 +231,7 @@ def test_reservation_references_are_checked():
             kind="ticket",
             party_size=1,
             sale_id=ticket["id"],
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "ticket_exhausted"
     expired = visitors.sell_tickets(
@@ -239,8 +239,8 @@ def test_reservation_references_are_checked():
         ACTOR,
         ticket_type_code="ADULT",
         quantity=1,
-        sold_on="2026-05-01",
-        valid_from="2026-05-01",
+        sold_on="2023-05-01",
+        valid_from="2023-05-01",
     )
     with pytest.raises(ConflictError) as exc:
         timed_entry.reserve(
@@ -251,7 +251,7 @@ def test_reservation_references_are_checked():
             kind="ticket",
             party_size=1,
             sale_id=expired["id"],
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "ticket_not_valid_on"
     # Member party beyond household + guest passes is refused, and
@@ -265,7 +265,7 @@ def test_reservation_references_are_checked():
             kind="member",
             party_size=8,
             member_code="MEM-1",
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "guest_passes_exhausted"
     timed_entry.reserve(
@@ -276,7 +276,7 @@ def test_reservation_references_are_checked():
         kind="member",
         party_size=6,
         member_code="MEM-1",
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     with pytest.raises(ConflictError) as exc:
         timed_entry.reserve(
@@ -287,7 +287,7 @@ def test_reservation_references_are_checked():
             kind="member",
             party_size=5,
             member_code="MEM-1",
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "guest_passes_exhausted"
     with pytest.raises(ValidationError):
@@ -298,7 +298,7 @@ def test_reservation_references_are_checked():
             slot_code="SLOT-10",
             kind="comp",
             party_size=1,
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     with pytest.raises(ValidationError):
         timed_entry.reserve(
@@ -308,7 +308,7 @@ def test_reservation_references_are_checked():
             slot_code="SLOT-10",
             kind="walkup",
             party_size=1,
-            reserved_on="2026-07-11",
+            reserved_on="2023-07-11",
         )
 
 
@@ -336,13 +336,13 @@ def test_group_reservation_and_check_in():
             kind="group",
             party_size=12,
             group_code="SCHOOL-1",
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "group_not_confirmed"
     groups.pay_group_deposit(
-        store, ACTOR, "SCHOOL-1", amount="14.00", paid_on="2026-07-01"
+        store, ACTOR, "SCHOOL-1", amount="14.00", paid_on="2023-07-01"
     )
-    groups.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed", on="2026-07-01")
+    groups.set_group_status(store, ACTOR, "SCHOOL-1", "confirmed", on="2023-07-01")
     timed_entry.reserve(
         store,
         ACTOR,
@@ -351,7 +351,7 @@ def test_group_reservation_and_check_in():
         kind="group",
         party_size=12,
         group_code="SCHOOL-1",
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     with pytest.raises(ConflictError):
         timed_entry.reserve(
@@ -362,7 +362,7 @@ def test_group_reservation_and_check_in():
             kind="group",
             party_size=1,
             group_code="SCHOOL-1",
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     checked = timed_entry.check_in(
         store, ACTOR, "RES-G", on=DAY, at_time="10:05", party_size=11
@@ -388,7 +388,7 @@ def test_check_in_redeems_tickets_and_burns_guest_passes():
         kind="ticket",
         party_size=3,
         sale_id=ticket["id"],
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     timed_entry.reserve(
         store,
@@ -398,10 +398,10 @@ def test_check_in_redeems_tickets_and_burns_guest_passes():
         kind="member",
         party_size=5,
         member_code="MEM-1",
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     with pytest.raises(ConflictError) as exc:
-        timed_entry.check_in(store, ACTOR, "RES-T", on="2026-07-11")
+        timed_entry.check_in(store, ACTOR, "RES-T", on="2023-07-11")
     assert exc.value.code == "wrong_day"
     with pytest.raises(ConflictError) as exc:
         timed_entry.check_in(store, ACTOR, "RES-T", on=DAY, at_time="08:00")
@@ -431,7 +431,7 @@ def test_waitlist_promotion_on_cancel():
         slot_code="SLOT-10",
         kind="walkup",
         party_size=4,
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     timed_entry.reserve(
         store,
@@ -441,7 +441,7 @@ def test_waitlist_promotion_on_cancel():
         kind="member",
         party_size=1,
         member_code="MEM-1",
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     waiting = timed_entry.reserve(
         store,
@@ -451,7 +451,7 @@ def test_waitlist_promotion_on_cancel():
         kind="walkup",
         party_size=3,
         waitlist=True,
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     assert waiting["status"] == "waitlisted"
     assert waiting["waitlist_position"] == 1
@@ -464,13 +464,13 @@ def test_waitlist_promotion_on_cancel():
         party_size=1,
         member_code="MEM-1",
         waitlist=True,
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     with pytest.raises(ConflictError) as exc:
         timed_entry.check_in(store, ACTOR, "RES-W1", on=DAY)
     assert exc.value.code == "reservation_waitlisted"
     cancelled = timed_entry.cancel_reservation(
-        store, ACTOR, "RES-A", reason="changed plans", on="2026-07-09"
+        store, ACTOR, "RES-A", reason="changed plans", on="2023-07-09"
     )
     # Both waitlisted parties fit once the four places free up; the
     # walk-up party takes general places, the member the reserve.
@@ -493,7 +493,7 @@ def test_no_show_sweep_and_report():
         slot_code="SLOT-10",
         kind="walkup",
         party_size=4,
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     timed_entry.reserve(
         store,
@@ -503,12 +503,12 @@ def test_no_show_sweep_and_report():
         kind="member",
         party_size=2,
         member_code="MEM-1",
-        reserved_on="2026-07-09",
+        reserved_on="2023-07-09",
     )
     timed_entry.check_in(store, ACTOR, "RES-A", on=DAY, at_time="10:00")
     same_day = timed_entry.mark_no_shows(store, ACTOR, as_of=DAY, at_time="11:30")
     assert same_day["count"] == 0
-    swept = timed_entry.mark_no_shows(store, ACTOR, as_of="2026-07-11")
+    swept = timed_entry.mark_no_shows(store, ACTOR, as_of="2023-07-11")
     assert swept["no_shows"] == ["RES-B"]
     report = timed_entry.timed_entry_report(store, from_date=DAY, to_date=DAY)
     assert report["slot_count"] == 2
@@ -520,7 +520,7 @@ def test_no_show_sweep_and_report():
     assert report["peak_slot"] == "SLOT-10"
     assert report["by_kind"]["member"]["no-show"] == 2
     with pytest.raises(ValidationError):
-        timed_entry.timed_entry_report(store, from_date="2026-07-11", to_date=DAY)
+        timed_entry.timed_entry_report(store, from_date="2023-07-11", to_date=DAY)
 
 
 def test_slot_status_and_unknown_records():
@@ -536,7 +536,7 @@ def test_slot_status_and_unknown_records():
             slot_code="SLOT-10",
             kind="walkup",
             party_size=1,
-            reserved_on="2026-07-09",
+            reserved_on="2023-07-09",
         )
     assert exc.value.code == "slot_not_open"
     timed_entry.set_slot_status(store, ACTOR, "SLOT-10", "cancelled")
@@ -611,7 +611,7 @@ def test_cli_timed_entry_round_trip(tmp_path, capsys):
         "--party-size",
         "3",
         "--reserved-on",
-        "2026-07-09",
+        "2023-07-09",
     )
     out = run("timed-entry", "slots", "--date", DAY)
     assert "SAT-1000" in out

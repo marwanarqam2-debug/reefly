@@ -11,7 +11,7 @@ from reefly import exhibits, habitat, keepers, ops, specimens, tanks
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -33,7 +33,7 @@ def seeded():
         species_code="CLOWN",
         tank_code="REEF-1",
         quantity=4,
-        acquired_on="2026-01-10",
+        acquired_on="2023-01-10",
     )
     keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="keeper")
     keepers.create_keeper(store, ACTOR, code="BEN", name="Ben", role="senior-keeper")
@@ -63,7 +63,7 @@ def installed(store, code="ROCK-1", **kwargs):
     return habitat.install_feature(store, ACTOR, code, keeper_code="ANA", on=DAY)
 
 
-def inspect(store, code="ROCK-1", on="2026-08-20", **overrides):
+def inspect(store, code="ROCK-1", on="2023-08-20", **overrides):
     kwargs = {
         "keeper_code": "ANA",
         "cover_percent": 80.0,
@@ -108,7 +108,7 @@ def test_install_gates_and_coverage_cap() -> None:
     store = seeded()
     feature = installed(store, coverage=70)
     assert feature["status"] == "active"
-    assert feature["next_inspection_on"] == "2026-09-02"
+    assert feature["next_inspection_on"] == "2023-09-02"
     plan(store, code="HIDE-1", kind="hide-refuge", coverage=40)
     with pytest.raises(ConflictError) as exc:
         habitat.install_feature(store, ACTOR, "HIDE-1", keeper_code="ANA", on=DAY)
@@ -121,7 +121,7 @@ def test_install_gates_and_coverage_cap() -> None:
     assert exc.value.code == "keeper_not_active"
     with pytest.raises(ValidationError):
         habitat.install_feature(
-            store, ACTOR, "SAND-1", keeper_code="ANA", on="2026-08-01"
+            store, ACTOR, "SAND-1", keeper_code="ANA", on="2023-08-01"
         )
     # Maintenance tank and closed exhibit both refuse installation.
     seed_tank(store, code="REEF-2", name="Empty Reef")
@@ -151,10 +151,10 @@ def test_inspection_flags_and_reschedules() -> None:
     good = inspect(store)
     assert good["action_required"] == "none"
     assert good["flagged"] is False
-    assert good["next_inspection_on"] == "2026-09-19"
+    assert good["next_inspection_on"] == "2023-09-19"
     bad = inspect(
         store,
-        on="2026-09-01",
+        on="2023-09-01",
         cover_percent=55,
         algae_percent=82,
         stability_score=1.5,
@@ -163,24 +163,24 @@ def test_inspection_flags_and_reschedules() -> None:
     assert bad["action_required"] == "repair"
     assert bad["flagged"] is True
     # Flagged features come back within a week, not the full interval.
-    assert bad["next_inspection_on"] == "2026-09-08"
-    feature = habitat.get_feature(store, "ROCK-1", as_of="2026-09-02")
+    assert bad["next_inspection_on"] == "2023-09-08"
+    feature = habitat.get_feature(store, "ROCK-1", as_of="2023-09-02")
     assert feature["flagged"] is True
     assert "stability 1.5/5" in feature["flag_reason"]
     assert feature["latest_algae_percent"] == 82
     with pytest.raises(ValidationError) as exc:
-        inspect(store, on="2026-09-03", stability_score=1, action_required="none")
+        inspect(store, on="2023-09-03", stability_score=1, action_required="none")
     assert exc.value.code == "action_understated"
     with pytest.raises(ValidationError):
-        inspect(store, on="2026-08-01")
-    recovered = inspect(store, on="2026-09-05", algae_percent=30)
+        inspect(store, on="2023-08-01")
+    recovered = inspect(store, on="2023-09-05", algae_percent=30)
     assert recovered["flagged"] is False
     assert habitat.get_feature(store, "ROCK-1")["flagged"] is False
     rows = habitat.list_inspections(store, feature_code="ROCK-1")
     assert [row["inspected_on"] for row in rows] == [
-        "2026-09-05",
-        "2026-09-01",
-        "2026-08-20",
+        "2023-09-05",
+        "2023-09-01",
+        "2023-08-20",
     ]
     assert ops.domain_violations(store) == []
 
@@ -188,10 +188,10 @@ def test_inspection_flags_and_reschedules() -> None:
 def test_quarantine_release_needs_fresh_inspection() -> None:
     store = seeded()
     installed(store)
-    inspect(store, on="2026-08-10")
+    inspect(store, on="2023-08-10")
     with pytest.raises(ValidationError):
         habitat.set_feature_quarantine(
-            store, ACTOR, "ROCK-1", quarantined=True, keeper_code="ANA", on="2026-08-12"
+            store, ACTOR, "ROCK-1", quarantined=True, keeper_code="ANA", on="2023-08-12"
         )
     held = habitat.set_feature_quarantine(
         store,
@@ -200,7 +200,7 @@ def test_quarantine_release_needs_fresh_inspection() -> None:
         quarantined=True,
         keeper_code="ANA",
         reason="suspect aiptasia",
-        on="2026-08-12",
+        on="2023-08-12",
     )
     assert held["status"] == "quarantined"
     assert held["flagged"] is True
@@ -211,16 +211,16 @@ def test_quarantine_release_needs_fresh_inspection() -> None:
             "ROCK-1",
             quarantined=False,
             keeper_code="ANA",
-            on="2026-08-13",
+            on="2023-08-13",
         )
     assert exc.value.code == "inspection_required"
-    inspect(store, on="2026-08-14")
+    inspect(store, on="2023-08-14")
     released = habitat.set_feature_quarantine(
-        store, ACTOR, "ROCK-1", quarantined=False, keeper_code="BEN", on="2026-08-15"
+        store, ACTOR, "ROCK-1", quarantined=False, keeper_code="BEN", on="2023-08-15"
     )
     assert released["status"] == "active"
     assert released["flagged"] is False
-    assert released["next_inspection_on"] == "2026-09-14"
+    assert released["next_inspection_on"] == "2023-09-14"
     assert ops.domain_violations(store) == []
 
 
@@ -235,7 +235,7 @@ def test_work_kinds_and_completion_effects() -> None:
             "SAND-1",
             kind="prune",
             keeper_code="ANA",
-            scheduled_on="2026-08-10",
+            scheduled_on="2023-08-10",
         )
     assert exc.value.code == "work_kind_mismatch"
     with pytest.raises(ConflictError):
@@ -245,7 +245,7 @@ def test_work_kinds_and_completion_effects() -> None:
             "MACRO-1",
             kind="gravel-vacuum",
             keeper_code="ANA",
-            scheduled_on="2026-08-10",
+            scheduled_on="2023-08-10",
         )
     work = habitat.schedule_work(
         store,
@@ -253,7 +253,7 @@ def test_work_kinds_and_completion_effects() -> None:
         "MACRO-1",
         kind="prune",
         keeper_code="ANA",
-        scheduled_on="2026-08-10",
+        scheduled_on="2023-08-10",
     )
     with pytest.raises(ConflictError) as exc:
         habitat.schedule_work(
@@ -262,19 +262,19 @@ def test_work_kinds_and_completion_effects() -> None:
             "MACRO-1",
             kind="repair",
             keeper_code="BEN",
-            scheduled_on="2026-08-10",
+            scheduled_on="2023-08-10",
         )
     assert exc.value.code == "work_clash"
     with pytest.raises(ValidationError):
         habitat.complete_work(
-            store, ACTOR, work["id"], keeper_code="ANA", on="2026-08-09"
+            store, ACTOR, work["id"], keeper_code="ANA", on="2023-08-09"
         )
     done = habitat.complete_work(
         store,
         ACTOR,
         work["id"],
         keeper_code="BEN",
-        on="2026-08-11",
+        on="2023-08-11",
         new_coverage_percent=22,
     )
     assert done["status"] == "done"
@@ -288,7 +288,7 @@ def test_work_kinds_and_completion_effects() -> None:
         "SAND-1",
         kind="gravel-vacuum",
         keeper_code="ANA",
-        scheduled_on="2026-08-12",
+        scheduled_on="2023-08-12",
     )
     with pytest.raises(ValidationError):
         habitat.complete_work(
@@ -296,7 +296,7 @@ def test_work_kinds_and_completion_effects() -> None:
             ACTOR,
             vacuum["id"],
             keeper_code="ANA",
-            on="2026-08-12",
+            on="2023-08-12",
             new_coverage_percent=10,
         )
     cancelled = habitat.cancel_work(
@@ -320,7 +320,7 @@ def test_disturbance_blocked_by_quarantine_breeding_treatment() -> None:
             "ROCK-1",
             kind="rescape",
             keeper_code="ANA",
-            scheduled_on="2026-08-10",
+            scheduled_on="2023-08-10",
         )
     assert exc.value.code == "disturbance_blocked"
     assert "quarantined" in exc.value.message
@@ -332,7 +332,7 @@ def test_disturbance_blocked_by_quarantine_breeding_treatment() -> None:
         "INSERT INTO breeding_groups (code, species_code, tank_code,"
         " group_specimen_code, status, started_on, created_at, updated_at)"
         " VALUES ('PAIR-1', 'CLOWN', 'REEF-1', 'CLOWNS-1', 'paired',"
-        " '2026-08-01', '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z')"
+        " '2023-08-01', '2023-08-01T00:00:00Z', '2023-08-01T00:00:00Z')"
     )
     with pytest.raises(ConflictError) as exc:
         habitat.schedule_work(
@@ -341,7 +341,7 @@ def test_disturbance_blocked_by_quarantine_breeding_treatment() -> None:
             "ROCK-1",
             kind="rescape",
             keeper_code="ANA",
-            scheduled_on="2026-08-10",
+            scheduled_on="2023-08-10",
         )
     assert "breeding" in exc.value.message
     store.conn.execute("DELETE FROM breeding_groups WHERE code = 'PAIR-1'")
@@ -351,32 +351,32 @@ def test_disturbance_blocked_by_quarantine_breeding_treatment() -> None:
         "ROCK-1",
         kind="rescape",
         keeper_code="ANA",
-        scheduled_on="2026-08-10",
+        scheduled_on="2023-08-10",
     )
     # A chemical treatment starting after scheduling blocks completion.
     store.conn.execute(
         "INSERT INTO medications (code, name, created_at, updated_at)"
         " VALUES ('COPPER', 'Copper treatment',"
-        " '2026-08-01T00:00:00Z', '2026-08-01T00:00:00Z')"
+        " '2023-08-01T00:00:00Z', '2023-08-01T00:00:00Z')"
     )
     store.conn.execute(
         "INSERT INTO treatment_courses (specimen_code, tank_code,"
         " medication_code, dose_basis, dose_rate, dose_amount,"
         " total_doses, status, starts_on, next_due_on, prescribed_by,"
         " created_at, updated_at) VALUES ('CLOWNS-1', 'REEF-1',"
-        " 'COPPER', 'per-litre', 0.1, 10, 5, 'active', '2026-08-09',"
-        " '2026-08-10', 'ANA', '2026-08-09T00:00:00Z',"
-        " '2026-08-09T00:00:00Z')"
+        " 'COPPER', 'per-litre', 0.1, 10, 5, 'active', '2023-08-09',"
+        " '2023-08-10', 'ANA', '2023-08-09T00:00:00Z',"
+        " '2023-08-09T00:00:00Z')"
     )
     with pytest.raises(ConflictError) as exc:
         habitat.complete_work(
-            store, ACTOR, work["id"], keeper_code="ANA", on="2026-08-10"
+            store, ACTOR, work["id"], keeper_code="ANA", on="2023-08-10"
         )
     assert "chemical treatment" in exc.value.message
     store.conn.execute("UPDATE treatment_courses SET status = 'completed'")
     assert (
         habitat.complete_work(
-            store, ACTOR, work["id"], keeper_code="ANA", on="2026-08-10"
+            store, ACTOR, work["id"], keeper_code="ANA", on="2023-08-10"
         )["status"]
         == "done"
     )
@@ -392,11 +392,11 @@ def test_removal_refused_with_open_work() -> None:
         "ROCK-1",
         kind="repair",
         keeper_code="ANA",
-        scheduled_on="2026-08-10",
+        scheduled_on="2023-08-10",
     )
     with pytest.raises(ConflictError) as exc:
         habitat.remove_feature(
-            store, ACTOR, "ROCK-1", keeper_code="ANA", reason="rebuild", on="2026-08-11"
+            store, ACTOR, "ROCK-1", keeper_code="ANA", reason="rebuild", on="2023-08-11"
         )
     assert exc.value.code == "open_work_exists"
     removal = habitat.schedule_work(
@@ -405,20 +405,20 @@ def test_removal_refused_with_open_work() -> None:
         "ROCK-1",
         kind="remove",
         keeper_code="ANA",
-        scheduled_on="2026-08-12",
+        scheduled_on="2023-08-12",
     )
     with pytest.raises(ConflictError) as exc:
         habitat.complete_work(
-            store, ACTOR, removal["id"], keeper_code="ANA", on="2026-08-12"
+            store, ACTOR, removal["id"], keeper_code="ANA", on="2023-08-12"
         )
     assert exc.value.code == "open_work_exists"
     habitat.cancel_work(store, ACTOR, repair["id"], reason="removing instead")
     done = habitat.complete_work(
-        store, ACTOR, removal["id"], keeper_code="BEN", on="2026-08-12"
+        store, ACTOR, removal["id"], keeper_code="BEN", on="2023-08-12"
     )
     assert done["feature_status"] == "removed"
     feature = habitat.get_feature(store, "ROCK-1")
-    assert feature["removed_on"] == "2026-08-12"
+    assert feature["removed_on"] == "2023-08-12"
     assert feature["next_inspection_on"] is None
     with pytest.raises(ConflictError):
         habitat.remove_feature(
@@ -427,7 +427,7 @@ def test_removal_refused_with_open_work() -> None:
     # A stale plan can be dropped without disturbance gates.
     plan(store, code="OLD-1", kind="hide-refuge", coverage=5)
     dropped = habitat.remove_feature(
-        store, ACTOR, "OLD-1", keeper_code="ANA", reason="superseded", on="2026-09-01"
+        store, ACTOR, "OLD-1", keeper_code="ANA", reason="superseded", on="2023-09-01"
     )
     assert dropped["status"] == "removed"
     assert ops.domain_violations(store) == []
@@ -438,17 +438,17 @@ def test_due_and_report() -> None:
     installed(store, coverage=40)
     installed(store, code="MACRO-1", kind="macroalgae-bed", coverage=25)
     plan(store, code="STALE-1", kind="hide-refuge", coverage=5)
-    inspect(store, code="MACRO-1", on="2026-08-20", algae_percent=70)
-    inspect(store, on="2026-08-20", stability_score=1.2)
+    inspect(store, code="MACRO-1", on="2023-08-20", algae_percent=70)
+    inspect(store, on="2023-08-20", stability_score=1.2)
     habitat.schedule_work(
         store,
         ACTOR,
         "MACRO-1",
         kind="prune",
         keeper_code="ANA",
-        scheduled_on="2026-08-25",
+        scheduled_on="2023-08-25",
     )
-    due = habitat.due_habitat(store, as_of="2026-10-15")
+    due = habitat.due_habitat(store, as_of="2023-10-15")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("ROCK-1", "inspection-overdue") in kinds
     assert ("ROCK-1", "feature-flagged") in kinds
@@ -456,7 +456,7 @@ def test_due_and_report() -> None:
     assert ("MACRO-1", "work-overdue") in kinds
     assert ("STALE-1", "planned-stale") in kinds
     assert due[0]["overdue"] is True
-    report = habitat.habitat_report(store, as_of="2026-10-15", days=90)
+    report = habitat.habitat_report(store, as_of="2023-10-15", days=90)
     assert report["features"] == 3
     assert report["active"] == 2
     assert report["planned"] == 1
@@ -543,7 +543,7 @@ def test_cli_habitat(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--condition-score",
             "4",
             "--on",
-            "2026-08-20",
+            "2023-08-20",
         )
         == 0
     )
@@ -551,7 +551,7 @@ def test_cli_habitat(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
     assert "prune" in out
     assert run("habitat", "list", "--tank", "REEF-1", "--flagged") == 0
     assert "ROCK-1" in capsys.readouterr().out
-    assert run("habitat", "show", "ROCK-1", "--as-of", "2026-08-21") == 0
+    assert run("habitat", "show", "ROCK-1", "--as-of", "2023-08-21") == 0
     assert run("habitat", "inspections", "--feature", "ROCK-1") == 0
     assert (
         run(
@@ -563,17 +563,17 @@ def test_cli_habitat(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--keeper",
             "ANA",
             "--on",
-            "2026-08-25",
+            "2023-08-25",
         )
         == 0
     )
     assert run("habitat", "work-list", "--status", "scheduled") == 0
     assert "repair" in capsys.readouterr().out
     assert (
-        run("habitat", "work-complete", "1", "--keeper", "ANA", "--on", "2026-08-25")
+        run("habitat", "work-complete", "1", "--keeper", "ANA", "--on", "2023-08-25")
         == 0
     )
-    assert run("habitat", "due", "--as-of", "2026-12-01") == 0
+    assert run("habitat", "due", "--as-of", "2023-12-01") == 0
     assert "inspection-overdue" in capsys.readouterr().out
     # JSON report shape.
     assert (
@@ -587,7 +587,7 @@ def test_cli_habitat(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
                 "habitat",
                 "report",
                 "--as-of",
-                "2026-09-01",
+                "2023-09-01",
             ]
         )
         == 0

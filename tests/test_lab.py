@@ -9,7 +9,7 @@ from reefly import keepers, lab, ops, specimens
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -23,7 +23,7 @@ def seeded():
         species_code="CLOWN",
         tank_code="REEF-1",
         quantity=4,
-        acquired_on="2026-01-10",
+        acquired_on="2023-01-10",
     )
     keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="keeper")
     keepers.create_keeper(store, ACTOR, code="BEN", name="Ben", role="vet-tech")
@@ -84,8 +84,8 @@ def order_with_sample(store, code="ORD-1", sample="SMP-1", analyte="GLU", **kw):
 
 
 def to_analysis(store, sample="SMP-1"):
-    lab.receive_sample(store, ACTOR, sample, keeper_code="BEN", on="2026-08-04")
-    return lab.start_analysis(store, ACTOR, sample, keeper_code="BEN", on="2026-08-04")
+    lab.receive_sample(store, ACTOR, sample, keeper_code="BEN", on="2023-08-04")
+    return lab.start_analysis(store, ACTOR, sample, keeper_code="BEN", on="2023-08-04")
 
 
 def test_analyte_and_range_rules() -> None:
@@ -196,7 +196,7 @@ def test_order_rules_and_priorities() -> None:
         priority="urgent",
         ordered_on=DAY,
     )
-    assert urgent["due_on"] == "2026-08-05"
+    assert urgent["due_on"] == "2023-08-05"
     with pytest.raises(ConflictError) as exc:
         lab.create_order(
             store,
@@ -212,7 +212,7 @@ def test_order_rules_and_priorities() -> None:
     with pytest.raises(NotFoundError):
         lab.get_order(store, "NOPE")
     assert len(lab.list_orders(store, status="open", as_of=DAY)) == 2
-    due = lab.due_lab(store, as_of="2026-08-04")
+    due = lab.due_lab(store, as_of="2023-08-04")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("ORD-STAT", "order-overdue") in kinds
     assert ("ORD-URG", "order-no-sample") in kinds
@@ -225,7 +225,7 @@ def test_custody_flow_and_critical_acknowledgement() -> None:
     with pytest.raises(ConflictError):
         lab.start_analysis(store, ACTOR, "SMP-1", keeper_code="BEN", on=DAY)
     with pytest.raises(ValidationError):
-        lab.receive_sample(store, ACTOR, "SMP-1", keeper_code="BEN", on="2026-08-02")
+        lab.receive_sample(store, ACTOR, "SMP-1", keeper_code="BEN", on="2023-08-02")
     to_analysis(store)
     with pytest.raises(ValidationError):
         lab.report_result(
@@ -234,15 +234,15 @@ def test_custody_flow_and_critical_acknowledgement() -> None:
             "SMP-1",
             value=0.8,
             reported_by="BEN",
-            reported_on="2026-08-03",
+            reported_on="2023-08-03",
         )
     result = lab.report_result(
-        store, ACTOR, "SMP-1", value=0.8, reported_by="BEN", reported_on="2026-08-05"
+        store, ACTOR, "SMP-1", value=0.8, reported_by="BEN", reported_on="2023-08-05"
     )
     assert result["flag"] == "critical-low" and result["critical"] is True
     assert result["reference_low"] == 2.0
-    order = lab.get_order(store, "ORD-1", as_of="2026-08-05")
-    assert order["status"] == "completed" and order["completed_on"] == "2026-08-05"
+    order = lab.get_order(store, "ORD-1", as_of="2023-08-05")
+    assert order["status"] == "completed" and order["completed_on"] == "2023-08-05"
     custody = lab.get_sample(store, "SMP-1")["custody"]
     assert [event["event"] for event in custody] == [
         "collected",
@@ -250,13 +250,13 @@ def test_custody_flow_and_critical_acknowledgement() -> None:
         "analysis-started",
         "reported",
     ]
-    due = lab.due_lab(store, as_of="2026-08-05")
+    due = lab.due_lab(store, as_of="2023-08-05")
     assert any(row["kind"] == "critical-unacknowledged" for row in due)
     with pytest.raises(ConflictError) as exc:
         lab.acknowledge_result(store, ACTOR, result["id"], keeper_code="BEN")
     assert exc.value.code == "acknowledger_is_reporter"
     acked = lab.acknowledge_result(
-        store, ACTOR, result["id"], keeper_code="ANA", on="2026-08-05"
+        store, ACTOR, result["id"], keeper_code="ANA", on="2023-08-05"
     )
     assert acked["acknowledged"] is True
     with pytest.raises(ConflictError):
@@ -280,7 +280,7 @@ def test_normal_result_and_no_range_flag() -> None:
     to_analysis(store, "SMP-1")
     to_analysis(store, "SMP-2")
     normal = lab.report_result(
-        store, ACTOR, "SMP-1", value=3.4, reported_by="BEN", reported_on="2026-08-05"
+        store, ACTOR, "SMP-1", value=3.4, reported_by="BEN", reported_on="2023-08-05"
     )
     assert normal["flag"] == "normal"
     with pytest.raises(ConflictError) as exc:
@@ -289,7 +289,7 @@ def test_normal_result_and_no_range_flag() -> None:
     # Order stays open while the cortisol sample is pending.
     assert lab.get_order(store, "ORD-1")["status"] == "open"
     no_range = lab.report_result(
-        store, ACTOR, "SMP-2", value=120, reported_by="BEN", reported_on="2026-08-06"
+        store, ACTOR, "SMP-2", value=120, reported_by="BEN", reported_on="2023-08-06"
     )
     assert no_range["flag"] == "no-range" and no_range["reference_low"] is None
     assert lab.get_order(store, "ORD-1")["status"] == "completed"
@@ -309,12 +309,12 @@ def test_rejection_and_recollection() -> None:
         "SMP-1",
         keeper_code="BEN",
         reason="haemolysed",
-        on="2026-08-04",
+        on="2023-08-04",
     )
     assert rejected["status"] == "rejected"
     # All samples rejected: the order waits for a recollection.
     assert lab.get_order(store, "ORD-1")["status"] == "open"
-    due = lab.due_lab(store, as_of="2026-08-04")
+    due = lab.due_lab(store, as_of="2023-08-04")
     assert any(row["kind"] == "recollect-needed" for row in due)
     with pytest.raises(ValidationError):
         lab.recollect_sample(
@@ -323,7 +323,7 @@ def test_rejection_and_recollection() -> None:
             "SMP-1",
             new_code="SMP-1B",
             collected_by="ANA",
-            collected_on="2026-08-03",
+            collected_on="2023-08-03",
         )
     recollected = lab.recollect_sample(
         store,
@@ -331,7 +331,7 @@ def test_rejection_and_recollection() -> None:
         "SMP-1",
         new_code="SMP-1B",
         collected_by="ANA",
-        collected_on="2026-08-05",
+        collected_on="2023-08-05",
     )
     assert recollected["recollect_of"] == "SMP-1"
     assert lab.get_sample(store, "SMP-1")["recollected_as"] == "SMP-1B"
@@ -344,10 +344,10 @@ def test_rejection_and_recollection() -> None:
         lab.recollect_sample(
             store, ACTOR, "SMP-1B", new_code="SMP-1D", collected_by="ANA"
         )
-    lab.receive_sample(store, ACTOR, "SMP-1B", keeper_code="BEN", on="2026-08-05")
-    lab.start_analysis(store, ACTOR, "SMP-1B", keeper_code="BEN", on="2026-08-05")
+    lab.receive_sample(store, ACTOR, "SMP-1B", keeper_code="BEN", on="2023-08-05")
+    lab.start_analysis(store, ACTOR, "SMP-1B", keeper_code="BEN", on="2023-08-05")
     lab.report_result(
-        store, ACTOR, "SMP-1B", value=4.0, reported_by="BEN", reported_on="2026-08-06"
+        store, ACTOR, "SMP-1B", value=4.0, reported_by="BEN", reported_on="2023-08-06"
     )
     assert lab.get_order(store, "ORD-1")["status"] == "completed"
     assert ops.domain_violations(store) == []
@@ -357,7 +357,7 @@ def test_cancel_order_rules() -> None:
     store = seeded()
     order_with_sample(store)
     cancelled = lab.cancel_order(
-        store, ACTOR, "ORD-1", reason="animal recovered", cancelled_on="2026-08-04"
+        store, ACTOR, "ORD-1", reason="animal recovered", cancelled_on="2023-08-04"
     )
     assert cancelled["status"] == "cancelled"
     assert lab.get_sample(store, "SMP-1")["status"] == "cancelled"
@@ -387,12 +387,12 @@ def test_retire_blocked_by_open_sample_and_due_kinds() -> None:
     with pytest.raises(ConflictError) as exc:
         lab.retire_analyte(store, ACTOR, "GLU", reason="assay withdrawn")
     assert exc.value.code == "samples_open"
-    due = lab.due_lab(store, as_of="2026-08-11")
+    due = lab.due_lab(store, as_of="2023-08-11")
     kinds = {row["kind"] for row in due}
     assert "custody-stale" in kinds and "order-overdue" in kinds
-    lab.receive_sample(store, ACTOR, "SMP-1", keeper_code="BEN", on="2026-08-10")
-    lab.start_analysis(store, ACTOR, "SMP-1", keeper_code="BEN", on="2026-08-10")
-    due = lab.due_lab(store, as_of="2026-08-20")
+    lab.receive_sample(store, ACTOR, "SMP-1", keeper_code="BEN", on="2023-08-10")
+    lab.start_analysis(store, ACTOR, "SMP-1", keeper_code="BEN", on="2023-08-10")
+    due = lab.due_lab(store, as_of="2023-08-20")
     assert any(row["kind"] == "analysis-overdue" for row in due)
 
 
@@ -401,9 +401,9 @@ def test_report_rollup() -> None:
     order_with_sample(store)
     to_analysis(store)
     lab.report_result(
-        store, ACTOR, "SMP-1", value=12.0, reported_by="BEN", reported_on="2026-08-06"
+        store, ACTOR, "SMP-1", value=12.0, reported_by="BEN", reported_on="2023-08-06"
     )
-    report = lab.lab_report(store, as_of="2026-08-31", days=90)
+    report = lab.lab_report(store, as_of="2023-08-31", days=90)
     assert report["orders"] == 1 and report["completed_orders"] == 1
     assert report["samples"] == 1 and report["reported_samples"] == 1
     assert report["avg_turnaround_days"] == 3.0

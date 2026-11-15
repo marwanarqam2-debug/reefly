@@ -9,7 +9,7 @@ from reefly import feeding, keepers, specimens, training
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -158,28 +158,28 @@ def test_quarantine_specimen_cannot_train():
 def test_progression_is_earned_over_consecutive_sessions():
     store = seeded()
     plan(store)
-    assert session(store, on="2026-08-03")["step_passed"] is False
+    assert session(store, on="2023-08-03")["step_passed"] is False
     # A below-criterion session breaks the streak.
-    session(store, on="2026-08-05", successes=5)
-    session(store, on="2026-08-07")
-    assert session(store, on="2026-08-09")["step_passed"] is False
-    passed = session(store, on="2026-08-11")
+    session(store, on="2023-08-05", successes=5)
+    session(store, on="2023-08-07")
+    assert session(store, on="2023-08-09")["step_passed"] is False
+    passed = session(store, on="2023-08-11")
     assert passed["step_passed"] is True
-    current = training.get_plan(store, "PLAN-1", as_of="2026-08-11")
+    current = training.get_plan(store, "PLAN-1", as_of="2023-08-11")
     assert current["current_step_title"] == "Hold"
     assert current["progress_percent"] == 50.0
-    assert current["next_due_on"] == "2026-08-13"
+    assert current["next_due_on"] == "2023-08-13"
     # Master the final step.
-    session(store, on="2026-08-13")
-    session(store, on="2026-08-15")
-    final = session(store, on="2026-08-17")
+    session(store, on="2023-08-13")
+    session(store, on="2023-08-15")
+    final = session(store, on="2023-08-17")
     assert final["mastered"] is True
     assert training.get_plan(store, "PLAN-1")["status"] == "mastered"
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-19")
+        session(store, on="2023-08-19")
     assert exc.value.code == "plan_not_active"
     # A mastered specimen may start the behaviour again.
-    assert plan(store, code="PLAN-2", started_on="2026-08-20")["status"] == "active"
+    assert plan(store, code="PLAN-2", started_on="2023-08-20")["status"] == "active"
 
 
 def test_reward_stock_and_outcome_rules():
@@ -191,7 +191,7 @@ def test_reward_stock_and_outcome_rules():
     with pytest.raises(ValidationError) as exc:
         session(
             store,
-            on="2026-08-04",
+            on="2023-08-04",
             outcome="refused",
             trials=0,
             successes=0,
@@ -203,7 +203,7 @@ def test_reward_stock_and_outcome_rules():
         store, ACTOR, code="SMALL", name="Small", kind="gel", stock_grams=10
     )
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-04", reward_feed_code="SMALL", reward_grams=50)
+        session(store, on="2023-08-04", reward_feed_code="SMALL", reward_grams=50)
     assert exc.value.code == "insufficient_feed"
     feeding.create_feed(
         store,
@@ -212,10 +212,10 @@ def test_reward_stock_and_outcome_rules():
         name="Old flakes",
         kind="flake",
         stock_grams=100,
-        expires_on="2026-08-01",
+        expires_on="2023-08-01",
     )
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-04", reward_feed_code="OLD", reward_grams=10)
+        session(store, on="2023-08-04", reward_feed_code="OLD", reward_grams=10)
     assert exc.value.code == "feed_expired"
     # Failed sessions rolled back: no stock moved, no rows added.
     assert feeding.get_feed(store, "PELLET")["stock_grams"] == 975
@@ -243,7 +243,7 @@ def test_daily_welfare_caps_and_clashes():
         session(store, start_time="12:00", duration_minutes=1)
     assert exc.value.code == "daily_session_cap"
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-04", duration_minutes=91)
+        session(store, on="2023-08-04", duration_minutes=91)
     assert exc.value.code == "invalid_number" or exc.value.code == "daily_minutes_cap"
 
 
@@ -269,9 +269,9 @@ def test_trainer_clash_across_specimens():
 def test_review_flag_and_decisions():
     store = seeded()
     plan(store)
-    for day in ("2026-08-03", "2026-08-05"):
+    for day in ("2023-08-03", "2023-08-05"):
         session(store, on=day, successes=4)
-    flagged = session(store, on="2026-08-07", successes=3)
+    flagged = session(store, on="2023-08-07", successes=3)
     assert flagged["needs_review"] is True
     current = training.get_plan(store, "PLAN-1")
     assert current["needs_review"] == 1
@@ -290,7 +290,7 @@ def test_review_flag_and_decisions():
         "PLAN-1",
         decision="continue",
         reason="smaller approximations",
-        on="2026-08-08",
+        on="2023-08-08",
     )
     assert reviewed["needs_review"] == 0
     with pytest.raises(ConflictError) as exc:
@@ -303,9 +303,9 @@ def test_review_flag_and_decisions():
 def test_regress_from_second_step():
     store = seeded()
     plan(store, sessions_to_advance=1)
-    session(store, on="2026-08-03")
+    session(store, on="2023-08-03")
     assert training.get_plan(store, "PLAN-1")["current_step"] == 2
-    for day in ("2026-08-05", "2026-08-07", "2026-08-09"):
+    for day in ("2023-08-05", "2023-08-07", "2023-08-09"):
         session(store, on=day, successes=2)
     reviewed = training.review_plan(
         store, ACTOR, "PLAN-1", decision="regress", reason="hold too long"
@@ -330,9 +330,9 @@ def test_pause_resume_end_and_assign():
     )
     assert assigned["trainer_code"] == "BEN"
     resumed = training.set_plan_status(
-        store, ACTOR, "PLAN-1", "active", on="2026-08-10"
+        store, ACTOR, "PLAN-1", "active", on="2023-08-10"
     )
-    assert resumed["next_due_on"] == "2026-08-10"
+    assert resumed["next_due_on"] == "2023-08-10"
     with pytest.raises(ValidationError) as exc:
         training.set_plan_status(store, ACTOR, "PLAN-1", "mastered")
     assert exc.value.code == "invalid_transition"
@@ -373,19 +373,19 @@ def test_due_and_report():
         steps=["Come"],
         session_interval_days=7,
     )
-    session(store, on="2026-08-03", reward_feed_code="PELLET", reward_grams=30)
+    session(store, on="2023-08-03", reward_feed_code="PELLET", reward_grams=30)
     session(
         store,
         code="PLAN-2",
-        on="2026-08-04",
+        on="2023-08-04",
         successes=6,
         trainer_code="ANA",
         start_time="11:00",
     )
-    due = training.due_plans(store, as_of="2026-08-06")
+    due = training.due_plans(store, as_of="2023-08-06")
     assert [p["code"] for p in due] == ["PLAN-1"]
     assert due[0]["overdue_days"] == 1
-    report = training.training_report(store, as_of="2026-08-06", days=7)
+    report = training.training_report(store, as_of="2023-08-06", days=7)
     assert report["plans_by_status"] == {"active": 2}
     assert report["specimens_in_training"] == 2
     assert report["sessions_in_window"] == 2
@@ -405,7 +405,7 @@ def test_session_validation():
     with pytest.raises(ValidationError):
         session(store, trials=0, successes=0)
     with pytest.raises(ValidationError) as exc:
-        session(store, on="2026-08-01")
+        session(store, on="2023-08-01")
     assert exc.value.code == "date_order"
     with pytest.raises(ValidationError):
         session(store, start_time="23:50", duration_minutes=20)
@@ -415,7 +415,7 @@ def test_session_validation():
     assert aborted["success_percent"] == 33.3
     refused = session(
         store,
-        on="2026-08-04",
+        on="2023-08-04",
         outcome="refused",
         trials=0,
         successes=0,
@@ -588,8 +588,8 @@ def test_training_cli(tmp_path, capsys):
     out = capsys.readouterr().out
     assert '"success_percent": 90.0' in out
     assert main(base + ["training", "plans", "--status", "active"]) == 0
-    assert main(base + ["training", "due", "--as-of", "2026-08-10"]) == 0
-    assert main(base + ["training", "report", "--as-of", "2026-08-10"]) == 0
+    assert main(base + ["training", "due", "--as-of", "2023-08-10"]) == 0
+    assert main(base + ["training", "report", "--as-of", "2023-08-10"]) == 0
     assert main(base + ["training", "show", "NOPE"]) == 1
 
 

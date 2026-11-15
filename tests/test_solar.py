@@ -20,7 +20,7 @@ def seed_array(store: Store, **overrides: object) -> dict:
         kind="electricity",
         tariff_cents_per_unit=30.0,
         emission_kg_per_unit=0.42,
-        installed_on="2025-01-01",
+        installed_on="2022-01-01",
     )
     kwargs: dict = {
         "code": "ROOF",
@@ -28,7 +28,7 @@ def seed_array(store: Store, **overrides: object) -> dict:
         "panel_count": 250,
         "panel_watt_peak": 400.0,
         "inverter_kw": 90.0,
-        "installed_on": "2026-01-01",
+        "installed_on": "2023-01-01",
         "install_cost": "120000.00",
         "export_tariff_cents_per_kwh": 8.0,
         "meter_code": "GRID",
@@ -50,7 +50,7 @@ def test_array_registration_and_inverter_sizing() -> None:
             name="Clipped",
             panel_count=250,
             inverter_kw=50.0,
-            installed_on="2026-01-01",
+            installed_on="2023-01-01",
         )
     assert exc.value.code == "inverter_undersized"
     with pytest.raises(ValidationError) as exc:
@@ -60,7 +60,7 @@ def test_array_registration_and_inverter_sizing() -> None:
             code="WATER",
             name="Water",
             kind="water",
-            installed_on="2025-01-01",
+            installed_on="2022-01-01",
         )
         solar.create_array(
             store,
@@ -70,7 +70,7 @@ def test_array_registration_and_inverter_sizing() -> None:
             panel_count=10,
             inverter_kw=5.0,
             meter_code="WATER",
-            installed_on="2026-01-01",
+            installed_on="2023-01-01",
         )
     assert exc.value.code == "meter_kind"
 
@@ -82,8 +82,8 @@ def test_orientation_and_expectation() -> None:
     store = make_store()
     seed_array(store)
     array = solar.get_array(store, "ROOF")
-    june = solar.expected_kwh(array, "2026-06-01", "2026-07-01")
-    december = solar.expected_kwh(array, "2026-12-01", "2027-01-01")
+    june = solar.expected_kwh(array, "2023-06-01", "2023-07-01")
+    december = solar.expected_kwh(array, "2023-12-01", "2024-01-01")
     # 100 kWp at optimal orientation: June 134 kWh/kWp, Dec 36.
     assert june == pytest.approx(13400.0, rel=0.01)
     assert december == pytest.approx(3600.0, rel=0.01)
@@ -100,7 +100,7 @@ def test_readings_judged_and_savings_frozen() -> None:
         store,
         ACTOR,
         "ROOF",
-        read_on="2026-06-01",
+        read_on="2023-06-01",
         cumulative_kwh=20000.0,
         cumulative_exported_kwh=4000.0,
     )
@@ -109,7 +109,7 @@ def test_readings_judged_and_savings_frozen() -> None:
         store,
         ACTOR,
         "ROOF",
-        read_on="2026-07-01",
+        read_on="2023-07-01",
         cumulative_kwh=20000.0 + 13400.0,
         cumulative_exported_kwh=4000.0 + 3400.0,
     )
@@ -122,7 +122,7 @@ def test_readings_judged_and_savings_frozen() -> None:
         store,
         ACTOR,
         "ROOF",
-        read_on="2026-08-01",
+        read_on="2023-08-01",
         cumulative_kwh=33400.0 + 4000.0,
         cumulative_exported_kwh=7400.0,
     )
@@ -133,7 +133,7 @@ def test_readings_judged_and_savings_frozen() -> None:
             store,
             ACTOR,
             "ROOF",
-            read_on="2026-09-01",
+            read_on="2023-09-01",
             cumulative_kwh=37000.0,
         )
     assert exc.value.code == "dial_fell"
@@ -142,7 +142,7 @@ def test_readings_judged_and_savings_frozen() -> None:
             store,
             ACTOR,
             "ROOF",
-            read_on="2026-09-01",
+            read_on="2023-09-01",
             cumulative_kwh=38000.0,
             cumulative_exported_kwh=9000.0,
         )
@@ -154,12 +154,12 @@ def test_faults_drive_status_and_close_with_evidence() -> None:
     store = make_store()
     seed_array(store)
     fault = solar.open_fault(
-        store, ACTOR, "ROOF", kind="inverter-trip", opened_on="2026-07-15"
+        store, ACTOR, "ROOF", kind="inverter-trip", opened_on="2023-07-15"
     )
     assert solar.get_array(store, "ROOF")["status"] == "faulty"
     with pytest.raises(ConflictError) as exc:
         solar.open_fault(
-            store, ACTOR, "ROOF", kind="inverter-trip", opened_on="2026-07-16"
+            store, ACTOR, "ROOF", kind="inverter-trip", opened_on="2023-07-16"
         )
     assert exc.value.code == "fault_already_open"
     resolved = solar.resolve_fault(
@@ -167,7 +167,7 @@ def test_faults_drive_status_and_close_with_evidence() -> None:
         ACTOR,
         int(fault["id"]),
         resolution="replaced DC isolator",
-        resolved_on="2026-07-20",
+        resolved_on="2023-07-20",
         cost="450.00",
     )
     assert resolved["downtime_days"] == 5
@@ -182,7 +182,7 @@ def test_due_and_report() -> None:
         store,
         ACTOR,
         "ROOF",
-        read_on="2026-06-01",
+        read_on="2023-06-01",
         cumulative_kwh=20000.0,
         cumulative_exported_kwh=4000.0,
     )
@@ -190,17 +190,17 @@ def test_due_and_report() -> None:
         store,
         ACTOR,
         "ROOF",
-        read_on="2026-07-01",
+        read_on="2023-07-01",
         cumulative_kwh=33400.0,
         cumulative_exported_kwh=7400.0,
     )
-    due = solar.solar_due(store, as_of="2026-09-01")
+    due = solar.solar_due(store, as_of="2023-09-01")
     assert [a["code"] for a in due["readings_overdue"]] == ["ROOF"]
     assert [a["code"] for a in due["cleaning_overdue"]] == ["ROOF"]
-    solar.record_cleaning(store, ACTOR, "ROOF", cleaned_on="2026-09-02", cost="600.00")
-    due = solar.solar_due(store, as_of="2026-09-03")
+    solar.record_cleaning(store, ACTOR, "ROOF", cleaned_on="2023-09-02", cost="600.00")
+    due = solar.solar_due(store, as_of="2023-09-03")
     assert due["cleaning_overdue"] == []
-    report = solar.solar_report(store, as_of="2026-09-03")
+    report = solar.solar_report(store, as_of="2023-09-03")
     assert report["total_capacity_kwp"] == 100.0
     assert report["generation_kwh"] == 33400.0
     assert report["self_consumption_percent"] == pytest.approx(77.8, abs=0.1)

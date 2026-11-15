@@ -9,7 +9,7 @@ from reefly import census, keepers, ops, specimens
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -208,7 +208,7 @@ def test_count_recount_and_attempt_history():
             "CEN-1",
             specimen_code="GOBY-1",
             counted_quantity=3,
-            counted_on="2026-08-01",
+            counted_on="2023-08-01",
         )
 
 
@@ -573,13 +573,13 @@ def test_variances_due_and_report():
     open_session(store)
     count_all(store, gobies=1)
     census.submit_session(store, ACTOR, "CEN-1", submitted_on=DAY)
-    variances = census.list_variances(store, as_of="2026-08-10")
+    variances = census.list_variances(store, as_of="2023-08-10")
     assert len(variances) == 1
     assert variances[0]["variance"] == -2
     assert variances[0]["age_days"] == 7
     assert census.list_variances(store, threatened_only=True) == []
 
-    report = census.census_report(store, as_of="2026-08-10", days=30)
+    report = census.census_report(store, as_of="2023-08-10", days=30)
     assert report["sessions"] == 1
     assert report["by_status"] == {"submitted": 1}
     assert report["accuracy_percent"] == 50.0
@@ -595,20 +595,20 @@ def test_variances_due_and_report():
         resolution="theft-suspected",
         resolved_by="BEN",
         note="two missing, lock damaged",
-        resolved_on="2026-08-10",
+        resolved_on="2023-08-10",
     )
     census.reconcile_session(
         store,
         ACTOR,
         "CEN-1",
         verifier_code="EVE",
-        reconciled_on="2026-08-10",
+        reconciled_on="2023-08-10",
     )
-    due = census.due_census(store, as_of="2026-08-20")
+    due = census.due_census(store, as_of="2023-08-20")
     assert [row["tank_code"] for row in due] == ["REEF-2"]
-    due = census.due_census(store, as_of="2026-12-01")
+    due = census.due_census(store, as_of="2023-12-01")
     assert {row["tank_code"] for row in due} == {"REEF-1", "REEF-2"}
-    report = census.census_report(store, as_of="2026-08-20", days=30)
+    report = census.census_report(store, as_of="2023-08-20", days=30)
     assert report["resolutions"] == {"theft-suspected": 1}
     assert report["adjustments_applied"] == 1
 

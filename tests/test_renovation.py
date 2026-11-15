@@ -8,7 +8,7 @@ from helpers import ACTOR, make_store, seed_species, seed_tank
 from reefly import cli, keepers, renovation, specimens, tanks, water
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-START = "2026-08-01"
+START = "2023-08-01"
 
 
 def seeded():
@@ -43,7 +43,7 @@ def seeded():
         kind="retheme",
         budget="50000.00",
         planned_start_on=START,
-        planned_end_on="2026-10-01",
+        planned_end_on="2023-10-01",
     )
     return store
 
@@ -60,7 +60,7 @@ def planned(store):
         owner_keeper_code="BEN",
         budget="2000.00",
         planned_start_on=START,
-        planned_due_on="2026-08-05",
+        planned_due_on="2023-08-05",
     )
     renovation.add_phase(
         store,
@@ -71,8 +71,8 @@ def planned(store):
         kind="works",
         depends_on_seq=1,
         budget="20000.00",
-        planned_start_on="2026-08-06",
-        planned_due_on="2026-08-20",
+        planned_start_on="2023-08-06",
+        planned_due_on="2023-08-20",
     )
     renovation.add_phase(
         store,
@@ -82,7 +82,7 @@ def planned(store):
         title="Cycle and prove water",
         kind="recommissioning",
         depends_on_seq=2,
-        planned_due_on="2026-09-15",
+        planned_due_on="2023-09-15",
     )
     renovation.add_phase(
         store,
@@ -92,7 +92,7 @@ def planned(store):
         title="Return animals",
         kind="restocking",
         depends_on_seq=3,
-        planned_due_on="2026-09-20",
+        planned_due_on="2023-09-20",
     )
     m1 = renovation.plan_decant(store, ACTOR, "REN-1", "CLOWN-1", "HOLD-1")
     m2 = renovation.plan_decant(store, ACTOR, "REN-1", "CLOWN-2", "HOLD-1")
@@ -104,28 +104,28 @@ def decanted(store):
     renovation.start_decanting(store, ACTOR, "REN-1", on=START)
     phase1 = renovation.list_phases(store, "REN-1")[0]
     renovation.start_phase(store, ACTOR, phase1["id"], on=START)
-    renovation.execute_decant(store, ACTOR, m1["id"], on="2026-08-02")
-    renovation.execute_decant(store, ACTOR, m2["id"], on="2026-08-02")
-    renovation.complete_phase(store, ACTOR, phase1["id"], on="2026-08-03")
+    renovation.execute_decant(store, ACTOR, m1["id"], on="2023-08-02")
+    renovation.execute_decant(store, ACTOR, m2["id"], on="2023-08-02")
+    renovation.complete_phase(store, ACTOR, phase1["id"], on="2023-08-03")
     return m1, m2
 
 
 def in_works(store):
     moves = decanted(store)
-    renovation.start_works(store, ACTOR, "REN-1", on="2026-08-06")
+    renovation.start_works(store, ACTOR, "REN-1", on="2023-08-06")
     return moves
 
 
 def recommissioning(store):
     moves = in_works(store)
     phase2 = renovation.list_phases(store, "REN-1")[1]
-    renovation.start_phase(store, ACTOR, phase2["id"], on="2026-08-06")
-    renovation.complete_phase(store, ACTOR, phase2["id"], on="2026-08-20")
-    renovation.start_recommissioning(store, ACTOR, "REN-1", on="2026-08-21")
+    renovation.start_phase(store, ACTOR, phase2["id"], on="2023-08-06")
+    renovation.complete_phase(store, ACTOR, phase2["id"], on="2023-08-20")
+    renovation.start_recommissioning(store, ACTOR, "REN-1", on="2023-08-21")
     return moves
 
 
-def good_test(store, on="2026-08-25", **overrides):
+def good_test(store, on="2023-08-25", **overrides):
     readings = {
         "temperature": 25.0,
         "ph": 8.1,
@@ -142,9 +142,9 @@ def good_test(store, on="2026-08-25", **overrides):
 def restocking(store):
     moves = recommissioning(store)
     good_test(store)
-    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2026-08-26")
+    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2023-08-26")
     assert check["outcome"] == "pass", check["failures"]
-    renovation.start_restocking(store, ACTOR, "REN-1", on="2026-08-27")
+    renovation.start_restocking(store, ACTOR, "REN-1", on="2023-08-27")
     return moves
 
 
@@ -180,8 +180,8 @@ def test_project_creation_rules():
             code="REN-3",
             tank_code="HOLD-1",
             title="Backwards",
-            planned_start_on="2026-08-10",
-            planned_end_on="2026-08-01",
+            planned_start_on="2023-08-10",
+            planned_end_on="2023-08-01",
         )
     with pytest.raises(NotFoundError):
         renovation.get_project(store, "NOPE-1")
@@ -230,8 +230,8 @@ def test_phase_rules_and_dependencies():
             "REN-1",
             seq=5,
             title="Backwards",
-            planned_start_on="2026-09-10",
-            planned_due_on="2026-09-01",
+            planned_start_on="2023-09-10",
+            planned_due_on="2023-09-01",
         )
     phases = renovation.list_phases(store, "REN-1")
     assert phases[1]["depends_on"]["seq"] == 1
@@ -247,7 +247,7 @@ def test_phase_rules_and_dependencies():
         renovation.skip_phase(store, ACTOR, phases[0]["id"], reason="")
     with pytest.raises(NotFoundError):
         renovation.get_phase(store, 9999)
-    overdue = renovation.overdue_phases(store, as_of="2026-08-10")
+    overdue = renovation.overdue_phases(store, as_of="2023-08-10")
     assert [p["seq"] for p in overdue] == [1]
     assert overdue[0]["days_overdue"] == 5
 
@@ -285,13 +285,13 @@ def test_works_refused_until_tank_empty():
     m1, m2 = planned(store)
     renovation.start_decanting(store, ACTOR, "REN-1", on=START)
     with pytest.raises(ConflictError, match="animals remain"):
-        renovation.start_works(store, ACTOR, "REN-1", on="2026-08-04")
-    renovation.execute_decant(store, ACTOR, m1["id"], on="2026-08-02")
+        renovation.start_works(store, ACTOR, "REN-1", on="2023-08-04")
+    renovation.execute_decant(store, ACTOR, m1["id"], on="2023-08-02")
     assert specimens.get_specimen(store, "CLOWN-1")["tank_code"] == "HOLD-1"
     with pytest.raises(ConflictError, match="animals remain"):
-        renovation.start_works(store, ACTOR, "REN-1", on="2026-08-04")
-    renovation.execute_decant(store, ACTOR, m2["id"], on="2026-08-03")
-    project = renovation.start_works(store, ACTOR, "REN-1", on="2026-08-06")
+        renovation.start_works(store, ACTOR, "REN-1", on="2023-08-04")
+    renovation.execute_decant(store, ACTOR, m2["id"], on="2023-08-03")
+    project = renovation.start_works(store, ACTOR, "REN-1", on="2023-08-06")
     assert project["status"] == "works"
     assert tanks.get_tank(store, "REEF-1")["status"] == "maintenance"
     # The decant plan is closed once works begin.
@@ -299,7 +299,7 @@ def test_works_refused_until_tank_empty():
         renovation.plan_decant(store, ACTOR, "REN-1", "CLOWN-1", "HOLD-2")
     # Moves cannot be re-executed.
     with pytest.raises(ConflictError):
-        renovation.execute_decant(store, ACTOR, m1["id"], on="2026-08-07")
+        renovation.execute_decant(store, ACTOR, m1["id"], on="2023-08-07")
     transfers = store.all("SELECT * FROM transfers WHERE specimen_code = 'CLOWN-1'")
     assert len(transfers) == 1
     assert "decant for renovation REN-1" in transfers[0]["reason"]
@@ -318,7 +318,7 @@ def test_costs_commitments_and_overrun_override():
         amount="18000.00",
         category="contractor",
         phase_id=phase2["id"],
-        incurred_on="2026-08-01",
+        incurred_on="2023-08-01",
         supplier="ReefWorks",
     )
     with pytest.raises(ConflictError, match="commitments would reach"):
@@ -340,7 +340,7 @@ def test_costs_commitments_and_overrun_override():
         category="contractor",
         phase_id=phase2["id"],
         commitment_id=commitment["id"],
-        incurred_on="2026-08-15",
+        incurred_on="2023-08-15",
     )
     with pytest.raises(ConflictError, match="spending against commitment"):
         renovation.record_cost(
@@ -407,32 +407,32 @@ def test_recommissioning_gate_failures_then_pass():
     store = seeded()
     recommissioning(store)
     # No test since recommissioning began.
-    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2026-08-22")
+    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2023-08-22")
     assert check["outcome"] == "fail"
     assert "no water test" in check["failures"]
     with pytest.raises(ConflictError, match="passing recommissioning"):
-        renovation.start_restocking(store, ACTOR, "REN-1", on="2026-08-22")
+        renovation.start_restocking(store, ACTOR, "REN-1", on="2023-08-22")
     # Dirty water: ammonia and a temperature the clowns cannot take.
-    good_test(store, on="2026-08-23", ammonia=0.2, temperature=28.0)
-    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2026-08-23")
+    good_test(store, on="2023-08-23", ammonia=0.2, temperature=28.0)
+    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2023-08-23")
     assert check["outcome"] == "fail"
     assert "ammonia" in check["failures"]
     assert "CLOWN" in check["failures"]
     # Missing measurements fail too.
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-08-24", temperature=25.0)
-    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2026-08-24")
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-08-24", temperature=25.0)
+    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2023-08-24")
     assert check["outcome"] == "fail"
     assert "not measured" in check["failures"]
     # Clean, complete, in-range water passes. The earlier critical
     # ammonia alert must be resolved by the clean test first.
-    good_test(store, on="2026-08-25")
-    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2026-08-26")
+    good_test(store, on="2023-08-25")
+    check = renovation.run_recommissioning_check(store, ACTOR, "REN-1", on="2023-08-26")
     assert check["outcome"] == "pass", check["failures"]
     assert len(renovation.list_checks(store, "REN-1")) == 4
     # But a pass goes stale after a week.
     with pytest.raises(ConflictError, match="re-check"):
-        renovation.start_restocking(store, ACTOR, "REN-1", on="2026-09-05")
-    project = renovation.start_restocking(store, ACTOR, "REN-1", on="2026-08-27")
+        renovation.start_restocking(store, ACTOR, "REN-1", on="2023-09-05")
+    project = renovation.start_restocking(store, ACTOR, "REN-1", on="2023-08-27")
     assert project["status"] == "restocking"
     assert tanks.get_tank(store, "REEF-1")["status"] == "active"
 
@@ -444,24 +444,24 @@ def test_full_lifecycle_and_completion():
     phase4 = renovation.list_phases(store, "REN-1")[3]
     # Completion refuses while animals are still in holding.
     with pytest.raises(ConflictError, match="unreturned specimens"):
-        renovation.complete_project(store, ACTOR, "REN-1", on="2026-08-28")
-    renovation.return_decant(store, ACTOR, m1["id"], on="2026-08-28")
-    renovation.return_decant(store, ACTOR, m2["id"], on="2026-08-28")
+        renovation.complete_project(store, ACTOR, "REN-1", on="2023-08-28")
+    renovation.return_decant(store, ACTOR, m1["id"], on="2023-08-28")
+    renovation.return_decant(store, ACTOR, m2["id"], on="2023-08-28")
     assert specimens.get_specimen(store, "CLOWN-1")["tank_code"] == "REEF-1"
     renovation.skip_phase(
         store,
         ACTOR,
         phase3["id"],
         reason="water proven by the recommissioning check",
-        on="2026-08-28",
+        on="2023-08-28",
     )
-    renovation.start_phase(store, ACTOR, phase4["id"], on="2026-08-28")
-    renovation.complete_phase(store, ACTOR, phase4["id"], on="2026-08-29")
-    project = renovation.complete_project(store, ACTOR, "REN-1", on="2026-08-29")
+    renovation.start_phase(store, ACTOR, phase4["id"], on="2023-08-28")
+    renovation.complete_phase(store, ACTOR, phase4["id"], on="2023-08-29")
+    project = renovation.complete_project(store, ACTOR, "REN-1", on="2023-08-29")
     assert project["status"] == "complete"
     assert project["decant_returned"] == 2
-    assert project["completed_on"] == "2026-08-29"
-    report = renovation.renovation_report(store, as_of="2026-08-30")
+    assert project["completed_on"] == "2023-08-29"
+    report = renovation.renovation_report(store, as_of="2023-08-30")
     assert report["completed_projects"] == 1
     assert report["live_projects"] == []
     # A completed tank can host a new project.
@@ -471,19 +471,19 @@ def test_full_lifecycle_and_completion():
         code="REN-9",
         tank_code="REEF-1",
         title="Next time",
-        planned_start_on="2027-01-01",
+        planned_start_on="2024-01-01",
     )
 
 
 def test_completion_waiver_and_cancellation():
     store = seeded()
     m1, m2 = restocking(store)
-    renovation.return_decant(store, ACTOR, m1["id"], on="2026-08-28")
+    renovation.return_decant(store, ACTOR, m1["id"], on="2023-08-28")
     project = renovation.complete_project(
         store,
         ACTOR,
         "REN-1",
-        on="2026-08-30",
+        on="2023-08-30",
         waiver_reason="CLOWN-2 stays in holding as a breeding pair",
     )
     assert project["status"] == "complete"
@@ -498,13 +498,13 @@ def test_completion_waiver_and_cancellation():
     store = seeded()
     m1, m2 = decanted(store)
     result = renovation.cancel_project(
-        store, ACTOR, "REN-1", reason="funding withdrawn", on="2026-08-10"
+        store, ACTOR, "REN-1", reason="funding withdrawn", on="2023-08-10"
     )
     assert result["status"] == "cancelled"
     assert result["still_in_holding"] == 2
     with pytest.raises(ConflictError, match="cannot"):
         renovation.cancel_project(store, ACTOR, "REN-1", reason="again")
-    report = renovation.renovation_report(store, as_of="2026-08-11")
+    report = renovation.renovation_report(store, as_of="2023-08-11")
     assert report["cancelled_projects"] == 1
 
 
@@ -515,14 +515,14 @@ def test_waive_decant_rules_and_report():
     with pytest.raises(ConflictError, match="still in"):
         renovation.waive_decant(store, ACTOR, m1["id"], reason="keep it")
     renovation.start_decanting(store, ACTOR, "REN-1", on=START)
-    renovation.execute_decant(store, ACTOR, m1["id"], on="2026-08-02")
+    renovation.execute_decant(store, ACTOR, m1["id"], on="2023-08-02")
     waived = renovation.waive_decant(
         store, ACTOR, m1["id"], reason="permanent new home in HOLD-1"
     )
     assert waived["status"] == "waived"
-    renovation.execute_decant(store, ACTOR, m2["id"], on="2026-08-02")
-    renovation.start_works(store, ACTOR, "REN-1", on="2026-08-06")
-    report = renovation.renovation_report(store, as_of="2026-08-25")
+    renovation.execute_decant(store, ACTOR, m2["id"], on="2023-08-02")
+    renovation.start_works(store, ACTOR, "REN-1", on="2023-08-06")
+    report = renovation.renovation_report(store, as_of="2023-08-25")
     assert report["projects_by_status"] == {"works": 1}
     assert report["animals_in_holding"] == 1
     assert report["total_budget_cents"] == 5_000_000
@@ -543,17 +543,17 @@ def test_stage_transition_guards():
     # Works phases still open block recommissioning.
     in_works(store)
     with pytest.raises(ConflictError, match="works phases still open"):
-        renovation.start_recommissioning(store, ACTOR, "REN-1", on="2026-08-10")
+        renovation.start_recommissioning(store, ACTOR, "REN-1", on="2023-08-10")
     phase2 = renovation.list_phases(store, "REN-1")[1]
-    renovation.start_phase(store, ACTOR, phase2["id"], on="2026-08-06")
+    renovation.start_phase(store, ACTOR, phase2["id"], on="2023-08-06")
     renovation.skip_phase(
         store,
         ACTOR,
         phase2["id"],
         reason="rockwork kept as-is",
-        on="2026-08-07",
+        on="2023-08-07",
     )
-    project = renovation.start_recommissioning(store, ACTOR, "REN-1", on="2026-08-08")
+    project = renovation.start_recommissioning(store, ACTOR, "REN-1", on="2023-08-08")
     assert project["status"] == "recommissioning"
 
 
@@ -632,7 +632,7 @@ def test_cli_renovation_round_trip(tmp_path, capsys):
         "--planned-start-on",
         START,
         "--planned-end-on",
-        "2026-09-01",
+        "2023-09-01",
     )
     assert "REN-1" in out
     run(
@@ -646,15 +646,15 @@ def test_cli_renovation_round_trip(tmp_path, capsys):
         "--kind",
         "decant",
         "--planned-due-on",
-        "2026-08-05",
+        "2023-08-05",
     )
     run("renovation", "decant-plan", "REN-1", "CLOWN-1", "--holding-tank", "HOLD-1")
     assert "complete" in run("renovation", "decant-coverage", "REN-1")
     run("renovation", "start-decanting", "REN-1", "--on", START)
     run("renovation", "phase-start", "1", "--on", START)
-    run("renovation", "decant-move", "1", "--on", "2026-08-02")
-    run("renovation", "phase-done", "1", "--on", "2026-08-02")
-    run("renovation", "start-works", "REN-1", "--on", "2026-08-03")
+    run("renovation", "decant-move", "1", "--on", "2023-08-02")
+    run("renovation", "phase-done", "1", "--on", "2023-08-02")
+    run("renovation", "start-works", "REN-1", "--on", "2023-08-03")
     run(
         "renovation",
         "cost",
@@ -669,7 +669,7 @@ def test_cli_renovation_round_trip(tmp_path, capsys):
         "materials",
     )
     assert "Paint" in run("renovation", "costs", "REN-1")
-    run("renovation", "start-recommissioning", "REN-1", "--on", "2026-08-10")
+    run("renovation", "start-recommissioning", "REN-1", "--on", "2023-08-10")
     run(
         "water",
         "record",

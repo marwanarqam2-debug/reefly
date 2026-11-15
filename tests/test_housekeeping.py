@@ -26,7 +26,7 @@ def seed_zones(store: Store) -> None:
         area_m2=800,
         routine_interval_hours=24,
         deep_interval_days=30,
-        created_on="2026-01-01",
+        created_on="2023-01-01",
     )
     housekeeping.create_zone(
         store,
@@ -37,7 +37,7 @@ def seed_zones(store: Store) -> None:
         area_m2=60,
         routine_interval_hours=2,
         deep_interval_days=7,
-        created_on="2026-01-01",
+        created_on="2023-01-01",
     )
 
 
@@ -51,7 +51,7 @@ def test_gallery_zone_needs_exhibit() -> None:
             code="GAL",
             name="Gallery",
             kind="gallery",
-            created_on="2026-01-01",
+            created_on="2023-01-01",
         )
     assert exc.value.code == "exhibit_required"
 
@@ -63,16 +63,16 @@ def test_zone_clocks_and_due() -> None:
         store,
         ACTOR,
         "REEF-GAL",
-        cleaned_on="2026-01-02",
+        cleaned_on="2023-01-02",
         cleaned_at="07:00",
         keeper_code="ANA",
         duration_minutes=90,
         consumables_cost="12.50",
     )
-    zone = housekeeping.get_zone(store, "REEF-GAL", as_of="2026-01-02")
+    zone = housekeeping.get_zone(store, "REEF-GAL", as_of="2023-01-02")
     assert zone["routine_due"] is False
-    assert zone["deep_due_on"] == "2026-01-31"
-    due = housekeeping.housekeeping_due(store, as_of="2026-01-05")
+    assert zone["deep_due_on"] == "2023-01-31"
+    due = housekeeping.housekeeping_due(store, as_of="2023-01-05")
     overdue = {z["code"] for z in due["routine_overdue"]}
     assert overdue == {"REEF-GAL", "WC-MAIN"}
     # A spill clean does not reset the routine clock.
@@ -81,12 +81,12 @@ def test_zone_clocks_and_due() -> None:
         ACTOR,
         "REEF-GAL",
         kind="spill",
-        cleaned_on="2026-01-05",
+        cleaned_on="2023-01-05",
         cleaned_at="10:00",
         keeper_code="ANA",
     )
-    zone = housekeeping.get_zone(store, "REEF-GAL", as_of="2026-01-05")
-    assert zone["last_routine_clean_on"] == "2026-01-02"
+    zone = housekeeping.get_zone(store, "REEF-GAL", as_of="2023-01-05")
+    assert zone["last_routine_clean_on"] == "2023-01-02"
     assert zone["routine_due"] is True
 
 
@@ -99,7 +99,7 @@ def test_deep_clean_not_around_visitors() -> None:
             ACTOR,
             "REEF-GAL",
             kind="deep",
-            cleaned_on="2026-01-10",
+            cleaned_on="2023-01-10",
             cleaned_at="11:00",
             contractor="CleanCo",
         )
@@ -109,15 +109,15 @@ def test_deep_clean_not_around_visitors() -> None:
         ACTOR,
         "REEF-GAL",
         kind="deep",
-        cleaned_on="2026-01-10",
+        cleaned_on="2023-01-10",
         cleaned_at="06:00",
         contractor="CleanCo",
         duration_minutes=240,
         consumables_cost="180.00",
     )
     assert early["kind"] == "deep"
-    zone = housekeeping.get_zone(store, "REEF-GAL", as_of="2026-01-10")
-    assert zone["deep_due_on"] == "2026-02-09"
+    zone = housekeeping.get_zone(store, "REEF-GAL", as_of="2023-01-10")
+    assert zone["deep_due_on"] == "2023-02-09"
 
 
 def test_failed_inspection_opens_action_closed_by_evidence() -> None:
@@ -127,7 +127,7 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
         store,
         ACTOR,
         "WC-MAIN",
-        cleaned_on="2026-01-03",
+        cleaned_on="2023-01-03",
         cleaned_at="08:00",
         keeper_code="ANA",
     )
@@ -137,7 +137,7 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
         "WC-MAIN",
         score=62,
         inspector="Mia Manager",
-        inspected_on="2026-01-04",
+        inspected_on="2023-01-04",
         findings="mirrors streaked, bins full",
     )
     assert inspection["passed"] == 0
@@ -148,7 +148,7 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
             ACTOR,
             action_id,
             cleaning_id=int(before["id"]),
-            completed_on="2026-01-04",
+            completed_on="2023-01-04",
         )
     assert exc.value.code == "evidence_predates"
     spill = housekeeping.record_cleaning(
@@ -156,7 +156,7 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
         ACTOR,
         "WC-MAIN",
         kind="spill",
-        cleaned_on="2026-01-04",
+        cleaned_on="2023-01-04",
         cleaned_at="12:00",
         keeper_code="ANA",
     )
@@ -166,14 +166,14 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
             ACTOR,
             action_id,
             cleaning_id=int(spill["id"]),
-            completed_on="2026-01-04",
+            completed_on="2023-01-04",
         )
     assert exc.value.code == "wrong_clean_kind"
     reclean = housekeeping.record_cleaning(
         store,
         ACTOR,
         "WC-MAIN",
-        cleaned_on="2026-01-04",
+        cleaned_on="2023-01-04",
         cleaned_at="15:00",
         keeper_code="ANA",
     )
@@ -182,7 +182,7 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
         ACTOR,
         action_id,
         cleaning_id=int(reclean["id"]),
-        completed_on="2026-01-04",
+        completed_on="2023-01-04",
     )
     assert action["status"] == "completed"
     again = housekeeping.record_inspection(
@@ -191,7 +191,7 @@ def test_failed_inspection_opens_action_closed_by_evidence() -> None:
         "WC-MAIN",
         score=91,
         inspector="Mia Manager",
-        inspected_on="2026-01-05",
+        inspected_on="2023-01-05",
     )
     assert again["passed"] == 1
     assert again["action_id"] is None
@@ -206,7 +206,7 @@ def test_spill_response_targets() -> None:
         ACTOR,
         "REEF-GAL",
         kind="broken-glass",
-        reported_on="2026-01-06",
+        reported_on="2023-01-06",
         reported_at="11:00",
         description="dropped bottle by the tunnel",
     )
@@ -216,7 +216,7 @@ def test_spill_response_targets() -> None:
         ACTOR,
         "REEF-GAL",
         kind="spill",
-        cleaned_on="2026-01-06",
+        cleaned_on="2023-01-06",
         cleaned_at="11:45",
         keeper_code="ANA",
     )
@@ -230,7 +230,7 @@ def test_spill_response_targets() -> None:
         ACTOR,
         "WC-MAIN",
         kind="biohazard",
-        reported_on="2026-01-06",
+        reported_on="2023-01-06",
         reported_at="12:00",
     )
     wrong = housekeeping.record_cleaning(
@@ -238,7 +238,7 @@ def test_spill_response_targets() -> None:
         ACTOR,
         "WC-MAIN",
         kind="spill",
-        cleaned_on="2026-01-06",
+        cleaned_on="2023-01-06",
         cleaned_at="12:20",
         keeper_code="ANA",
     )
@@ -252,7 +252,7 @@ def test_spill_response_targets() -> None:
         ACTOR,
         "WC-MAIN",
         kind="biohazard",
-        cleaned_on="2026-01-06",
+        cleaned_on="2023-01-06",
         cleaned_at="12:40",
         keeper_code="ANA",
     )
@@ -268,7 +268,7 @@ def test_cleaner_must_be_named_and_active() -> None:
     store = make_store()
     seed_zones(store)
     with pytest.raises(ValidationError) as exc:
-        housekeeping.record_cleaning(store, ACTOR, "REEF-GAL", cleaned_on="2026-01-02")
+        housekeeping.record_cleaning(store, ACTOR, "REEF-GAL", cleaned_on="2023-01-02")
     assert exc.value.code == "cleaner_required"
     keepers.set_keeper_status(store, ACTOR, "ANA", "on-leave")
     with pytest.raises(ConflictError) as exc:
@@ -276,7 +276,7 @@ def test_cleaner_must_be_named_and_active() -> None:
             store,
             ACTOR,
             "REEF-GAL",
-            cleaned_on="2026-01-02",
+            cleaned_on="2023-01-02",
             keeper_code="ANA",
         )
     assert exc.value.code == "keeper_not_active"
@@ -289,7 +289,7 @@ def test_report_aggregates() -> None:
         store,
         ACTOR,
         "REEF-GAL",
-        cleaned_on="2026-01-02",
+        cleaned_on="2023-01-02",
         cleaned_at="07:00",
         keeper_code="ANA",
         duration_minutes=120,
@@ -301,7 +301,7 @@ def test_report_aggregates() -> None:
         "REEF-GAL",
         score=90,
         inspector="Mia",
-        inspected_on="2026-01-03",
+        inspected_on="2023-01-03",
     )
     housekeeping.record_inspection(
         store,
@@ -309,9 +309,9 @@ def test_report_aggregates() -> None:
         "WC-MAIN",
         score=70,
         inspector="Mia",
-        inspected_on="2026-01-03",
+        inspected_on="2023-01-03",
     )
-    report = housekeeping.housekeeping_report(store, as_of="2026-01-10")
+    report = housekeeping.housekeeping_report(store, as_of="2023-01-10")
     assert report["zones"] == 2
     assert report["cleaning_hours"] == 2.0
     assert report["inspection_pass_percent"] == 50.0

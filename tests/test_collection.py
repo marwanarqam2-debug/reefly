@@ -45,8 +45,8 @@ def propose(store: Store, **overrides: object) -> dict:
         "transport_cost": "40.00",
         "destination_tank_code": "REEF-1",
         "quarantine_tank_code": "QT-1",
-        "expected_on": "2026-08-01",
-        "proposed_on": "2026-07-01",
+        "expected_on": "2023-08-01",
+        "proposed_on": "2023-07-01",
         "rationale": "rebuild the clown group",
     }
     kwargs.update(overrides)
@@ -61,7 +61,7 @@ def resident_group(store: Store, quantity: int = 6) -> dict:
         species_code="CLOWN",
         tank_code="REEF-1",
         quantity=quantity,
-        acquired_on="2026-01-01",
+        acquired_on="2023-01-01",
     )
 
 
@@ -97,16 +97,16 @@ def test_acquisition_happy_path_into_quarantine() -> None:
     assert acq["total_cost_cents"] == 4 * 2500 + 4000
     assert acq["needs_four_eyes"] is False
     approved = collection.decide_acquisition(
-        store, ACTOR, acq["id"], approve=True, on="2026-07-02"
+        store, ACTOR, acq["id"], approve=True, on="2023-07-02"
     )
     assert approved["status"] == "approved"
-    collection.order_acquisition(store, ACTOR, acq["id"], on="2026-07-03")
+    collection.order_acquisition(store, ACTOR, acq["id"], on="2023-07-03")
     shipped = collection.ship_acquisition(
-        store, ACTOR, acq["id"], on="2026-07-30", expected_on="2026-08-01"
+        store, ACTOR, acq["id"], on="2023-07-30", expected_on="2023-08-01"
     )
     assert shipped["status"] == "in-transit"
     received = collection.receive_acquisition(
-        store, ACTOR, acq["id"], specimen_code="CLOWNS-2", on="2026-08-01"
+        store, ACTOR, acq["id"], specimen_code="CLOWNS-2", on="2023-08-01"
     )
     assert received["status"] == "arrived"
     assert received["specimen_code"] == "CLOWNS-2"
@@ -128,13 +128,13 @@ def test_acquisition_happy_path_into_quarantine() -> None:
             test_kind=kind,
             result="negative",
             performed_by="ANA",
-            performed_on="2026-08-30",
+            performed_on="2023-08-30",
         )
-    quarantine.clear_case(store, ACTOR, "CLOWNS-2", cleared_on="2026-09-01")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-2", cleared_on="2023-09-01")
     quarantine.release_case(
-        store, ACTOR, "CLOWNS-2", "REEF-1", released_on="2026-09-01"
+        store, ACTOR, "CLOWNS-2", "REEF-1", released_on="2023-09-01"
     )
-    done = collection.complete_acquisition(store, ACTOR, acq["id"], on="2026-09-02")
+    done = collection.complete_acquisition(store, ACTOR, acq["id"], on="2023-09-02")
     assert done["status"] == "completed"
     detail = collection.get_acquisition(store, acq["id"])
     assert [e["to_status"] for e in detail["events"]] == [
@@ -228,15 +228,15 @@ def test_acquisition_validation_rules() -> None:
     with pytest.raises(ValidationError):
         propose(store, source_kind="loan-in")
     with pytest.raises(ValidationError):
-        propose(store, return_due_on="2027-01-01")
+        propose(store, return_due_on="2024-01-01")
     with pytest.raises(ValidationError):
-        propose(store, expected_on="2026-06-01")
+        propose(store, expected_on="2023-06-01")
     with pytest.raises(ConflictError):
         propose(store, quarantine_tank_code="REEF-1")
     loan = propose(
-        store, source_kind="loan-in", unit_cost=None, return_due_on="2026-12-01"
+        store, source_kind="loan-in", unit_cost=None, return_due_on="2023-12-01"
     )
-    assert loan["return_due_on"] == "2026-12-01"
+    assert loan["return_due_on"] == "2023-12-01"
     with pytest.raises(ValidationError):
         collection.decide_acquisition(store, ACTOR, loan["id"], approve=False)
     rejected = collection.decide_acquisition(
@@ -280,18 +280,18 @@ def test_overdue_arrivals_and_loans_in() -> None:
     store = seeded()
     acq = propose(store)
     collection.decide_acquisition(store, ACTOR, acq["id"], approve=True)
-    overdue = collection.list_acquisitions(store, overdue_as_of="2026-08-15")
+    overdue = collection.list_acquisitions(store, overdue_as_of="2023-08-15")
     assert [a["id"] for a in overdue] == [acq["id"]]
-    assert collection.list_acquisitions(store, overdue_as_of="2026-07-15") == []
+    assert collection.list_acquisitions(store, overdue_as_of="2023-07-15") == []
 
     loan = propose(
-        store, source_kind="loan-in", unit_cost=None, return_due_on="2026-10-01"
+        store, source_kind="loan-in", unit_cost=None, return_due_on="2023-10-01"
     )
     collection.decide_acquisition(store, ACTOR, loan["id"], approve=True)
     collection.receive_acquisition(
-        store, ACTOR, loan["id"], specimen_code="LOAN-1", on="2026-08-01"
+        store, ACTOR, loan["id"], specimen_code="LOAN-1", on="2023-08-01"
     )
-    report = collection.overdue_loans(store, as_of="2026-10-11")
+    report = collection.overdue_loans(store, as_of="2023-10-11")
     assert report["total_overdue"] == 1
     assert report["loans_in_overdue"][0]["days_overdue"] == 10
 
@@ -305,15 +305,15 @@ def test_deaccession_transfer_out_whole_group() -> None:
         specimen_code="CLOWNS-1",
         institution_code="BAYAQ",
         reason="surplus breeding group",
-        proposed_on="2026-07-01",
+        proposed_on="2023-07-01",
     )
     assert dea["code"] == "DEA-0001"
     assert dea["quantity"] == 6
     collection.decide_deaccession(
-        store, ACTOR, dea["id"], approve=True, on="2026-07-02"
+        store, ACTOR, dea["id"], approve=True, on="2023-07-02"
     )
-    collection.schedule_deaccession(store, ACTOR, dea["id"], scheduled_on="2026-07-10")
-    departed = collection.depart_deaccession(store, ACTOR, dea["id"], on="2026-07-10")
+    collection.schedule_deaccession(store, ACTOR, dea["id"], scheduled_on="2023-07-10")
+    departed = collection.depart_deaccession(store, ACTOR, dea["id"], on="2023-07-10")
     assert departed["status"] == "completed"
     specimen = specimens.get_specimen(store, "CLOWNS-1")
     assert specimen["status"] == "transferred-out"
@@ -415,23 +415,23 @@ def test_loan_out_and_return_into_quarantine() -> None:
         kind="loan-out",
         institution_code="BAYAQ",
         reason="breeding loan",
-        return_due_on="2026-09-01",
-        proposed_on="2026-07-01",
+        return_due_on="2023-09-01",
+        proposed_on="2023-07-01",
     )
     collection.decide_deaccession(store, ACTOR, dea["id"], approve=True)
-    departed = collection.depart_deaccession(store, ACTOR, dea["id"], on="2026-07-05")
+    departed = collection.depart_deaccession(store, ACTOR, dea["id"], on="2023-07-05")
     assert departed["status"] == "departed"
-    overdue = collection.overdue_loans(store, as_of="2026-09-16")
+    overdue = collection.overdue_loans(store, as_of="2023-09-16")
     assert overdue["loans_out_overdue"][0]["days_overdue"] == 15
     returned = collection.return_loan(
-        store, ACTOR, dea["id"], quarantine_tank_code="QT-1", on="2026-09-20"
+        store, ACTOR, dea["id"], quarantine_tank_code="QT-1", on="2023-09-20"
     )
     assert returned["status"] == "returned"
     specimen = specimens.get_specimen(store, "CLOWNS-1")
     assert specimen["status"] == "quarantine"
     assert specimen["quantity"] == 6
     assert quarantine.open_case_for(store, "CLOWNS-1") is not None
-    assert collection.overdue_loans(store, as_of="2026-09-21")["total_overdue"] == 0
+    assert collection.overdue_loans(store, as_of="2023-09-21")["total_overdue"] == 0
 
 
 def test_partial_loan_return_splits_record() -> None:
@@ -445,7 +445,7 @@ def test_partial_loan_return_splits_record() -> None:
         quantity=2,
         institution_code="BAYAQ",
         reason="pair on loan",
-        return_due_on="2026-09-01",
+        return_due_on="2023-09-01",
     )
     collection.decide_deaccession(store, ACTOR, dea["id"], approve=True)
     collection.depart_deaccession(store, ACTOR, dea["id"])
@@ -466,7 +466,7 @@ def test_quarantine_and_treatment_block_departure() -> None:
         species_code="CLOWN",
         tank_code="QT-1",
         quantity=2,
-        acquired_on="2026-07-01",
+        acquired_on="2023-07-01",
     )
     with pytest.raises(ConflictError) as exc:
         collection.propose_deaccession(
@@ -484,7 +484,7 @@ def test_collection_report() -> None:
     resident_group(store)
     acq = propose(store)
     collection.decide_acquisition(store, ACTOR, acq["id"], approve=True)
-    report = collection.collection_report(store, as_of="2026-08-15")
+    report = collection.collection_report(store, as_of="2023-08-15")
     assert report["committed_cases"] == 1
     assert report["committed_cents"] == 14000
     assert report["resident_animals"] == 6
@@ -492,10 +492,10 @@ def test_collection_report() -> None:
     assert report["late_expected_arrivals"] == 1
     assert report["institutions_active"] == 1
     collection.receive_acquisition(
-        store, ACTOR, acq["id"], specimen_code="CLOWNS-2", on="2026-08-16"
+        store, ACTOR, acq["id"], specimen_code="CLOWNS-2", on="2023-08-16"
     )
     windowed = collection.collection_report(
-        store, date_from="2026-08-01", date_to="2026-08-31", as_of="2026-08-31"
+        store, date_from="2023-08-01", date_to="2023-08-31", as_of="2023-08-31"
     )
     assert windowed["arrivals_in_window"] == 1
     assert windowed["animals_arrived_in_window"] == 4
@@ -503,5 +503,5 @@ def test_collection_report() -> None:
     assert windowed["quarantine_animals"] == 4
     with pytest.raises(ValidationError):
         collection.collection_report(
-            store, date_from="2026-09-01", date_to="2026-08-01"
+            store, date_from="2023-09-01", date_to="2023-08-01"
         )

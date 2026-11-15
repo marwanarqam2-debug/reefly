@@ -11,7 +11,7 @@ from reefly import education, exhibits, keepers, ops
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-10"
+DAY = "2023-08-10"
 
 
 def seeded():
@@ -71,7 +71,7 @@ def session(store, programme="REEF-SCHOOL", on=DAY, start="10:00", **kwargs):
 def book(store, session_id, group="Elm School", children=16, adults=2, **kwargs):
     kwargs.setdefault("youngest_age", 8)
     kwargs.setdefault("oldest_age", 10)
-    kwargs.setdefault("booked_on", "2026-08-01")
+    kwargs.setdefault("booked_on", "2023-08-01")
     return education.book_group(
         store,
         ACTOR,
@@ -152,23 +152,23 @@ def test_session_staffing_and_venue_rules() -> None:
     assert exc.value.code == "educator_overlap"
     assert session(store, start="11:00")["educator_code"] == "ANA"
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-11", educator_code="DAN")
+        session(store, on="2023-08-11", educator_code="DAN")
     assert exc.value.code == "educator_role_required"
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-11", educator_code="EVE")
+        session(store, on="2023-08-11", educator_code="EVE")
     assert exc.value.code == "keeper_not_active"
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-11", safeguarding_lead_code="ANA")
+        session(store, on="2023-08-11", safeguarding_lead_code="ANA")
     assert exc.value.code == "safeguarding_not_independent"
     # Tank must belong to the exhibit and be active.
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-11", tank_code="RIVER-1")
+        session(store, on="2023-08-11", tank_code="RIVER-1")
     assert exc.value.code == "tank_exhibit_mismatch"
     from reefly import tanks
 
     tanks.set_tank_status(store, ACTOR, "REEF-2", "quarantine", reason="intake")
     with pytest.raises(ConflictError) as exc:
-        session(store, on="2026-08-11", tank_code="REEF-2")
+        session(store, on="2023-08-11", tank_code="REEF-2")
     assert exc.value.code == "tank_not_active"
     # Closed/maintenance exhibit refuses sessions.
     exhibits.set_exhibit_status(store, ACTOR, "RIVER", "maintenance", reason="works")
@@ -178,7 +178,7 @@ def test_session_staffing_and_venue_rules() -> None:
             ACTOR,
             "REEF-SCHOOL",
             exhibit_code="RIVER",
-            session_on="2026-08-11",
+            session_on="2023-08-11",
             start_time="10:00",
             educator_code="ANA",
             safeguarding_lead_code="BEN",
@@ -186,10 +186,10 @@ def test_session_staffing_and_venue_rules() -> None:
     assert exc.value.code == "exhibit_not_open"
     # Paused programme takes no new sessions.
     education.set_programme_status(
-        store, ACTOR, "ADULT-TALK", "paused", reason="staffing", on="2026-08-01"
+        store, ACTOR, "ADULT-TALK", "paused", reason="staffing", on="2023-08-01"
     )
     with pytest.raises(ConflictError) as exc:
-        session(store, programme="ADULT-TALK", on="2026-08-12")
+        session(store, programme="ADULT-TALK", on="2023-08-12")
     assert exc.value.code == "programme_not_active"
     assert ops.domain_violations(store) == []
 
@@ -251,7 +251,7 @@ def test_adult_and_family_booking_shape() -> None:
             adults=1,
             youngest_age=9,
             oldest_age=10,
-            booked_on="2026-08-01",
+            booked_on="2023-08-01",
         )
     booking = education.book_group(
         store,
@@ -259,7 +259,7 @@ def test_adult_and_family_booking_shape() -> None:
         run["id"],
         group_name="Book club",
         adults=6,
-        booked_on="2026-08-01",
+        booked_on="2023-08-01",
     )
     assert booking["fee_cents"] == 6 * 1200
     assert booking["youngest_age"] is None
@@ -287,7 +287,7 @@ def test_check_in_safeguarding_and_completion_flow() -> None:
         store, ACTOR, run["id"], safeguarding_lead_code="BEN"
     )
     with pytest.raises(ValidationError):
-        education.check_in_session(store, ACTOR, run["id"], on="2026-08-09")
+        education.check_in_session(store, ACTOR, run["id"], on="2023-08-09")
     checked = education.check_in_session(store, ACTOR, run["id"], on=DAY)
     assert checked["status"] == "checked-in"
     with pytest.raises(ConflictError):
@@ -331,7 +331,7 @@ def test_no_show_promotes_and_cancel_session() -> None:
     education.mark_no_show(store, ACTOR, first["id"])
     assert education.get_booking(store, waiting["id"])["status"] == "booked"
     cancelled = education.cancel_session(
-        store, ACTOR, run["id"], reason="gallery flood", on="2026-08-09"
+        store, ACTOR, run["id"], reason="gallery flood", on="2023-08-09"
     )
     assert cancelled["status"] == "cancelled"
     assert education.get_booking(store, waiting["id"])["status"] == "cancelled"
@@ -343,16 +343,16 @@ def test_no_show_promotes_and_cancel_session() -> None:
 
 def test_retire_programme_cancels_future_sessions() -> None:
     store = seeded()
-    future = session(store, on="2026-09-01")
-    booking = book(store, future["id"], booked_on="2026-08-01")
+    future = session(store, on="2023-09-01")
+    booking = book(store, future["id"], booked_on="2023-08-01")
     education.set_programme_status(
-        store, ACTOR, "REEF-SCHOOL", "retired", reason="replaced", on="2026-08-15"
+        store, ACTOR, "REEF-SCHOOL", "retired", reason="replaced", on="2023-08-15"
     )
     assert education.get_session(store, future["id"])["status"] == "cancelled"
     assert education.get_booking(store, booking["id"])["status"] == "cancelled"
     with pytest.raises(ConflictError):
         education.set_programme_status(
-            store, ACTOR, "REEF-SCHOOL", "active", reason="back", on="2026-08-16"
+            store, ACTOR, "REEF-SCHOOL", "active", reason="back", on="2023-08-16"
         )
     assert ops.domain_violations(store) == []
 
@@ -360,27 +360,27 @@ def test_retire_programme_cancels_future_sessions() -> None:
 def test_due_and_report() -> None:
     store = seeded()
     # Completed session with feedback.
-    done = session(store, on="2026-08-03")
-    booking = book(store, done["id"], booked_on="2026-07-20")
-    education.check_in_session(store, ACTOR, done["id"], on="2026-08-03")
+    done = session(store, on="2023-08-03")
+    booking = book(store, done["id"], booked_on="2023-07-20")
+    education.check_in_session(store, ACTOR, done["id"], on="2023-08-03")
     education.check_in_booking(store, ACTOR, booking["id"])
     education.record_attendance(
         store, ACTOR, booking["id"], attended_children=16, attended_adults=2
     )
-    education.complete_session(store, ACTOR, done["id"], on="2026-08-03")
-    education.record_feedback(store, ACTOR, done["id"], score=4, on="2026-08-04")
+    education.complete_session(store, ACTOR, done["id"], on="2023-08-03")
+    education.record_feedback(store, ACTOR, done["id"], score=4, on="2023-08-04")
     # Upcoming unfilled, unstaffed session.
     bare = education.schedule_session(
         store,
         ACTOR,
         "REEF-SCHOOL",
         exhibit_code="REEF",
-        session_on="2026-08-12",
+        session_on="2023-08-12",
         start_time="10:00",
     )
-    book(store, bare["id"], children=8, adults=1, booked_on="2026-08-05")
+    book(store, bare["id"], children=8, adults=1, booked_on="2023-08-05")
     # Past session never completed.
-    stale = session(store, on="2026-08-05", start="13:00")
+    stale = session(store, on="2023-08-05", start="13:00")
     due = education.due_education(store, as_of=DAY)
     kinds = {(row["session_id"], row["kind"]) for row in due}
     assert (bare["id"], "educator-missing") in kinds
@@ -470,7 +470,7 @@ def test_cli_education(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def
             "--oldest-age",
             "10",
             "--booked-on",
-            "2026-08-01",
+            "2023-08-01",
         )
         == 0
     )

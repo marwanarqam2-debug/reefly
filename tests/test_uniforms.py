@@ -38,10 +38,10 @@ def test_issue_return_laundry_cycle() -> None:
         ACTOR,
         garment_code="POLO-1",
         keeper_code="ANA",
-        issued_on="2026-01-05",
+        issued_on="2023-01-05",
         loan_days=30,
     )
-    assert issue["due_back_on"] == "2026-02-04"
+    assert issue["due_back_on"] == "2023-02-04"
     garment = uniforms.get_garment(store, "POLO-1")
     assert garment["status"] == "issued"
     assert garment["open_issue"]["keeper_code"] == "ANA"
@@ -49,11 +49,11 @@ def test_issue_return_laundry_cycle() -> None:
         uniforms.issue_garment(store, ACTOR, garment_code="POLO-1", keeper_code="ANA")
     assert exc.value.code == "garment_not_in_stock"
     returned = uniforms.return_garment(
-        store, ACTOR, int(issue["id"]), returned_on="2026-01-20"
+        store, ACTOR, int(issue["id"]), returned_on="2023-01-20"
     )
     assert returned["charge_cents"] == 0
     assert uniforms.get_garment(store, "POLO-1")["status"] == "laundry"
-    laundered = uniforms.launder(store, ACTOR, "POLO-1", laundered_on="2026-01-22")
+    laundered = uniforms.launder(store, ACTOR, "POLO-1", laundered_on="2023-01-22")
     assert laundered["status"] == "in-stock"
     assert laundered["wash_count"] == 1
     assert laundered["washes_remaining"] == 9
@@ -68,10 +68,10 @@ def test_wash_limit_retires_garment() -> None:
             ACTOR,
             garment_code="POLO-1",
             keeper_code="ANA",
-            issued_on="2026-01-05",
+            issued_on="2023-01-05",
         )
         uniforms.return_garment(
-            store, ACTOR, int(issue["id"]), returned_on="2026-01-06"
+            store, ACTOR, int(issue["id"]), returned_on="2023-01-06"
         )
         garment = uniforms.launder(store, ACTOR, "POLO-1")
         if cycle < 9:
@@ -94,14 +94,14 @@ def test_damage_and_lost_charges_and_waiver() -> None:
         ACTOR,
         garment_code="POLO-1",
         keeper_code="ANA",
-        issued_on="2026-01-05",
+        issued_on="2023-01-05",
     )
     returned = uniforms.return_garment(
         store,
         ACTOR,
         int(issue["id"]),
         condition="lost",
-        returned_on="2026-01-20",
+        returned_on="2023-01-20",
     )
     assert returned["status"] == "charged"
     assert returned["charge_cents"] == 4000
@@ -149,7 +149,7 @@ def test_due_and_report() -> None:
         ACTOR,
         garment_code="POLO-1",
         keeper_code="ANA",
-        issued_on="2026-01-01",
+        issued_on="2023-01-01",
         loan_days=10,
     )
     uniforms.issue_garment(
@@ -157,20 +157,20 @@ def test_due_and_report() -> None:
         ACTOR,
         garment_code="POLO-2",
         keeper_code="ANA",
-        issued_on="2026-01-01",
+        issued_on="2023-01-01",
         loan_days=10,
     )
     returned = uniforms.return_garment(
-        store, ACTOR, int(issue["id"]), returned_on="2026-01-02"
+        store, ACTOR, int(issue["id"]), returned_on="2023-01-02"
     )
     assert returned["status"] == "returned"
-    due = uniforms.uniform_due(store, as_of="2026-01-20")
+    due = uniforms.uniform_due(store, as_of="2023-01-20")
     assert len(due["overdue_issues"]) == 1
     assert due["overdue_issues"][0]["days_overdue"] == 9
     assert len(due["laundry_overdue"]) == 1
     # POLO-3 alone in stock meets the minimum of one; nothing low.
     assert due["low_stock"] == []
-    report = uniforms.uniform_report(store, as_of="2026-01-20")
+    report = uniforms.uniform_report(store, as_of="2023-01-20")
     assert report["garments"] == 3
     assert report["issues_out"] == 1
     assert report["issues_overdue"] == 1

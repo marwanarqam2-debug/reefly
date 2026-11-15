@@ -56,18 +56,18 @@ def test_schedule_and_record_advances_due_date() -> None:
         tank_code="REEF-1",
         percent_change=10,
         interval_days=7,
-        first_due_on="2026-07-06",
+        first_due_on="2023-07-06",
         source_salinity_ppt=35,
         source_temp_c=25,
     )
-    due = watercare.list_schedules(store, due_as_of="2026-07-08")
+    due = watercare.list_schedules(store, due_as_of="2023-07-08")
     assert due[0]["days_overdue"] == 2
     change = watercare.record_water_change(
         store,
         ACTOR,
         tank_code="REEF-1",
         schedule_id=schedule["id"],
-        on="2026-07-08",
+        on="2023-07-08",
         nitrate_before_mg_l=30,
         salinity_before_ppt=34.5,
         salinity_after_ppt=34.55,
@@ -78,9 +78,9 @@ def test_schedule_and_record_advances_due_date() -> None:
     assert change["predicted_nitrate_mg_l"] == 27.0
     assert watercare.salt_stock(store)["kg"] == 1580.0
     after = watercare.get_schedule(store, schedule["id"])
-    assert after["last_done_on"] == "2026-07-08"
-    assert after["next_due_on"] == "2026-07-15"
-    assert watercare.list_schedules(store, due_as_of="2026-07-14") == []
+    assert after["last_done_on"] == "2023-07-08"
+    assert after["next_due_on"] == "2023-07-15"
+    assert watercare.list_schedules(store, due_as_of="2023-07-14") == []
 
 
 def test_water_change_guards() -> None:
@@ -254,15 +254,15 @@ def test_dosing_plan_and_record() -> None:
         target_value=8.5,
         dose_amount=6000,
         interval_days=1,
-        first_due_on="2026-07-01",
+        first_due_on="2023-07-01",
     )
-    due = watercare.list_plans(store, due_as_of="2026-07-03")
+    due = watercare.list_plans(store, due_as_of="2023-07-03")
     assert due[0]["days_overdue"] == 2
     dose = watercare.record_dose(
         store,
         ACTOR,
         plan_id=plan["id"],
-        on="2026-07-03",
+        on="2023-07-03",
         value_before=8.0,
         measured_after=8.45,
     )
@@ -272,12 +272,12 @@ def test_dosing_plan_and_record() -> None:
     assert dose["prediction_error"] == pytest.approx(-0.05)
     assert watercare.get_product(store, "ALK-PLUS")["stock_amount"] == 44_000
     after = watercare.get_plan(store, plan["id"])
-    assert after["next_due_on"] == "2026-07-04"
+    assert after["next_due_on"] == "2023-07-04"
 
 
 def test_dose_guards() -> None:
     store = seeded()
-    alk_product(store, stock_amount=100, expires_on="2026-01-01")
+    alk_product(store, stock_amount=100, expires_on="2023-01-01")
     with pytest.raises(ConflictError) as exc:
         watercare.record_dose(
             store,
@@ -285,7 +285,7 @@ def test_dose_guards() -> None:
             tank_code="REEF-1",
             product_code="ALK-PLUS",
             amount=50,
-            on="2026-07-01",
+            on="2023-07-01",
         )
     assert exc.value.code == "product_expired"
     watercare.restock_product(
@@ -293,7 +293,7 @@ def test_dose_guards() -> None:
         ACTOR,
         "ALK-PLUS",
         amount=1000,
-        expires_on="2027-01-01",
+        expires_on="2024-01-01",
     )
     with pytest.raises(ConflictError) as exc:
         watercare.record_dose(
@@ -302,7 +302,7 @@ def test_dose_guards() -> None:
             tank_code="REEF-1",
             product_code="ALK-PLUS",
             amount=5000,
-            on="2026-07-01",
+            on="2023-07-01",
         )
     assert exc.value.code == "insufficient_stock"
     watercare.set_product_active(store, ACTOR, "ALK-PLUS", active=False)
@@ -313,7 +313,7 @@ def test_dose_guards() -> None:
             tank_code="REEF-1",
             product_code="ALK-PLUS",
             amount=10,
-            on="2026-07-01",
+            on="2023-07-01",
         )
     assert exc.value.code == "product_inactive"
     with pytest.raises(ValidationError):
@@ -353,7 +353,7 @@ def test_watercare_report() -> None:
         tank_code="REEF-1",
         percent_change=10,
         interval_days=7,
-        first_due_on="2026-07-06",
+        first_due_on="2023-07-06",
         source_salinity_ppt=35,
     )
     watercare.record_water_change(
@@ -361,7 +361,7 @@ def test_watercare_report() -> None:
         ACTOR,
         tank_code="REEF-1",
         schedule_id=schedule["id"],
-        on="2026-07-06",
+        on="2023-07-06",
     )
     watercare.record_water_change(
         store,
@@ -370,7 +370,7 @@ def test_watercare_report() -> None:
         percent_change=25,
         kind="chemistry",
         reason="nitrate reduction",
-        on="2026-07-20",
+        on="2023-07-20",
         source_salinity_ppt=35,
     )
     watercare.record_dose(
@@ -379,15 +379,15 @@ def test_watercare_report() -> None:
         tank_code="REEF-1",
         product_code="ALK-PLUS",
         amount=6000,
-        on="2026-07-07",
+        on="2023-07-07",
         value_before=8.0,
         measured_after=8.5,
     )
     report = watercare.watercare_report(
         store,
-        date_from="2026-07-01",
-        date_to="2026-07-31",
-        as_of="2026-07-31",
+        date_from="2023-07-01",
+        date_to="2023-07-31",
+        as_of="2023-07-31",
     )
     assert report["water_changes_in_window"] == 2
     assert report["water_changed_litres"] == 12_000 + 30_000
@@ -399,6 +399,6 @@ def test_watercare_report() -> None:
     with pytest.raises(ValidationError):
         watercare.watercare_report(
             store,
-            date_from="2026-08-01",
-            date_to="2026-07-01",
+            date_from="2023-08-01",
+            date_to="2023-07-01",
         )

@@ -9,7 +9,7 @@ from reefly import keepers, ops, signage, specimens
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -145,7 +145,7 @@ def test_approval_rails():
     )
     assert approved["status"] == "approved"
     installed = signage.set_sign_status(store, ACTOR, "SIGN-CLOWN", "installed", on=DAY)
-    assert installed["next_review_due_on"] == "2027-08-03"
+    assert installed["next_review_due_on"] == "2024-08-03"
     # Claims are printed now.
     with pytest.raises(ConflictError):
         signage.update_claims(store, ACTOR, "SIGN-CLOWN", claimed_diet="carnivore")
@@ -184,13 +184,13 @@ def test_reviews_and_inaccurate_outcome():
         "SIGN-CLOWN",
         reviewer_code="BEN",
         outcome="accurate",
-        reviewed_on="2026-11-01",
+        reviewed_on="2023-11-01",
     )
     assert review["outcome"] == "accurate"
-    sign = signage.get_sign(store, "SIGN-CLOWN", as_of="2026-11-02")
-    assert sign["next_review_due_on"] == "2027-11-01"
+    sign = signage.get_sign(store, "SIGN-CLOWN", as_of="2023-11-02")
+    assert sign["next_review_due_on"] == "2024-11-01"
     assert sign["review_overdue"] is False
-    overdue = signage.get_sign(store, "SIGN-CLOWN", as_of="2027-12-01")
+    overdue = signage.get_sign(store, "SIGN-CLOWN", as_of="2024-12-01")
     assert overdue["review_overdue"] is True
     # Profile changes under the printed sign: accurate is refused.
     store.conn.execute(
@@ -203,7 +203,7 @@ def test_reviews_and_inaccurate_outcome():
             "SIGN-CLOWN",
             reviewer_code="BEN",
             outcome="accurate",
-            reviewed_on="2027-12-02",
+            reviewed_on="2024-12-02",
         )
     assert exc.value.code == "claims_inaccurate"
     review = signage.review_sign(
@@ -212,16 +212,16 @@ def test_reviews_and_inaccurate_outcome():
         "SIGN-CLOWN",
         reviewer_code="BEN",
         outcome="inaccurate",
-        reviewed_on="2027-12-02",
+        reviewed_on="2024-12-02",
         findings="IUCN status changed",
     )
     assert review["mismatch_list"]
-    sign = signage.get_sign(store, "SIGN-CLOWN", as_of="2027-12-02")
+    sign = signage.get_sign(store, "SIGN-CLOWN", as_of="2024-12-02")
     assert sign["next_review_due_on"] == "2028-01-01"  # pulled in to 30d
     issues = signage.list_issues(store, kind="wrong-info", status="open")
     assert len(issues) == 1
     assert issues[0]["severity"] == "high"
-    due = signage.due_signs(store, as_of="2027-12-02")
+    due = signage.due_signs(store, as_of="2024-12-02")
     assert any(row["code"] == "SIGN-CLOWN" for row in due)
 
 
@@ -235,7 +235,7 @@ def test_condition_issues_move_the_sign():
         "SIGN-CLOWN",
         kind="damaged",
         reporter_code="ANA",
-        reported_on="2026-08-10",
+        reported_on="2023-08-10",
         severity="high",
         description="cracked acrylic",
     )
@@ -247,7 +247,7 @@ def test_condition_issues_move_the_sign():
             "SIGN-CLOWN",
             kind="damaged",
             reporter_code="ANA",
-            reported_on="2026-08-11",
+            reported_on="2023-08-11",
         )
     signage.start_issue(store, ACTOR, issue["id"])
     resolved = signage.resolve_issue(
@@ -256,7 +256,7 @@ def test_condition_issues_move_the_sign():
         issue["id"],
         keeper_code="BEN",
         resolution="panel replaced",
-        resolved_on="2026-08-15",
+        resolved_on="2023-08-15",
         cost_cents=12000,
     )
     assert resolved["status"] == "resolved"
@@ -274,7 +274,7 @@ def test_qr_checks_and_dedup():
         "SIGN-CLOWN",
         keeper_code="ANA",
         ok=False,
-        checked_on="2026-08-10",
+        checked_on="2023-08-10",
     )
     assert sign["qr_status"] == "broken"
     issues = signage.list_issues(store, kind="qr-broken", status="open")
@@ -286,7 +286,7 @@ def test_qr_checks_and_dedup():
         "SIGN-CLOWN",
         keeper_code="ANA",
         ok=False,
-        checked_on="2026-08-12",
+        checked_on="2023-08-12",
     )
     assert len(signage.list_issues(store, kind="qr-broken")) == 1
     signage.resolve_issue(
@@ -295,7 +295,7 @@ def test_qr_checks_and_dedup():
         issues[0]["id"],
         keeper_code="BEN",
         resolution="redirect fixed",
-        resolved_on="2026-08-13",
+        resolved_on="2023-08-13",
     )
     sign = signage.get_sign(store, "SIGN-CLOWN")
     assert sign["qr_status"] == "ok"
@@ -320,10 +320,10 @@ def test_coverage_report():
         "SIGN-CLOWN",
         kind="missing",
         reporter_code="ANA",
-        reported_on="2026-08-10",
+        reported_on="2023-08-10",
         severity="high",
     )
-    report = signage.signage_report(store, as_of="2026-08-10")
+    report = signage.signage_report(store, as_of="2023-08-10")
     assert report["replacement_exposure_cents"] == 12000
     assert report["species_coverage_percent"] == 0.0
     assert report["high_severity_issues"] == 1
@@ -407,5 +407,5 @@ def test_cli_sign_flow(tmp_path, capsys):
     capsys.readouterr()
     assert main(base + ["--json", "sign", "report"]) == 0
     assert "installed_signs" in capsys.readouterr().out
-    assert main(base + ["sign", "due", "--as-of", "2027-09-01"]) == 0
+    assert main(base + ["sign", "due", "--as-of", "2024-09-01"]) == 0
     assert main(base + ["validate"]) == 0

@@ -9,7 +9,7 @@ from reefly import chemicals, keepers, ops, safety
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -49,7 +49,7 @@ def seeded():
         unit="litre",
         signal_word="danger",
         ppe="goggles, gloves",
-        sds_reference="SDS-HCL-2026",
+        sds_reference="SDS-HCL-2023",
         sds_reviewed_on=DAY,
         reorder_level=5,
     )
@@ -94,7 +94,7 @@ def receive_acid(store, quantity=20):
         area_code="STORE-A",
         quantity=quantity,
         received_on=DAY,
-        expires_on="2027-08-03",
+        expires_on="2024-08-03",
         cost_cents=6000,
     )
 
@@ -113,11 +113,11 @@ def test_chemical_validation_and_sds():
         )
     chemical = chemicals.get_chemical(store, "HCL", as_of=DAY)
     assert chemical["sds_overdue"] is False
-    assert chemical["sds_review_due_on"] == "2027-08-03"
-    later = chemicals.get_chemical(store, "HCL", as_of="2027-09-01")
+    assert chemical["sds_review_due_on"] == "2024-08-03"
+    later = chemicals.get_chemical(store, "HCL", as_of="2024-09-01")
     assert later["sds_overdue"] is True
     reviewed = chemicals.record_sds_review(
-        store, ACTOR, "HCL", keeper_code="ANA", reviewed_on="2027-09-02"
+        store, ACTOR, "HCL", keeper_code="ANA", reviewed_on="2024-09-02"
     )
     assert reviewed["sds_overdue"] is False
     with pytest.raises(NotFoundError):
@@ -192,12 +192,12 @@ def test_dispense_return_and_expiry():
         container["id"],
         keeper_code="ANA",
         quantity=2.5,
-        moved_on="2026-08-04",
+        moved_on="2023-08-04",
         tank_code="REEF-1",
     )
     assert dispensed["quantity"] == 17.5
     assert dispensed["status"] == "in-use"
-    assert dispensed["opened_on"] == "2026-08-04"
+    assert dispensed["opened_on"] == "2023-08-04"
     with pytest.raises(ConflictError):
         chemicals.dispense(
             store,
@@ -205,7 +205,7 @@ def test_dispense_return_and_expiry():
             container["id"],
             keeper_code="ANA",
             quantity=99,
-            moved_on="2026-08-04",
+            moved_on="2023-08-04",
         )
     returned = chemicals.return_to_container(
         store,
@@ -213,7 +213,7 @@ def test_dispense_return_and_expiry():
         container["id"],
         keeper_code="ANA",
         quantity=1,
-        moved_on="2026-08-04",
+        moved_on="2023-08-04",
     )
     assert returned["quantity"] == 18.5
     with pytest.raises(ConflictError) as exc:
@@ -223,7 +223,7 @@ def test_dispense_return_and_expiry():
             container["id"],
             keeper_code="ANA",
             quantity=2,
-            moved_on="2026-08-04",
+            moved_on="2023-08-04",
         )
     assert exc.value.code == "over_return"
     with pytest.raises(ConflictError) as exc:
@@ -233,7 +233,7 @@ def test_dispense_return_and_expiry():
             container["id"],
             keeper_code="ANA",
             quantity=1,
-            moved_on="2027-08-04",
+            moved_on="2024-08-04",
         )
     assert exc.value.code == "container_expired"
     movements = chemicals.list_movements(store, container_id=container["id"])
@@ -249,7 +249,7 @@ def test_spill_quarantines_and_raises_incident():
         container["id"],
         keeper_code="ANA",
         quantity=6,
-        moved_on="2026-08-05",
+        moved_on="2023-08-05",
         description="drum knocked over",
     )
     assert result["quantity"] == 14
@@ -265,7 +265,7 @@ def test_spill_quarantines_and_raises_incident():
             container["id"],
             keeper_code="ANA",
             quantity=1,
-            moved_on="2026-08-06",
+            moved_on="2023-08-06",
         )
     assert exc.value.code == "container_quarantined"
     cleared = chemicals.clear_quarantine(
@@ -297,7 +297,7 @@ def test_transfer_and_disposal_rules():
             alkali["id"],
             keeper_code="ANA",
             to_area_code="STORE-A",
-            moved_on="2026-08-04",
+            moved_on="2023-08-04",
         )
     assert exc.value.code == "segregation_violation"
     with pytest.raises(ConflictError) as exc:
@@ -307,7 +307,7 @@ def test_transfer_and_disposal_rules():
             container["id"],
             keeper_code="ANA",
             method="diluted-drain",
-            moved_on="2026-08-04",
+            moved_on="2023-08-04",
         )
     assert exc.value.code == "drain_forbidden"
     disposed = chemicals.dispose_container(
@@ -316,7 +316,7 @@ def test_transfer_and_disposal_rules():
         container["id"],
         keeper_code="ANA",
         method="licensed-waste",
-        moved_on="2026-08-04",
+        moved_on="2023-08-04",
         reason="contaminated",
     )
     assert disposed["status"] == "disposed"
@@ -336,7 +336,7 @@ def test_transfer_and_disposal_rules():
         buffer["id"],
         keeper_code="ANA",
         method="diluted-drain",
-        moved_on="2026-08-04",
+        moved_on="2023-08-04",
     )
     assert ops.domain_violations(store) == []
 
@@ -351,7 +351,7 @@ def test_count_reconciliation():
             container["id"],
             keeper_code="ANA",
             counted_quantity=15,
-            moved_on="2026-08-10",
+            moved_on="2023-08-10",
         )
     assert exc.value.code == "reason_required"
     counted = chemicals.count_container(
@@ -360,7 +360,7 @@ def test_count_reconciliation():
         container["id"],
         keeper_code="ANA",
         counted_quantity=15,
-        moved_on="2026-08-10",
+        moved_on="2023-08-10",
         reason="evaporation and decanting losses",
     )
     assert counted["quantity"] == 15
@@ -372,7 +372,7 @@ def test_count_reconciliation():
             container["id"],
             keeper_code="ANA",
             counted_quantity=25,
-            moved_on="2026-08-11",
+            moved_on="2023-08-11",
             reason="miscount",
         )
 
@@ -414,11 +414,11 @@ def test_expiring_container_due():
         area_code="SHELF",
         quantity=5,
         received_on=DAY,
-        expires_on="2026-08-20",
+        expires_on="2023-08-20",
     )
     due = chemicals.due_chemicals(store, as_of=DAY)
     assert any("expires in 17" in row["reason"] for row in due)
-    due = chemicals.due_chemicals(store, as_of="2026-08-21")
+    due = chemicals.due_chemicals(store, as_of="2023-08-21")
     assert any("expired on" in row["reason"] for row in due)
 
 

@@ -8,7 +8,7 @@ from helpers import ACTOR, make_store, seed_tank
 from reefly import cli, seawater, water, watercare
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -72,7 +72,7 @@ def mixed(store, code="SW-1", storage="MIX-1", volume=4000, **overrides):
     return seawater.mix_batch(store, ACTOR, **kwargs)
 
 
-def good_qc(store, code="SW-1", on="2026-08-04", **overrides):
+def good_qc(store, code="SW-1", on="2023-08-04", **overrides):
     readings = {
         "salinity": 35.1,
         "temperature": 25.0,
@@ -91,7 +91,7 @@ def good_qc(store, code="SW-1", on="2026-08-04", **overrides):
 def released(store, **overrides):
     batch = mixed(store, **overrides)
     good_qc(store, code=batch["code"])
-    return seawater.release_batch(store, ACTOR, batch["code"], on="2026-08-05")
+    return seawater.release_batch(store, ACTOR, batch["code"], on="2023-08-05")
 
 
 def test_source_and_storage_rules():
@@ -146,7 +146,7 @@ def test_mixing_draws_salt_and_occupies_vessel():
     assert batch["salt_kg_used"] == pytest.approx(139.6)
     assert watercare.salt_stock(store)["kg"] == pytest.approx(before - 139.6)
     assert batch["status"] == "mixing"
-    assert batch["expires_on"] == "2026-08-17"
+    assert batch["expires_on"] == "2023-08-17"
     # One live batch per vessel.
     with pytest.raises(ConflictError, match="already holds batch"):
         mixed(store, code="SW-2", volume=100)
@@ -183,7 +183,7 @@ def test_qc_gating_adjustment_epoch_and_release():
     mixed(store)
     # Release before any QC is refused.
     with pytest.raises(ConflictError, match="cannot be released"):
-        seawater.release_batch(store, ACTOR, "SW-1", on="2026-08-04")
+        seawater.release_batch(store, ACTOR, "SW-1", on="2023-08-04")
     # Salinity off target and ammonia present: fail with reasons.
     qc = good_qc(store, salinity=33.0, ammonia=0.2)
     assert qc["outcome"] == "fail"
@@ -191,9 +191,9 @@ def test_qc_gating_adjustment_epoch_and_release():
     assert "ammonia" in qc["failures"]
     assert seawater.get_batch(store, "SW-1")["status"] == "qc-pending"
     with pytest.raises(ConflictError, match="latest QC failed"):
-        seawater.release_batch(store, ACTOR, "SW-1", on="2026-08-04")
+        seawater.release_batch(store, ACTOR, "SW-1", on="2023-08-04")
     # Missing measurements fail too.
-    qc = seawater.record_qc(store, ACTOR, "SW-1", tested_on="2026-08-04", salinity=35.0)
+    qc = seawater.record_qc(store, ACTOR, "SW-1", tested_on="2023-08-04", salinity=35.0)
     assert qc["outcome"] == "fail"
     assert "not measured" in qc["failures"]
     # Correct with salt; that starts a new QC epoch.
@@ -204,16 +204,16 @@ def test_qc_gating_adjustment_epoch_and_release():
         kind="salt",
         amount=8,
         reason="salinity low",
-        on="2026-08-04",
+        on="2023-08-04",
     )
     with pytest.raises(ConflictError, match="no QC test since"):
-        seawater.release_batch(store, ACTOR, "SW-1", on="2026-08-04")
-    qc = good_qc(store, on="2026-08-04")
+        seawater.release_batch(store, ACTOR, "SW-1", on="2023-08-04")
+    qc = good_qc(store, on="2023-08-04")
     assert qc["outcome"] == "pass"
     # A pass goes stale after two days.
     with pytest.raises(ConflictError, match="retest"):
-        seawater.release_batch(store, ACTOR, "SW-1", on="2026-08-08")
-    batch = seawater.release_batch(store, ACTOR, "SW-1", on="2026-08-05")
+        seawater.release_batch(store, ACTOR, "SW-1", on="2023-08-08")
+    batch = seawater.release_batch(store, ACTOR, "SW-1", on="2023-08-05")
     assert batch["status"] == "released"
     assert batch["usable"] is True
     assert len(seawater.list_qc(store, "SW-1")) == 3
@@ -229,7 +229,7 @@ def test_qc_gating_adjustment_epoch_and_release():
             reason="dilute",
         )
     with pytest.raises(ConflictError, match="still being proven"):
-        good_qc(store, on="2026-08-05")
+        good_qc(store, on="2023-08-05")
 
 
 def test_allocation_volume_class_and_swing():
@@ -239,24 +239,24 @@ def test_allocation_volume_class_and_swing():
     mixed(store, code="SW-2", storage="MIX-2", volume=1000)
     with pytest.raises(ConflictError, match="only released"):
         seawater.allocate(
-            store, ACTOR, "SW-2", "REEF-1", volume_litres=100, on="2026-08-05"
+            store, ACTOR, "SW-2", "REEF-1", volume_litres=100, on="2023-08-05"
         )
     # Seawater into a freshwater tank is refused.
     with pytest.raises(ConflictError, match="cannot go into"):
         seawater.allocate(
-            store, ACTOR, "SW-1", "FRESH-1", volume_litres=100, on="2026-08-05"
+            store, ACTOR, "SW-1", "FRESH-1", volume_litres=100, on="2023-08-05"
         )
     # More than the batch holds.
     with pytest.raises(ConflictError, match="cannot deliver"):
         seawater.allocate(
-            store, ACTOR, "SW-1", "REEF-1", volume_litres=5000, on="2026-08-05"
+            store, ACTOR, "SW-1", "REEF-1", volume_litres=5000, on="2023-08-05"
         )
     # Tank salinity is far from the batch: a big change would swing.
     water.record_test(
-        store, ACTOR, "REEF-1", tested_on="2026-08-05", salinity=30.0, temperature=25.0
+        store, ACTOR, "REEF-1", tested_on="2023-08-05", salinity=30.0, temperature=25.0
     )
     small = seawater.allocate(
-        store, ACTOR, "SW-1", "REEF-1", volume_litres=4000, on="2026-08-05"
+        store, ACTOR, "SW-1", "REEF-1", volume_litres=4000, on="2023-08-05"
     )
     # 4000/120000 of the tank: predicted move is small, allowed.
     assert small["predicted_salinity_ppt"] == pytest.approx(30.167, abs=0.01)
@@ -273,38 +273,38 @@ def test_salinity_swing_refused_for_small_tank():
     seed_tank(store, code="SMALL-1", name="Small Marine", volume_litres=2000)
     released(store)
     water.record_test(
-        store, ACTOR, "SMALL-1", tested_on="2026-08-05", salinity=30.0, temperature=25.0
+        store, ACTOR, "SMALL-1", tested_on="2023-08-05", salinity=30.0, temperature=25.0
     )
     with pytest.raises(ConflictError, match="safe swing"):
         seawater.allocate(
-            store, ACTOR, "SW-1", "SMALL-1", volume_litres=2000, on="2026-08-05"
+            store, ACTOR, "SW-1", "SMALL-1", volume_litres=2000, on="2023-08-05"
         )
     # A partial change within the swing rail is fine.
     allocation = seawater.allocate(
-        store, ACTOR, "SW-1", "SMALL-1", volume_litres=400, on="2026-08-05"
+        store, ACTOR, "SW-1", "SMALL-1", volume_litres=400, on="2023-08-05"
     )
     assert allocation["predicted_salinity_ppt"] == pytest.approx(31.0)
     with pytest.raises(ConflictError, match="more than tank"):
         seawater.allocate(
-            store, ACTOR, "SW-1", "SMALL-1", volume_litres=3000, on="2026-08-05"
+            store, ACTOR, "SW-1", "SMALL-1", volume_litres=3000, on="2023-08-05"
         )
 
 
 def test_expiry_sweep_and_stale_release():
     store = seeded()
     mixed(store, shelf_life_days=3)
-    good_qc(store, on="2026-08-04")
+    good_qc(store, on="2023-08-04")
     with pytest.raises(ConflictError, match="stale water"):
-        seawater.release_batch(store, ACTOR, "SW-1", on="2026-08-07")
-    batch = seawater.get_batch(store, "SW-1", as_of="2026-08-07")
+        seawater.release_batch(store, ACTOR, "SW-1", on="2023-08-07")
+    batch = seawater.get_batch(store, "SW-1", as_of="2023-08-07")
     assert batch["expired"] is True
-    result = seawater.sweep_expired(store, ACTOR, as_of="2026-08-07")
+    result = seawater.sweep_expired(store, ACTOR, as_of="2023-08-07")
     assert result["expired_batches"] == ["SW-1"]
     assert result["written_off_litres"] == 4000
     assert seawater.get_batch(store, "SW-1")["status"] == "expired"
     # Sweeping again is a no-op; the vessel is free.
     assert (
-        seawater.sweep_expired(store, ACTOR, as_of="2026-08-08")["expired_batches"]
+        seawater.sweep_expired(store, ACTOR, as_of="2023-08-08")["expired_batches"]
         == []
     )
     assert seawater.get_storage(store, "MIX-1")["live_batch"] is None
@@ -315,17 +315,17 @@ def test_recall_flags_tanks_until_acknowledged():
     seed_tank(store, code="REEF-2", name="Second Reef")
     released(store)
     a1 = seawater.allocate(
-        store, ACTOR, "SW-1", "REEF-1", volume_litres=1000, on="2026-08-05"
+        store, ACTOR, "SW-1", "REEF-1", volume_litres=1000, on="2023-08-05"
     )
     a2 = seawater.allocate(
-        store, ACTOR, "SW-1", "REEF-2", volume_litres=500, on="2026-08-05"
+        store, ACTOR, "SW-1", "REEF-2", volume_litres=500, on="2023-08-05"
     )
     recalled = seawater.recall_batch(
         store,
         ACTOR,
         "SW-1",
         reason="salt lot contaminated with copper",
-        on="2026-08-06",
+        on="2023-08-06",
     )
     assert recalled["status"] == "recalled"
     assert recalled["affected_tanks"] == ["REEF-1", "REEF-2"]
@@ -336,21 +336,21 @@ def test_recall_flags_tanks_until_acknowledged():
     # Recalled water cannot be delivered further.
     with pytest.raises(ConflictError, match="only released"):
         seawater.allocate(
-            store, ACTOR, "SW-1", "REEF-1", volume_litres=100, on="2026-08-06"
+            store, ACTOR, "SW-1", "REEF-1", volume_litres=100, on="2023-08-06"
         )
     acked = seawater.acknowledge_recall(
         store,
         ACTOR,
         a1["id"],
         action="50% water change with SW-9, copper tested clear",
-        on="2026-08-06",
+        on="2023-08-06",
     )
-    assert acked["recall_acknowledged_on"] == "2026-08-06"
+    assert acked["recall_acknowledged_on"] == "2023-08-06"
     with pytest.raises(ConflictError, match="already acknowledged"):
         seawater.acknowledge_recall(store, ACTOR, a1["id"], action="again")
     with pytest.raises(NotFoundError):
         seawater.acknowledge_recall(store, ACTOR, 9999, action="x")
-    report = seawater.seawater_report(store, as_of="2026-08-06")
+    report = seawater.seawater_report(store, as_of="2023-08-06")
     assert report["recall_outstanding_count"] == 1
     assert report["allocations_by_tank"]["REEF-2"] == 500
     seawater.acknowledge_recall(
@@ -358,7 +358,7 @@ def test_recall_flags_tanks_until_acknowledged():
         ACTOR,
         a2["id"],
         action="animals moved, tank drained",
-        on="2026-08-07",
+        on="2023-08-07",
     )
     assert seawater.list_allocations(store, recall_outstanding=True) == []
     # Discarding the recalled remainder frees the vessel.
@@ -383,7 +383,7 @@ def test_quarantine_ro_water_and_report():
         store,
         ACTOR,
         "RO-B1",
-        tested_on="2026-08-04",
+        tested_on="2023-08-04",
         salinity=0.1,
         ph=7.0,
         ammonia=0.0,
@@ -399,10 +399,10 @@ def test_quarantine_ro_water_and_report():
             "REEF-1",
             volume_litres=100,
             purpose="top-off",
-            on="2026-08-05",
+            on="2023-08-05",
         )
     # A quarantined batch with a fresh pass can still be released.
-    seawater.release_batch(store, ACTOR, "RO-B1", on="2026-08-05")
+    seawater.release_batch(store, ACTOR, "RO-B1", on="2023-08-05")
     # RO top-off is allowed into a marine tank.
     allocation = seawater.allocate(
         store,
@@ -411,14 +411,14 @@ def test_quarantine_ro_water_and_report():
         "REEF-1",
         volume_litres=200,
         purpose="top-off",
-        on="2026-08-05",
+        on="2023-08-05",
     )
     assert allocation["purpose"] == "top-off"
-    report = seawater.seawater_report(store, as_of="2026-08-05")
+    report = seawater.seawater_report(store, as_of="2023-08-05")
     assert report["available_litres"] == 800
     assert report["available_litres_by_kind"] == {"ro-water": 800}
     assert report["qc_pass_percent"] == 100.0
-    usable = seawater.list_batches(store, usable_only=True, as_of="2026-08-05")
+    usable = seawater.list_batches(store, usable_only=True, as_of="2023-08-05")
     assert [b["code"] for b in usable] == ["RO-B1"]
 
 
@@ -498,7 +498,7 @@ def test_cli_seawater_round_trip(tmp_path, capsys):
         "qc-record",
         "SW-1",
         "--tested-on",
-        "2026-08-04",
+        "2023-08-04",
         "--salinity",
         "35.1",
         "--ph",
@@ -518,8 +518,8 @@ def test_cli_seawater_round_trip(tmp_path, capsys):
     )
     assert "pass" in out
     assert "pass" in run("seawater", "qc", "SW-1")
-    run("seawater", "release", "SW-1", "--on", "2026-08-05")
-    assert "SW-1" in run("seawater", "batches", "--usable", "--as-of", "2026-08-05")
+    run("seawater", "release", "SW-1", "--on", "2023-08-05")
+    assert "SW-1" in run("seawater", "batches", "--usable", "--as-of", "2023-08-05")
     run(
         "seawater",
         "allocate",
@@ -528,11 +528,11 @@ def test_cli_seawater_round_trip(tmp_path, capsys):
         "--volume-litres",
         "1000",
         "--on",
-        "2026-08-05",
+        "2023-08-05",
     )
     assert "REEF-1" in run("seawater", "allocations", "--batch", "SW-1")
-    assert "available_litres" in run("seawater", "report", "--as-of", "2026-08-05")
-    run("seawater", "recall", "SW-1", "--reason", "bad salt lot", "--on", "2026-08-06")
+    assert "available_litres" in run("seawater", "report", "--as-of", "2023-08-05")
+    run("seawater", "recall", "SW-1", "--reason", "bad salt lot", "--on", "2023-08-06")
     assert "REEF-1" in run("seawater", "allocations", "--recall-outstanding")
     run(
         "seawater",
@@ -541,7 +541,7 @@ def test_cli_seawater_round_trip(tmp_path, capsys):
         "--action-taken",
         "water changed",
         "--on",
-        "2026-08-06",
+        "2023-08-06",
     )
     assert "SW-1" in run("seawater", "show", "SW-1")
     assert "MIX-1" in run("seawater", "storage")

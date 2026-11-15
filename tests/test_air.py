@@ -43,11 +43,11 @@ def test_airflow_math():
 
 
 def test_filter_state_bands():
-    assert air.filter_state("2026-01-01", 90, "2026-02-01")["state"] == "ok"
-    assert air.filter_state("2026-01-01", 90, "2026-03-25")["state"] == "due-soon"
-    overdue = air.filter_state("2026-01-01", 90, "2026-05-01")
+    assert air.filter_state("2023-01-01", 90, "2023-02-01")["state"] == "ok"
+    assert air.filter_state("2023-01-01", 90, "2023-03-25")["state"] == "due-soon"
+    overdue = air.filter_state("2023-01-01", 90, "2023-05-01")
     assert overdue["state"] == "overdue"
-    assert overdue["due_on"] == "2026-04-01"
+    assert overdue["due_on"] == "2023-04-01"
 
 
 def test_create_zone_defaults_and_duplicate():
@@ -84,9 +84,9 @@ def test_unit_requires_airflow_for_ahu():
         zone_code="REEF-AIR",
         name="AHU",
         airflow_m3h=12000,
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
-    assert unit["filter"]["due_on"] == "2026-04-01"
+    assert unit["filter"]["due_on"] == "2023-04-01"
     dehum = air.create_unit(
         store,
         ACTOR,
@@ -128,7 +128,7 @@ def test_reading_in_band_no_alerts_and_dew_point_frozen():
         temperature_c=22,
         rh_pct=50,
         co2_ppm=700,
-        read_on="2026-06-01",
+        read_on="2023-06-01",
     )
     assert row["alerts"] == []
     assert row["dew_point_c"] == pytest.approx(11.1, abs=0.3)
@@ -146,7 +146,7 @@ def test_reading_alerts_for_each_parameter():
         rh_pct=80,
         co2_ppm=1600,
         ammonia_ppm=40,
-        read_on="2026-06-01",
+        read_on="2023-06-01",
     )
     params = {a["parameter"]: a for a in row["alerts"]}
     assert params["temperature"]["severity"] == "critical"
@@ -167,7 +167,7 @@ def test_reading_warning_severities():
         temperature_c=27,
         rh_pct=70,
         co2_ppm=1100,
-        read_on="2026-06-01",
+        read_on="2023-06-01",
     )
     severities = {a["parameter"]: a["severity"] for a in row["alerts"]}
     assert severities["temperature"] == "warning"
@@ -179,13 +179,13 @@ def test_reading_validation():
     store = make_store()
     seed_zone(store)
     with pytest.raises(ValidationError):
-        air.record_reading(store, ACTOR, "REEF-AIR", read_on="2026-06-01")
+        air.record_reading(store, ACTOR, "REEF-AIR", read_on="2023-06-01")
     with pytest.raises(ValidationError):
         air.record_reading(store, ACTOR, "REEF-AIR", rh_pct=140)
-    air.record_reading(store, ACTOR, "REEF-AIR", temperature_c=22, read_on="2026-06-01")
+    air.record_reading(store, ACTOR, "REEF-AIR", temperature_c=22, read_on="2023-06-01")
     with pytest.raises(ConflictError):
         air.record_reading(
-            store, ACTOR, "REEF-AIR", temperature_c=23, read_on="2026-06-01"
+            store, ACTOR, "REEF-AIR", temperature_c=23, read_on="2023-06-01"
         )
 
 
@@ -193,7 +193,7 @@ def test_alert_ack_and_resolve():
     store = make_store()
     seed_zone(store)
     row = air.record_reading(
-        store, ACTOR, "REEF-AIR", co2_ppm=2000, read_on="2026-06-01"
+        store, ACTOR, "REEF-AIR", co2_ppm=2000, read_on="2023-06-01"
     )
     alert_id = row["alerts"][0]["id"]
     with pytest.raises(ConflictError):
@@ -212,7 +212,7 @@ def test_alert_ack_and_resolve():
     assert closed["status"] == "closed"
     with pytest.raises(ConflictError):
         air.record_reading(
-            store, ACTOR, "REEF-AIR", temperature_c=22, read_on="2026-06-02"
+            store, ACTOR, "REEF-AIR", temperature_c=22, read_on="2023-06-02"
         )
 
 
@@ -226,13 +226,13 @@ def test_zone_audit_under_ventilated_and_condensation():
         zone_code="REEF-AIR",
         name="AHU",
         airflow_m3h=6000,
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
         filter_interval_days=30,
     )
     air.record_reading(
-        store, ACTOR, "REEF-AIR", temperature_c=26, rh_pct=75, read_on="2026-06-01"
+        store, ACTOR, "REEF-AIR", temperature_c=26, rh_pct=75, read_on="2023-06-01"
     )
-    audit = air.zone_audit(store, "REEF-AIR", as_of="2026-06-02")
+    audit = air.zone_audit(store, "REEF-AIR", as_of="2023-06-02")
     assert audit["required_airflow_m3h"] == 12000
     assert audit["delivered_ach"] == 3.0
     assert audit["airflow_percent_of_required"] == 50.0
@@ -252,7 +252,7 @@ def test_zone_audit_ok():
         zone_code="REEF-AIR",
         name="AHU",
         airflow_m3h=13000,
-        installed_on="2026-05-20",
+        installed_on="2023-05-20",
     )
     air.record_reading(
         store,
@@ -261,9 +261,9 @@ def test_zone_audit_ok():
         temperature_c=22,
         rh_pct=50,
         co2_ppm=600,
-        read_on="2026-06-01",
+        read_on="2023-06-01",
     )
-    audit = air.zone_audit(store, "REEF-AIR", as_of="2026-06-02")
+    audit = air.zone_audit(store, "REEF-AIR", as_of="2023-06-02")
     assert audit["verdict"] == "ok"
     assert audit["problems"] == []
 
@@ -278,19 +278,19 @@ def test_filter_change_and_due_listing():
         zone_code="REEF-AIR",
         name="AHU",
         airflow_m3h=12000,
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
         filter_interval_days=90,
     )
-    due = air.filters_due(store, as_of="2026-03-25", within_days=14)
+    due = air.filters_due(store, as_of="2023-03-25", within_days=14)
     assert [r["code"] for r in due] == ["AHU-1"]
     with pytest.raises(ValidationError):
-        air.change_filter(store, ACTOR, "AHU-1", changed_on="2025-12-01")
+        air.change_filter(store, ACTOR, "AHU-1", changed_on="2022-12-01")
     change = air.change_filter(
-        store, ACTOR, "AHU-1", changed_on="2026-03-26", cost="145.50"
+        store, ACTOR, "AHU-1", changed_on="2023-03-26", cost="145.50"
     )
     assert change["cost_cents"] == 14550
-    assert change["unit"]["filter_installed_on"] == "2026-03-26"
-    assert air.filters_due(store, as_of="2026-03-27", within_days=14) == []
+    assert change["unit"]["filter_installed_on"] == "2023-03-26"
+    assert air.filters_due(store, as_of="2023-03-27", within_days=14) == []
 
 
 def test_air_report_aggregates():
@@ -305,9 +305,9 @@ def test_air_report_aggregates():
         volume_m3=500,
     )
     air.record_reading(
-        store, ACTOR, "REEF-AIR", temperature_c=29, rh_pct=80, read_on="2026-06-01"
+        store, ACTOR, "REEF-AIR", temperature_c=29, rh_pct=80, read_on="2023-06-01"
     )
-    report = air.air_report(store, as_of="2026-06-02", days=30)
+    report = air.air_report(store, as_of="2023-06-02", days=30)
     assert report["zone_count"] == 2
     assert report["readings_in_window"] == 1
     assert report["open_alerts"] >= 2
@@ -325,6 +325,6 @@ def test_list_filters():
         store, ACTOR, code="AHU-1", zone_code="REEF-AIR", name="AHU", airflow_m3h=12000
     )
     assert len(air.list_units(store, zone_code="REEF-AIR")) == 1
-    air.record_reading(store, ACTOR, "REEF-AIR", co2_ppm=2000, read_on="2026-06-01")
+    air.record_reading(store, ACTOR, "REEF-AIR", co2_ppm=2000, read_on="2023-06-01")
     assert len(air.list_alerts(store, status="open")) == 1
     assert len(air.list_readings(store, zone_code="REEF-AIR")) == 1

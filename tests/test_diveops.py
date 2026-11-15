@@ -9,7 +9,7 @@ from reefly import diveops, keepers, ops, tanks
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-10"
+DAY = "2023-08-10"
 
 
 def seeded():
@@ -22,8 +22,8 @@ def seeded():
         name="Ana",
         role="diver",
         dive_cert_level="divemaster",
-        dive_cert_expires_on="2027-01-01",
-        first_aid_expires_on="2027-01-01",
+        dive_cert_expires_on="2024-01-01",
+        first_aid_expires_on="2024-01-01",
     )
     keepers.create_keeper(
         store,
@@ -32,7 +32,7 @@ def seeded():
         name="Ben",
         role="diver",
         dive_cert_level="advanced",
-        dive_cert_expires_on="2027-01-01",
+        dive_cert_expires_on="2024-01-01",
     )
     keepers.create_keeper(
         store,
@@ -41,7 +41,7 @@ def seeded():
         name="Cid",
         role="diver",
         dive_cert_level="open-water",
-        dive_cert_expires_on="2027-01-01",
+        dive_cert_expires_on="2024-01-01",
     )
     keepers.create_keeper(
         store,
@@ -50,8 +50,8 @@ def seeded():
         name="Dan",
         role="senior-keeper",
         dive_cert_level="rescue",
-        dive_cert_expires_on="2027-01-01",
-        first_aid_expires_on="2027-01-01",
+        dive_cert_expires_on="2024-01-01",
+        first_aid_expires_on="2024-01-01",
     )
     keepers.create_keeper(store, ACTOR, code="EVE", name="Eve", role="keeper")
     keepers.create_keeper(
@@ -61,7 +61,7 @@ def seeded():
         name="Fay",
         role="diver",
         dive_cert_level="advanced",
-        dive_cert_expires_on="2026-08-01",
+        dive_cert_expires_on="2023-08-01",
     )
     for code in ("CYL-1", "CYL-2", "CYL-3"):
         diveops.create_cylinder(
@@ -69,16 +69,16 @@ def seeded():
             ACTOR,
             code=code,
             size_litres=12,
-            last_visual_on="2026-06-01",
-            last_hydro_on="2025-06-01",
+            last_visual_on="2023-06-01",
+            last_hydro_on="2022-06-01",
         )
     diveops.create_cylinder(
         store,
         ACTOR,
         code="CYL-OLD",
         size_litres=10,
-        last_visual_on="2025-01-01",
-        last_hydro_on="2025-06-01",
+        last_visual_on="2022-01-01",
+        last_hydro_on="2022-06-01",
     )
     return store
 
@@ -291,7 +291,7 @@ def test_cert_depth_and_duration_limits() -> None:
         code="LONG-1",
         tank_code="REEF-1",
         purpose="survey",
-        planned_on="2026-08-11",
+        planned_on="2023-08-11",
         start_time="10:00",
         planned_duration_minutes=90,
         max_depth_m=6,
@@ -303,7 +303,7 @@ def test_cert_depth_and_duration_limits() -> None:
     )
     for item in diveops.CHECKLIST:
         diveops.record_check(
-            store, ACTOR, "LONG-1", item=item, keeper_code="DAN", on="2026-08-11"
+            store, ACTOR, "LONG-1", item=item, keeper_code="DAN", on="2023-08-11"
         )
     diveops.assign_cylinder(
         store, ACTOR, "LONG-1", cylinder_code="CYL-1", keeper_code="ANA", start_bar=220
@@ -313,7 +313,7 @@ def test_cert_depth_and_duration_limits() -> None:
     )
     with pytest.raises(ConflictError) as exc:
         diveops.approve_plan(
-            store, ACTOR, "LONG-1", approver_code="EVE", on="2026-08-11"
+            store, ACTOR, "LONG-1", approver_code="EVE", on="2023-08-11"
         )
     assert exc.value.code == "duration_over_cert_limit"
 
@@ -329,7 +329,7 @@ def test_cylinder_rules() -> None:
         code="DIVE-2",
         tank_code="REEF-1",
         purpose="inspection",
-        planned_on="2026-08-11",
+        planned_on="2023-08-11",
         start_time="10:00",
     )
     diveops.add_team_member(store, ACTOR, "DIVE-2", keeper_code="ANA", role="diver")
@@ -371,7 +371,7 @@ def test_cylinder_rules() -> None:
     )
     with pytest.raises(ValidationError):
         diveops.record_inspection(
-            store, ACTOR, "CYL-OLD", kind="visual", on="2026-01-01", keeper_code="ANA"
+            store, ACTOR, "CYL-OLD", kind="visual", on="2023-01-01", keeper_code="ANA"
         )
     with pytest.raises(ConflictError) as exc:
         diveops.set_cylinder_status(
@@ -387,7 +387,7 @@ def test_execution_flow() -> None:
         diveops.enter_water(store, ACTOR, "DIVE-1", on=DAY)
     diveops.approve_plan(store, ACTOR, "DIVE-1", approver_code="EVE", on=DAY)
     with pytest.raises(ConflictError) as exc:
-        diveops.enter_water(store, ACTOR, "DIVE-1", on="2026-08-11")
+        diveops.enter_water(store, ACTOR, "DIVE-1", on="2023-08-11")
     assert exc.value.code == "entry_off_plan"
     entered = diveops.enter_water(store, ACTOR, "DIVE-1", on=DAY, start_time="10:05")
     assert entered["status"] == "in_water" and entered["entered_minute"] == 605
@@ -445,7 +445,7 @@ def test_abort_cancel_and_due() -> None:
         code="DIVE-3",
         tank_code="REEF-1",
         purpose="cleaning",
-        planned_on="2026-08-09",
+        planned_on="2023-08-09",
         start_time="09:00",
     )
     due = diveops.due_diveops(store, as_of=DAY)
@@ -535,9 +535,9 @@ def test_diveops_cli(tmp_path, capsys) -> None:
                 "--dive-cert-level",
                 level,
                 "--dive-cert-expires-on",
-                "2027-01-01",
+                "2024-01-01",
                 "--first-aid-expires-on",
-                "2027-01-01",
+                "2024-01-01",
             )
             == 0
         )
@@ -551,9 +551,9 @@ def test_diveops_cli(tmp_path, capsys) -> None:
                 "--size-litres",
                 "12",
                 "--last-visual-on",
-                "2026-06-01",
+                "2023-06-01",
                 "--last-hydro-on",
-                "2025-06-01",
+                "2022-06-01",
             )
             == 0
         )

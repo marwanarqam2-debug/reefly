@@ -161,13 +161,13 @@ def test_quarantine_intake_via_specimen_create() -> None:
         species_code="CLOWN",
         tank_code="QT-1",
         quantity=2,
-        acquired_on="2026-01-01",
+        acquired_on="2023-01-01",
     )
     assert row["status"] == "quarantine"
     cases = quarantine.list_cases(store, status="observing")
     assert len(cases) == 1
     assert cases[0]["observation_days"] == 30
-    assert cases[0]["earliest_clearance_on"] == "2026-01-31"
+    assert cases[0]["earliest_clearance_on"] == "2023-01-31"
     with pytest.raises(ConflictError) as exc:
         specimens.transfer_specimen(store, ACTOR, "CLOWNS-Q", "REEF-1")
     assert exc.value.code == "specimen_in_quarantine"

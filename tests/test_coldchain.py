@@ -9,7 +9,7 @@ from reefly import coldchain, feeding, health, keepers, ops, specimens
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -33,7 +33,7 @@ def seeded():
         name="Frozen mysis",
         kind="frozen",
         stock_grams=5000,
-        expires_on="2027-01-01",
+        expires_on="2024-01-01",
     )
     health.create_medication(
         store,
@@ -42,7 +42,7 @@ def seeded():
         name="Praziquantel",
         unit="ml",
         stock_amount=500,
-        expires_on="2027-01-01",
+        expires_on="2024-01-01",
     )
     coldchain.create_unit(
         store,
@@ -98,7 +98,7 @@ def test_unit_creation_band_rails():
     store = seeded()
     unit = coldchain.get_unit(store, "FREEZER-1", as_of=DAY)
     assert unit["status"] == "active"
-    assert unit["calibration_due_on"] == "2027-01-30"
+    assert unit["calibration_due_on"] == "2024-01-30"
     assert unit["check_overdue"] is True  # never checked
     with pytest.raises(ValidationError) as exc:
         coldchain.create_unit(
@@ -129,7 +129,7 @@ def test_store_item_guards_and_expiry_inheritance():
     store = seeded()
     item = store_mysis(store)
     assert item["label"] == "Frozen mysis"
-    assert item["expires_on"] == "2027-01-01"
+    assert item["expires_on"] == "2024-01-01"
     assert item["status"] == "stored"
     with pytest.raises(ConflictError) as exc:
         store_mysis(store, quantity=99999)
@@ -161,10 +161,10 @@ def test_store_item_guards_and_expiry_inheritance():
         quantity=2,
         unit_label="box",
         stored_on=DAY,
-        expires_on="2026-08-10",
+        expires_on="2023-08-10",
     )
     assert other["expired"] is False
-    items = coldchain.list_items(store, as_of="2026-08-15")
+    items = coldchain.list_items(store, as_of="2023-08-15")
     reagent = next(row for row in items if row["id"] == other["id"])
     assert reagent["expired"] is True
     removed = coldchain.remove_item(store, ACTOR, other["id"], reason="used up")
@@ -181,7 +181,7 @@ def test_in_range_readings_and_due_checks():
     assert unit["check_overdue"] is False
     due = coldchain.due_checks(store, as_of=DAY)
     assert [row["code"] for row in due] == ["FRIDGE-1"]
-    due = coldchain.due_checks(store, as_of="2026-08-06")
+    due = coldchain.due_checks(store, as_of="2023-08-06")
     assert {row["code"] for row in due} == {"FREEZER-1", "FRIDGE-1"}
     with pytest.raises(ValidationError):
         reading(store, on=DAY, time="08:00")
@@ -219,12 +219,12 @@ def test_critical_excursion_quarantines_and_blocks_feeding():
         starts_on=DAY,
     )
     feeding.record_feeding(store, ACTOR, plan["id"], fed_on=DAY)
-    result = reading(store, temp=-10, on="2026-08-04")  # 8C over
+    result = reading(store, temp=-10, on="2023-08-04")  # 8C over
     assert result["items_quarantined"] == 1
     quarantined = coldchain.list_items(store, status="quarantined")
     assert quarantined[0]["id"] == item["id"]
     with pytest.raises(ConflictError) as exc:
-        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-08-04")
+        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-08-04")
     assert exc.value.code == "feed_quarantined"
     with pytest.raises(ConflictError):
         coldchain.remove_item(store, ACTOR, item["id"])
@@ -236,17 +236,17 @@ def test_critical_excursion_quarantines_and_blocks_feeding():
         decision="release",
         keeper_code="BEN",
         reason="core temp still -19C, surface reading only",
-        decided_on="2026-08-04",
+        decided_on="2023-08-04",
     )
     assert decided["status"] == "stored"
-    feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-08-05")
+    feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-08-05")
     assert ops.domain_violations(store) == []
 
 
 def test_discard_deducts_stock_pool():
     store = seeded()
     item = store_mysis(store, quantity=2000)
-    reading(store, temp=-5, on="2026-08-04")
+    reading(store, temp=-5, on="2023-08-04")
     decided = coldchain.decide_quarantined_item(
         store,
         ACTOR,
@@ -254,7 +254,7 @@ def test_discard_deducts_stock_pool():
         decision="discard",
         keeper_code="BEN",
         reason="thawed through, refreeze unsafe",
-        decided_on="2026-08-04",
+        decided_on="2023-08-04",
     )
     assert decided["status"] == "discarded"
     assert feeding.get_feed(store, "MYSIS")["stock_grams"] == 3000
@@ -292,16 +292,16 @@ def test_medication_quarantine_blocks_dosing():
         starts_on=DAY,
     )
     health.administer(store, ACTOR, course["id"], given_on=DAY)
-    reading(store, unit="FRIDGE-1", temp=15, on="2026-08-04")
+    reading(store, unit="FRIDGE-1", temp=15, on="2023-08-04")
     with pytest.raises(ConflictError) as exc:
-        health.administer(store, ACTOR, course["id"], given_on="2026-08-04")
+        health.administer(store, ACTOR, course["id"], given_on="2023-08-04")
     assert exc.value.code == "medication_quarantined"
 
 
 def test_excursion_acknowledge_and_resolve_needs_recovery():
     store = seeded()
     store_mysis(store)
-    result = reading(store, temp=-10, on="2026-08-04")
+    result = reading(store, temp=-10, on="2023-08-04")
     excursion_id = result["excursion_id"]
     with pytest.raises(ConflictError) as exc:
         coldchain.resolve_excursion(
@@ -310,7 +310,7 @@ def test_excursion_acknowledge_and_resolve_needs_recovery():
             excursion_id,
             keeper_code="BEN",
             corrective_action="replaced compressor",
-            resolved_on="2026-08-04",
+            resolved_on="2023-08-04",
         )
     assert exc.value.code == "recovery_unproven"
     acked = coldchain.acknowledge_excursion(
@@ -318,17 +318,17 @@ def test_excursion_acknowledge_and_resolve_needs_recovery():
         ACTOR,
         excursion_id,
         keeper_code="ANA",
-        acknowledged_on="2026-08-04",
+        acknowledged_on="2023-08-04",
     )
     assert acked["status"] == "acknowledged"
-    reading(store, temp=-20, on="2026-08-04", time="15:00")
+    reading(store, temp=-20, on="2023-08-04", time="15:00")
     resolved = coldchain.resolve_excursion(
         store,
         ACTOR,
         excursion_id,
         keeper_code="BEN",
         corrective_action="replaced compressor, holding -20C",
-        resolved_on="2026-08-04",
+        resolved_on="2023-08-04",
     )
     assert resolved["status"] == "resolved"
     # Resolving does not release quarantined stock by itself.
@@ -340,10 +340,10 @@ def test_excursion_acknowledge_and_resolve_needs_recovery():
             excursion_id,
             keeper_code="BEN",
             corrective_action="again",
-            resolved_on="2026-08-05",
+            resolved_on="2023-08-05",
         )
     # A later excursion is a new record, not a reopened one.
-    result = reading(store, temp=-17, on="2026-08-05")
+    result = reading(store, temp=-17, on="2023-08-05")
     assert result["excursion_id"] != excursion_id
 
 
@@ -366,11 +366,11 @@ def test_unit_status_and_calibration():
         ACTOR,
         "FREEZER-1",
         keeper_code="ANA",
-        calibrated_on="2026-08-10",
+        calibrated_on="2023-08-10",
     )
-    assert calibrated["last_calibrated_on"] == "2026-08-10"
-    assert calibrated["calibration_due_on"] == "2027-02-06"
-    due = coldchain.due_checks(store, as_of="2027-03-01")
+    assert calibrated["last_calibrated_on"] == "2023-08-10"
+    assert calibrated["calibration_due_on"] == "2024-02-06"
+    due = coldchain.due_checks(store, as_of="2024-03-01")
     freezer = next(row for row in due if row["code"] == "FREEZER-1")
     assert "calibration due" in freezer["reason"]
 
@@ -379,9 +379,9 @@ def test_report_rolls_up():
     store = seeded()
     store_mysis(store)
     reading(store, temp=-20, on=DAY)
-    reading(store, temp=-10, on="2026-08-04")
-    reading(store, temp=-20, on="2026-08-04", time="15:00")
-    report = coldchain.coldchain_report(store, as_of="2026-08-05", days=30)
+    reading(store, temp=-10, on="2023-08-04")
+    reading(store, temp=-20, on="2023-08-04", time="15:00")
+    report = coldchain.coldchain_report(store, as_of="2023-08-05", days=30)
     assert report["units"] == 2
     assert report["readings"] == 3
     assert report["in_range_percent"] == 66.7

@@ -42,7 +42,7 @@ def daily_plan(store: Store, **kwargs: object) -> dict:
         tank_code="REEF-1",
         feed_code="PELLET",
         ration_grams=100,
-        starts_on="2026-01-05",
+        starts_on="2023-01-05",
         **kwargs,  # type: ignore[arg-type]
     )
 
@@ -58,15 +58,15 @@ def test_migration_59_columns_exist() -> None:
 
 def test_fasting_weekdays_skip_schedule_and_refuse_feeding() -> None:
     store = seeded()
-    # 2026-01-05 is a Monday; fast Mondays and Thursdays.
+    # 2023-01-05 is a Monday; fast Mondays and Thursdays.
     plan = daily_plan(store, fasting_weekdays="mon,thu")
-    assert plan["next_due_on"] == "2026-01-06"
+    assert plan["next_due_on"] == "2023-01-06"
     with pytest.raises(ConflictError) as exc:
-        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-05")
+        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-05")
     assert exc.value.code == "fasting_day"
-    event = feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-07")
-    assert event["next_due_on"] == "2026-01-09"  # Thursday skipped
-    due = feeding.due_plans(store, on="2026-01-09")
+    event = feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-07")
+    assert event["next_due_on"] == "2023-01-09"  # Thursday skipped
+    due = feeding.due_plans(store, on="2023-01-09")
     assert due[0]["fasting_weekdays"] == ["mon", "thu"]
 
 
@@ -87,7 +87,7 @@ def test_fasting_validation() -> None:
             ration_grams=100,
             interval_days=2,
             fasting_weekdays="mon",
-            starts_on="2026-01-05",
+            starts_on="2023-01-05",
         )
     assert exc.value.code == "fasting_needs_daily"
 
@@ -95,31 +95,31 @@ def test_fasting_validation() -> None:
 def test_critical_nitrogen_alert_blocks_feeding_until_override() -> None:
     store = seeded()
     plan = daily_plan(store)
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-01-05", ammonia=0.5)
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-01-05", ammonia=0.5)
     assert feeding.blocking_alerts(store, "REEF-1")
     with pytest.raises(ConflictError) as exc:
-        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-05")
+        feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-05")
     assert exc.value.code == "water_alert_block"
     with pytest.raises(ConflictError) as exc:
         feeding.record_feeding(
             store,
             ACTOR,
             plan["id"],
-            fed_on="2026-01-05",
+            fed_on="2023-01-05",
             override_by="EVE",
             override_reason="looks hungry",
         )
     assert exc.value.code == "override_senior_required"
     with pytest.raises(ValidationError) as exc:
         feeding.record_feeding(
-            store, ACTOR, plan["id"], fed_on="2026-01-05", override_by="ANA"
+            store, ACTOR, plan["id"], fed_on="2023-01-05", override_by="ANA"
         )
     assert exc.value.code == "override_reason_required"
     event = feeding.record_feeding(
         store,
         ACTOR,
         plan["id"],
-        fed_on="2026-01-05",
+        fed_on="2023-01-05",
         override_by="ANA",
         override_reason="medicated ration, vet directed",
     )
@@ -127,9 +127,9 @@ def test_critical_nitrogen_alert_blocks_feeding_until_override() -> None:
     assert "vet directed" in event["override_reason"]
     assert ops.domain_violations(store) == []
     # A clean retest auto-resolves the alert and feeding flows again.
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-01-06", ammonia=0.0)
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-01-06", ammonia=0.0)
     assert feeding.blocking_alerts(store, "REEF-1") == []
-    event = feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-06")
+    event = feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-06")
     assert event["override_by"] is None
     assert event["override_reason"] == ""
 
@@ -137,17 +137,17 @@ def test_critical_nitrogen_alert_blocks_feeding_until_override() -> None:
 def test_warning_alert_does_not_block() -> None:
     store = seeded()
     plan = daily_plan(store)
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-01-05", ammonia=0.05)
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-01-05", ammonia=0.05)
     alerts = water.list_alerts(store, status="open")
     assert alerts and alerts[0]["severity"] == "warning"
-    feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-05")
+    feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-05")
 
 
 def test_escalate_overdue_spawns_one_urgent_task_per_stretch() -> None:
     store = seeded()
     plan = daily_plan(store)
-    assert feeding.escalate_overdue(store, ACTOR, as_of="2026-01-07") == []
-    escalated = feeding.escalate_overdue(store, ACTOR, as_of="2026-01-09")
+    assert feeding.escalate_overdue(store, ACTOR, as_of="2023-01-07") == []
+    escalated = feeding.escalate_overdue(store, ACTOR, as_of="2023-01-09")
     assert len(escalated) == 1
     assert escalated[0]["days_overdue"] == 4
     task = keepers.get_task(store, int(escalated[0]["task_id"]))
@@ -155,10 +155,10 @@ def test_escalate_overdue_spawns_one_urgent_task_per_stretch() -> None:
     assert task["kind"] == "feeding"
     assert task["tank_code"] == "REEF-1"
     # Same stretch: no second task.
-    assert feeding.escalate_overdue(store, ACTOR, as_of="2026-01-10") == []
+    assert feeding.escalate_overdue(store, ACTOR, as_of="2023-01-10") == []
     # Fed, then slips again: a fresh escalation.
-    feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2026-01-10")
-    escalated = feeding.escalate_overdue(store, ACTOR, as_of="2026-01-15")
+    feeding.record_feeding(store, ACTOR, plan["id"], fed_on="2023-01-10")
+    escalated = feeding.escalate_overdue(store, ACTOR, as_of="2023-01-15")
     assert len(escalated) == 1
     assert escalated[0]["task_id"] != task["id"]
     assert ops.domain_violations(store) == []
@@ -171,14 +171,14 @@ def test_temperature_adjusted_ration_suggestion() -> None:
     assert base["temperature_factor"] == 1.0
     assert base["adjusted_grams_per_day"] == base["suggested_grams_per_day"]
     # Tank range 23-27, midpoint 25; 35C is +10 -> Q10 factor 2, clamped.
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-01-05", temperature=35)
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-01-05", temperature=35)
     hot = feeding.suggested_ration_grams(store, "REEF-1")
     assert hot["latest_temperature_c"] == 35
     assert hot["temperature_factor"] == 1.6
     assert hot["adjusted_grams_per_day"] == pytest.approx(
         base["suggested_grams_per_day"] * 1.6, rel=0.02
     )
-    water.record_test(store, ACTOR, "REEF-1", tested_on="2026-01-06", temperature=25)
+    water.record_test(store, ACTOR, "REEF-1", tested_on="2023-01-06", temperature=25)
     neutral = feeding.suggested_ration_grams(store, "REEF-1")
     assert neutral["temperature_factor"] == 1.0
 
@@ -186,10 +186,10 @@ def test_temperature_adjusted_ration_suggestion() -> None:
 def test_compliance_report_counts_schedule_vs_actual() -> None:
     store = seeded()
     plan = daily_plan(store, fasting_weekdays="mon,thu")
-    for day in ("2026-01-06", "2026-01-07", "2026-01-09", "2026-01-10"):
+    for day in ("2023-01-06", "2023-01-07", "2023-01-09", "2023-01-10"):
         feeding.record_feeding(store, ACTOR, plan["id"], fed_on=day, grams=110)
-    report = feeding.compliance_report(store, days=7, as_of="2026-01-11")
-    assert report["window_start"] == "2026-01-05"
+    report = feeding.compliance_report(store, days=7, as_of="2023-01-11")
+    assert report["window_start"] == "2023-01-05"
     row = report["plans"][0]
     # Due Tue 6, Wed 7, Fri 9, Sat 10, Sun 11 (Mon/Thu fast).
     assert row["expected"] == 5
@@ -198,5 +198,5 @@ def test_compliance_report_counts_schedule_vs_actual() -> None:
     assert row["mean_deviation_percent"] == 10.0
     assert row["total_grams"] == 440.0
     assert report["adherence_percent"] == 80.0
-    assert row["next_due_on"] == "2026-01-11"  # due today, not overdue
+    assert row["next_due_on"] == "2023-01-11"  # due today, not overdue
     assert report["overdue_plans"] == 0

@@ -9,7 +9,7 @@ from reefly import enrichment, keepers, ops, specimens, welfare
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -32,7 +32,7 @@ def seeded():
         species_code="CLOWN",
         tank_code="REEF-1",
         quantity=4,
-        acquired_on="2026-01-10",
+        acquired_on="2023-01-10",
     )
     keepers.create_keeper(store, ACTOR, code="ANA", name="Ana", role="keeper")
     keepers.create_keeper(store, ACTOR, code="BEN", name="Ben", role="senior-keeper")
@@ -49,7 +49,7 @@ def seeded():
             name=code.title(),
             kind=kind,
             tank_code="REEF-1",
-            introduced_on="2026-07-01",
+            introduced_on="2023-07-01",
         )
         enrichment.approve_item(
             store,
@@ -140,7 +140,7 @@ def test_schedule_requires_approved_resident_species() -> None:
         name="Laser pointer",
         kind="visual",
         tank_code="REEF-1",
-        introduced_on="2026-07-01",
+        introduced_on="2023-07-01",
     )
     with pytest.raises(ConflictError) as exc:
         schedule(store, item="LASER-1")
@@ -158,7 +158,7 @@ def test_schedule_requires_approved_resident_species() -> None:
         code="GOBY-1",
         species_code="GOBY",
         tank_code="REEF-1",
-        acquired_on="2026-02-01",
+        acquired_on="2023-02-01",
     )
     slot = schedule(store, item="LASER-1")
     assert slot["status"] == "scheduled"
@@ -169,14 +169,14 @@ def test_variety_window() -> None:
     store = seeded()
     schedule(store, on=DAY)
     with pytest.raises(ConflictError) as exc:
-        schedule(store, on="2026-08-09")
+        schedule(store, on="2023-08-09")
     assert exc.value.code == "variety_window"
     # Exactly one window later is allowed; a different item any day.
-    schedule(store, item="MIRROR-1", on="2026-08-04")
-    later = schedule(store, on="2026-08-10")
-    assert later["scheduled_on"] == "2026-08-10"
+    schedule(store, item="MIRROR-1", on="2023-08-04")
+    later = schedule(store, on="2023-08-10")
+    assert later["scheduled_on"] == "2023-08-10"
     with pytest.raises(ValidationError):
-        schedule(store, item="SCENT-1", on="2026-08-01")
+        schedule(store, item="SCENT-1", on="2023-08-01")
     assert ops.domain_violations(store) == []
 
 
@@ -213,13 +213,13 @@ def test_complete_slot_and_care_loop() -> None:
     assert state["state"] == "needs-cleaning"
     # Not schedulable until cleaned, even outside the variety window.
     with pytest.raises(ConflictError) as exc:
-        schedule(store, on="2026-08-20")
+        schedule(store, on="2023-08-20")
     assert exc.value.code == "item_not_available"
     cleaned = enrichment.item_care(
-        store, ACTOR, "PUZZLE-1", kind="cleaning", keeper_code="BEN", on="2026-08-04"
+        store, ACTOR, "PUZZLE-1", kind="cleaning", keeper_code="BEN", on="2023-08-04"
     )
     assert cleaned["state"] == "available"
-    schedule(store, on="2026-08-20")
+    schedule(store, on="2023-08-20")
     assert ops.domain_violations(store) == []
 
 
@@ -245,7 +245,7 @@ def test_repair_and_quarantine_states() -> None:
             store, ACTOR, "TOY-1", kind="cleaning", keeper_code="ANA", on=DAY
         )
     repaired = enrichment.item_care(
-        store, ACTOR, "TOY-1", kind="repair-done", keeper_code="BEN", on="2026-08-06"
+        store, ACTOR, "TOY-1", kind="repair-done", keeper_code="BEN", on="2023-08-06"
     )
     # Repair returns to needs-cleaning, never straight into a tank.
     assert repaired["state"] == "needs-cleaning"
@@ -255,11 +255,11 @@ def test_repair_and_quarantine_states() -> None:
         "TOY-1",
         kind="quarantine",
         keeper_code="ANA",
-        on="2026-08-06",
+        on="2023-08-06",
         reason="suspect contamination",
     )
     released = enrichment.item_care(
-        store, ACTOR, "TOY-1", kind="release", keeper_code="BEN", on="2026-08-08"
+        store, ACTOR, "TOY-1", kind="release", keeper_code="BEN", on="2023-08-08"
     )
     assert released["state"] == "needs-cleaning"
     history = enrichment.get_item_state(store, "TOY-1")["care_history"]
@@ -275,24 +275,24 @@ def test_repair_and_quarantine_states() -> None:
 
 def test_plan_status_and_skip() -> None:
     store = seeded()
-    slot = schedule(store, on="2026-08-05")
+    slot = schedule(store, on="2023-08-05")
     skipped = enrichment.skip_slot(
-        store, ACTOR, slot["id"], reason="tank works", on="2026-08-05"
+        store, ACTOR, slot["id"], reason="tank works", on="2023-08-05"
     )
     assert skipped["status"] == "skipped"
-    future = schedule(store, item="MIRROR-1", on="2026-08-06")
+    future = schedule(store, item="MIRROR-1", on="2023-08-06")
     paused = enrichment.set_plan_status(
         store, ACTOR, "PLAN-1", "paused", reason="refurbishment", on=DAY
     )
     assert paused["status"] == "paused"
     assert enrichment.get_slot(store, future["id"])["status"] == "cancelled"
     with pytest.raises(ConflictError) as exc:
-        schedule(store, item="SCENT-1", on="2026-08-07")
+        schedule(store, item="SCENT-1", on="2023-08-07")
     assert exc.value.code == "plan_not_active"
     enrichment.set_plan_status(
         store, ACTOR, "PLAN-1", "active", reason="works done", on=DAY
     )
-    schedule(store, item="SCENT-1", on="2026-08-07")
+    schedule(store, item="SCENT-1", on="2023-08-07")
     assert ops.domain_violations(store) == []
 
 
@@ -309,15 +309,15 @@ def test_due_and_report() -> None:
         outcome="ignored",
         on=DAY,
     )
-    due = enrichment.due_enrichment(store, as_of="2026-08-12")
+    due = enrichment.due_enrichment(store, as_of="2023-08-12")
     kinds = {row["kind"] for row in due}
     assert "plan-unscheduled" in kinds
     assert "variety-below-target" in kinds
     assert "engagement-below-target" in kinds
     assert "cleaning-stale" in kinds
-    plan = enrichment.get_plan(store, "PLAN-1", as_of="2026-08-12")
+    plan = enrichment.get_plan(store, "PLAN-1", as_of="2023-08-12")
     assert plan["window_kinds"] == 0  # session fell out of the window
-    report = enrichment.enrichment_report(store, as_of="2026-08-12", days=30)
+    report = enrichment.enrichment_report(store, as_of="2023-08-12", days=30)
     assert report["done"] == 1 and report["avg_engagement"] == 1.0
     assert report["items_needs_cleaning"] == 1
     assert report["by_kind"][0]["kind"] == "food-puzzle"
@@ -327,14 +327,14 @@ def test_due_and_report() -> None:
 def test_variety_met_with_rotation() -> None:
     store = seeded()
     for offset, item in enumerate(("PUZZLE-1", "MIRROR-1", "SCENT-1")):
-        slot = schedule(store, item=item, on=f"2026-08-0{3 + offset}")
+        slot = schedule(store, item=item, on=f"2023-08-0{3 + offset}")
         enrichment.complete_slot(
             store,
             ACTOR,
             slot["id"],
             keeper_code="ANA",
             engagement=4,
-            on=f"2026-08-0{3 + offset}",
+            on=f"2023-08-0{3 + offset}",
         )
         enrichment.item_care(
             store,
@@ -342,9 +342,9 @@ def test_variety_met_with_rotation() -> None:
             item,
             kind="cleaning",
             keeper_code="BEN",
-            on=f"2026-08-0{3 + offset}",
+            on=f"2023-08-0{3 + offset}",
         )
-    plan = enrichment.get_plan(store, "PLAN-1", as_of="2026-08-05")
+    plan = enrichment.get_plan(store, "PLAN-1", as_of="2023-08-05")
     assert plan["window_kinds"] == 3 and plan["variety_met"] is True
     assert plan["engagement_met"] is True
     assert ops.domain_violations(store) == []

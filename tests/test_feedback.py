@@ -11,7 +11,7 @@ from reefly import events, feedback, keepers, ops, safety
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-10"
+DAY = "2023-08-10"
 
 
 def seeded():
@@ -39,7 +39,7 @@ def seeded():
 def case(store, code="FB-1", category="cleanliness", rating=2, **kwargs):
     kwargs.setdefault("channel", "email")
     kwargs.setdefault("summary", "something was wrong")
-    kwargs.setdefault("visit_on", "2026-08-09")
+    kwargs.setdefault("visit_on", "2023-08-09")
     kwargs.setdefault("reported_on", DAY)
     kwargs.setdefault("exhibit_code", "REEF")
     return feedback.create_case(
@@ -66,22 +66,22 @@ def test_priority_derivation_and_sla() -> None:
     store = seeded()
     safety_case = case(store, code="FB-S", category="safety", rating=5)
     assert safety_case["priority"] == "urgent"
-    assert safety_case["sla_due_on"] == "2026-08-11"
+    assert safety_case["sla_due_on"] == "2023-08-11"
     access = case(store, code="FB-A", category="accessibility", rating=4)
     assert access["priority"] == "urgent"
     unhappy = case(store, code="FB-U", category="value", rating=1)
     assert unhappy["priority"] == "high"
-    assert unhappy["sla_due_on"] == "2026-08-13"
+    assert unhappy["sla_due_on"] == "2023-08-13"
     middling = case(store, code="FB-M", category="exhibit", rating=3)
     assert middling["priority"] == "normal"
-    assert middling["sla_due_on"] == "2026-08-17"
+    assert middling["sla_due_on"] == "2023-08-17"
     happy = case(store, code="FB-H", category="staff", rating=5)
     assert happy["priority"] == "low"
-    assert happy["sla_due_on"] == "2026-08-24"
+    assert happy["sla_due_on"] == "2023-08-24"
     with pytest.raises(ValidationError):
         case(store, code="FB-X", rating=6)
     with pytest.raises(ValidationError):
-        case(store, code="FB-X", reported_on="2026-08-01")
+        case(store, code="FB-X", reported_on="2023-08-01")
     with pytest.raises(ConflictError):
         case(store, code="FB-H")
     with pytest.raises(NotFoundError):
@@ -91,14 +91,14 @@ def test_priority_derivation_and_sla() -> None:
 
 def test_repeat_issue_escalates_priority() -> None:
     store = seeded()
-    case(store, code="FB-1", reported_on="2026-08-01", visit_on="2026-07-31")
-    case(store, code="FB-2", reported_on="2026-08-05", visit_on="2026-08-04")
+    case(store, code="FB-1", reported_on="2023-08-01", visit_on="2023-07-31")
+    case(store, code="FB-2", reported_on="2023-08-05", visit_on="2023-08-04")
     third = case(store, code="FB-3", reported_on=DAY)
     # cleanliness rating 2 is high; two repeats in 30 days escalate.
     assert third["priority"] == "urgent"
     assert third["escalated"] is True
     assert third["repeat_count"] == 2
-    assert third["sla_due_on"] == "2026-08-11"
+    assert third["sla_due_on"] == "2023-08-11"
     # A different exhibit does not count toward the repeat.
     other = case(store, code="FB-4", exhibit_code="RIVER")
     assert other["priority"] == "high"
@@ -143,22 +143,22 @@ def test_lifecycle_gates() -> None:
         keeper_code="ANA",
         kind="apology",
         body="sorry about the mess",
-        on="2026-08-11",
+        on="2023-08-11",
     )
     assert response["kind"] == "apology"
-    assert feedback.get_case(store, "FB-1")["first_response_on"] == "2026-08-11"
+    assert feedback.get_case(store, "FB-1")["first_response_on"] == "2023-08-11"
     with pytest.raises(ValidationError):
-        feedback.transition_case(store, ACTOR, "FB-1", "resolved", on="2026-08-11")
+        feedback.transition_case(store, ACTOR, "FB-1", "resolved", on="2023-08-11")
     resolved = feedback.transition_case(
         store,
         ACTOR,
         "FB-1",
         "resolved",
         resolution_note="deep cleaned and rota changed",
-        on="2026-08-12",
+        on="2023-08-12",
     )
-    assert resolved["resolved_on"] == "2026-08-12"
-    closed = feedback.transition_case(store, ACTOR, "FB-1", "closed", on="2026-08-13")
+    assert resolved["resolved_on"] == "2023-08-12"
+    closed = feedback.transition_case(store, ACTOR, "FB-1", "closed", on="2023-08-13")
     assert closed["status"] == "closed"
     with pytest.raises(ConflictError):
         feedback.respond_to_case(
@@ -173,20 +173,20 @@ def test_reopen_window_and_sla_reset() -> None:
     case(store)
     worked(store)
     feedback.transition_case(
-        store, ACTOR, "FB-1", "resolved", resolution_note="fixed", on="2026-08-12"
+        store, ACTOR, "FB-1", "resolved", resolution_note="fixed", on="2023-08-12"
     )
-    feedback.transition_case(store, ACTOR, "FB-1", "closed", on="2026-08-13")
+    feedback.transition_case(store, ACTOR, "FB-1", "closed", on="2023-08-13")
     reopened = feedback.transition_case(
         store,
         ACTOR,
         "FB-1",
         "in-progress",
         reason="visitor says still dirty",
-        on="2026-08-20",
+        on="2023-08-20",
     )
     assert reopened["reopened_count"] == 1
     assert reopened["resolved_on"] is None
-    assert reopened["sla_due_on"] == "2026-08-23"  # high: +3 days
+    assert reopened["sla_due_on"] == "2023-08-23"  # high: +3 days
     feedback.respond_to_case(
         store,
         ACTOR,
@@ -194,7 +194,7 @@ def test_reopen_window_and_sla_reset() -> None:
         keeper_code="ANA",
         kind="update",
         body="looking again",
-        on="2026-08-20",
+        on="2023-08-20",
     )
     feedback.transition_case(
         store,
@@ -202,9 +202,9 @@ def test_reopen_window_and_sla_reset() -> None:
         "FB-1",
         "resolved",
         resolution_note="fixed properly",
-        on="2026-08-21",
+        on="2023-08-21",
     )
-    feedback.transition_case(store, ACTOR, "FB-1", "closed", on="2026-08-22")
+    feedback.transition_case(store, ACTOR, "FB-1", "closed", on="2023-08-22")
     with pytest.raises(ConflictError) as exc:
         feedback.transition_case(
             store,
@@ -212,7 +212,7 @@ def test_reopen_window_and_sla_reset() -> None:
             "FB-1",
             "in-progress",
             reason="too late",
-            on="2026-10-01",
+            on="2023-10-01",
         )
     assert exc.value.code == "reopen_window_passed"
     assert ops.domain_violations(store) == []
@@ -291,10 +291,10 @@ def test_safety_case_needs_link_before_closure() -> None:
         "FB-S",
         "resolved",
         resolution_note="barrier repaired",
-        on="2026-08-11",
+        on="2023-08-11",
     )
     with pytest.raises(ConflictError) as exc:
-        feedback.transition_case(store, ACTOR, "FB-S", "closed", on="2026-08-12")
+        feedback.transition_case(store, ACTOR, "FB-S", "closed", on="2023-08-12")
     assert exc.value.code == "safety_link_required"
     incident = safety.report_incident(
         store,
@@ -303,17 +303,17 @@ def test_safety_case_needs_link_before_closure() -> None:
         severity="medium",
         title="Slip by reef tank",
         exhibit_code="REEF",
-        occurred_on="2026-08-09",
+        occurred_on="2023-08-09",
         people_affected=1,
     )
     with pytest.raises(NotFoundError):
         feedback.link_safety(store, ACTOR, "FB-S", incident_code="INC-9999")
     linked = feedback.link_safety(
-        store, ACTOR, "FB-S", incident_code=incident["code"], on="2026-08-12"
+        store, ACTOR, "FB-S", incident_code=incident["code"], on="2023-08-12"
     )
     assert linked["safety_incident_code"] == incident["code"]
     assert (
-        feedback.transition_case(store, ACTOR, "FB-S", "closed", on="2026-08-12")[
+        feedback.transition_case(store, ACTOR, "FB-S", "closed", on="2023-08-12")[
             "status"
         ]
         == "closed"
@@ -323,7 +323,7 @@ def test_safety_case_needs_link_before_closure() -> None:
 
 def test_due_and_report() -> None:
     store = seeded()
-    case(store, code="FB-OLD", reported_on="2026-08-01", visit_on="2026-07-31")
+    case(store, code="FB-OLD", reported_on="2023-08-01", visit_on="2023-07-31")
     case(store, code="FB-URGENT", category="safety", rating=2)
     case(store, code="FB-DONE", category="staff", rating=5)
     worked(store, code="FB-DONE")
@@ -333,12 +333,12 @@ def test_due_and_report() -> None:
     feedback.transition_case(
         store, ACTOR, "FB-DONE", "resolved", resolution_note="thanked them", on=DAY
     )
-    due = feedback.due_feedback(store, as_of="2026-08-20")
+    due = feedback.due_feedback(store, as_of="2023-08-20")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("FB-OLD", "sla-breached") in kinds
     assert ("FB-URGENT", "urgent-unassigned") in kinds
     assert ("FB-URGENT", "safety-unlinked") in kinds
-    report = feedback.feedback_report(store, as_of="2026-08-20", days=90)
+    report = feedback.feedback_report(store, as_of="2023-08-20", days=90)
     assert report["cases"] == 3
     assert report["open_cases"] == 2
     assert report["resolved_cases"] == 1
@@ -379,7 +379,7 @@ def test_cli_feedback(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--summary",
             "dirty glass",
             "--visit-on",
-            "2026-08-09",
+            "2023-08-09",
             "--reported-on",
             DAY,
             "--exhibit",
@@ -433,13 +433,13 @@ def test_cli_feedback(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--resolution-note",
             "deep cleaned",
             "--on",
-            "2026-08-11",
+            "2023-08-11",
         )
         == 0
     )
-    assert run("feedback", "close", "FB-1", "--on", "2026-08-12") == 0
-    assert run("feedback", "show", "FB-1", "--as-of", "2026-08-12") == 0
-    assert run("feedback", "due", "--as-of", "2026-08-12") == 0
+    assert run("feedback", "close", "FB-1", "--on", "2023-08-12") == 0
+    assert run("feedback", "show", "FB-1", "--as-of", "2023-08-12") == 0
+    assert run("feedback", "due", "--as-of", "2023-08-12") == 0
     capsys.readouterr()
     assert (
         main(
@@ -452,7 +452,7 @@ def test_cli_feedback(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
                 "feedback",
                 "report",
                 "--as-of",
-                "2026-08-12",
+                "2023-08-12",
             ]
         )
         == 0

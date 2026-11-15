@@ -21,7 +21,7 @@ def make_unit(store: Store, **overrides: object) -> dict:
         "pump_flow_lph": 10_000,
         "rated_air_lph": 6_000,
         "cup_capacity_litres": 200,
-        "installed_on": "2026-01-01",
+        "installed_on": "2023-01-01",
     }
     kwargs.update(overrides)
     return skimmer.create_unit(store, ACTOR, **kwargs)
@@ -40,7 +40,7 @@ def fit_reading(store: Store, **overrides: object) -> dict:
         "salinity_ppt": 35,
         "foam_height_cm": 10,
         "period_days": 7,
-        "read_on": "2026-01-08",
+        "read_on": "2023-01-08",
     }
     kwargs.update(overrides)
     return skimmer.record_reading(store, ACTOR, "SK-1", **kwargs)
@@ -60,7 +60,7 @@ def test_create_and_decorate() -> None:
     assert unit["status"] == "standby"
     assert unit["rated_ratio"] == pytest.approx(1.25)
     assert unit["cup_percent"] == 0
-    assert unit["next_neck_clean_due_on"] == "2026-01-08"
+    assert unit["next_neck_clean_due_on"] == "2023-01-08"
     assert skimmer.list_units(store, tank_code="REEF-1")[0]["code"] == "SK-1"
     with pytest.raises(ConflictError) as exc:
         skimmer.create_unit(
@@ -163,11 +163,11 @@ def test_air_loss_degrades_and_recovers_with_airline_clean() -> None:
     incidents = skimmer.list_incidents(store, status="open")
     assert incidents[0]["kind"] == "air-loss"
     # A fit reading alone does not clear it.
-    reading = fit_reading(store, read_on="2026-01-09")
+    reading = fit_reading(store, read_on="2023-01-09")
     assert reading["verdict"] == "fit"
     assert reading["unit_status"] == "degraded"
-    skimmer.clean_airline(store, ACTOR, "SK-1", cleaned_on="2026-01-10")
-    reading = fit_reading(store, read_on="2026-01-11")
+    skimmer.clean_airline(store, ACTOR, "SK-1", cleaned_on="2023-01-10")
+    reading = fit_reading(store, read_on="2023-01-11")
     assert reading["unit_status"] == "running"
     assert skimmer.list_incidents(store, status="closed")
 
@@ -176,15 +176,15 @@ def test_cup_overflow_measures_excess_and_recovers() -> None:
     store = make_store()
     running_unit(store)
     reading = fit_reading(
-        store, skimmate_litres=250, period_days=30, read_on="2026-01-31"
+        store, skimmate_litres=250, period_days=30, read_on="2023-01-31"
     )
     assert reading["verdict"] == "cup-overflow"
     assert reading["overflow_litres"] == pytest.approx(50)
     assert reading["cup_level_after"] == pytest.approx(200)
-    event = skimmer.empty_cup(store, ACTOR, "SK-1", emptied_on="2026-02-01")
+    event = skimmer.empty_cup(store, ACTOR, "SK-1", emptied_on="2023-02-01")
     assert event["cup_level_before"] == pytest.approx(200)
     assert skimmer.get_unit(store, "SK-1")["cup_level_litres"] == 0
-    reading = fit_reading(store, read_on="2026-02-02")
+    reading = fit_reading(store, read_on="2023-02-02")
     assert reading["unit_status"] == "running"
 
 
@@ -195,9 +195,9 @@ def test_over_skimming_degrades_and_adjustment_recovers() -> None:
     assert reading["verdict"] == "over-skimming"
     assert reading["unit_status"] == "degraded"
     skimmer.adjust_foam(
-        store, ACTOR, "SK-1", foam_height_cm=7, adjusted_on="2026-01-09"
+        store, ACTOR, "SK-1", foam_height_cm=7, adjusted_on="2023-01-09"
     )
-    reading = fit_reading(store, foam_height_cm=7, read_on="2026-01-10")
+    reading = fit_reading(store, foam_height_cm=7, read_on="2023-01-10")
     assert reading["verdict"] == "fit"
     assert reading["unit_status"] == "running"
 
@@ -207,8 +207,8 @@ def test_under_skimming_degrades_and_neck_clean_recovers() -> None:
     running_unit(store)
     reading = fit_reading(store, skimmate_litres=0.1, foam_height_cm=3)
     assert reading["verdict"] == "under-skimming"
-    skimmer.clean_neck(store, ACTOR, "SK-1", cleaned_on="2026-01-09")
-    reading = fit_reading(store, read_on="2026-01-10")
+    skimmer.clean_neck(store, ACTOR, "SK-1", cleaned_on="2023-01-09")
+    reading = fit_reading(store, read_on="2023-01-10")
     assert reading["unit_status"] == "running"
 
 
@@ -225,7 +225,7 @@ def test_plan_projects_cup_and_salt() -> None:
     store = make_store()
     running_unit(store)
     fit_reading(store)
-    plan = skimmer.skimmer_plan(store, "SK-1", as_of="2026-01-08")
+    plan = skimmer.skimmer_plan(store, "SK-1", as_of="2023-01-08")
     assert plan["skimmate_rate_litres_day"] == pytest.approx(2.0)
     assert plan["cup_days_left"] == pytest.approx(93.0)
     assert plan["salt_loss_kg_per_week"] == pytest.approx(0.49)
@@ -237,12 +237,12 @@ def test_due_and_report() -> None:
     store = make_store()
     running_unit(store, cup_level_litres=190)
     fit_reading(store, skimmate_litres=1, period_days=1)
-    due = skimmer.skimmer_due(store, as_of="2026-03-01")
+    due = skimmer.skimmer_due(store, as_of="2023-03-01")
     kinds = {item["kind"] for item in due["due"]}
     assert "cup-nearly-full" in kinds
     assert "neck-clean-overdue" in kinds
     assert "reading-stale" in kinds
-    report = skimmer.skimmer_report(store, as_of="2026-01-08")
+    report = skimmer.skimmer_report(store, as_of="2023-01-08")
     assert report["units"] == 1
     assert report["by_status"] == {"running": 1}
     assert report["readings_30d"] == 1
@@ -252,10 +252,10 @@ def test_due_and_report() -> None:
 def test_events_and_service_dates() -> None:
     store = make_store()
     running_unit(store)
-    skimmer.service_pump(store, ACTOR, "SK-1", serviced_on="2026-02-01")
+    skimmer.service_pump(store, ACTOR, "SK-1", serviced_on="2023-02-01")
     unit = skimmer.get_unit(store, "SK-1")
-    assert unit["last_pump_serviced_on"] == "2026-02-01"
-    assert unit["next_pump_service_due_on"] == "2026-07-31"
+    assert unit["last_pump_serviced_on"] == "2023-02-01"
+    assert unit["next_pump_service_due_on"] == "2023-07-31"
     events = skimmer.list_events(store, unit_code="SK-1", kind="pump-service")
     assert len(events) == 1
     with pytest.raises(ValidationError):

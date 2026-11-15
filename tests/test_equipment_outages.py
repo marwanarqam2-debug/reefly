@@ -29,7 +29,7 @@ def seeded() -> Store:
         name="Return pump",
         kind="pump",
         tank_code="REEF-1",
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     equipment.create_equipment(
         store,
@@ -38,7 +38,7 @@ def seeded() -> Store:
         name="Sand filter",
         kind="filter",
         tank_code="REEF-1",
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     return store
 
@@ -56,12 +56,12 @@ def test_migration_60_outage_table() -> None:
 def test_critical_down_on_occupied_tank_opens_outage_and_task() -> None:
     store = seeded()
     summary = equipment.set_status(
-        store, ACTOR, "PUMP-1", "down", reason="seal failure", on="2026-01-10"
+        store, ACTOR, "PUMP-1", "down", reason="seal failure", on="2023-01-10"
     )
     assert summary["failure_count"] == 1
     outage = summary["open_outage"]
     assert outage is not None
-    assert outage["went_down_on"] == "2026-01-10"
+    assert outage["went_down_on"] == "2023-01-10"
     assert outage["task_id"] is not None
     task = keepers.get_task(store, int(outage["task_id"]))
     assert task["priority"] == "urgent"
@@ -73,7 +73,7 @@ def test_critical_down_on_occupied_tank_opens_outage_and_task() -> None:
 def test_placement_refused_while_critical_kind_lost() -> None:
     store = seeded()
     equipment.set_status(
-        store, ACTOR, "PUMP-1", "down", reason="motor burnt", on="2026-01-10"
+        store, ACTOR, "PUMP-1", "down", reason="motor burnt", on="2023-01-10"
     )
     assert equipment.lost_critical_kinds(store, "REEF-1") == ["pump"]
     with pytest.raises(ConflictError) as exc:
@@ -94,7 +94,7 @@ def test_placement_refused_while_critical_kind_lost() -> None:
         name="Backup pump",
         kind="pump",
         tank_code="REEF-1",
-        installed_on="2026-01-11",
+        installed_on="2023-01-11",
     )
     assert equipment.lost_critical_kinds(store, "REEF-1") == []
     specimens.create_specimen(
@@ -110,19 +110,19 @@ def test_placement_refused_while_critical_kind_lost() -> None:
 def test_maintenance_return_closes_outage_and_measures_downtime() -> None:
     store = seeded()
     equipment.set_status(
-        store, ACTOR, "PUMP-1", "down", reason="seal failure", on="2026-01-10"
+        store, ACTOR, "PUMP-1", "down", reason="seal failure", on="2023-01-10"
     )
-    equipment.set_status(store, ACTOR, "PUMP-1", "maintenance", on="2026-01-11")
-    report = equipment.outage_report(store, as_of="2026-01-13")
+    equipment.set_status(store, ACTOR, "PUMP-1", "maintenance", on="2023-01-11")
+    report = equipment.outage_report(store, as_of="2023-01-13")
     assert report["open_count"] == 1
     assert report["open_outages"][0]["days_down"] == 3
     record = equipment.record_maintenance(
-        store, ACTOR, "PUMP-1", kind="repair", done_on="2026-01-14"
+        store, ACTOR, "PUMP-1", kind="repair", done_on="2023-01-14"
     )
     assert record["equipment_status"] == "running"
     summary = equipment.equipment_summary(store, "PUMP-1")
     assert summary["open_outage"] is None
-    report = equipment.outage_report(store, as_of="2026-01-20")
+    report = equipment.outage_report(store, as_of="2023-01-20")
     assert report["open_count"] == 0
     assert report["closed_count"] == 1
     assert report["median_days_to_restore"] == 4.0
@@ -139,15 +139,15 @@ def test_repeat_failures_and_noncritical_no_task() -> None:
         name="Skimmer",
         kind="skimmer",
         tank_code="REEF-1",
-        installed_on="2026-01-01",
+        installed_on="2023-01-01",
     )
     summary = equipment.set_status(
-        store, ACTOR, "SKIM-1", "down", reason="impeller jam", on="2026-01-05"
+        store, ACTOR, "SKIM-1", "down", reason="impeller jam", on="2023-01-05"
     )
     assert summary["open_outage"]["task_id"] is None  # not critical
-    equipment.set_status(store, ACTOR, "SKIM-1", "maintenance", on="2026-01-06")
+    equipment.set_status(store, ACTOR, "SKIM-1", "maintenance", on="2023-01-06")
     equipment.record_maintenance(
-        store, ACTOR, "SKIM-1", kind="repair", done_on="2026-01-06"
+        store, ACTOR, "SKIM-1", kind="repair", done_on="2023-01-06"
     )
     equipment.set_status(
         store,
@@ -155,9 +155,9 @@ def test_repeat_failures_and_noncritical_no_task() -> None:
         "SKIM-1",
         "down",
         reason="impeller jam again",
-        on="2026-01-20",
+        on="2023-01-20",
     )
-    report = equipment.outage_report(store, as_of="2026-01-22")
+    report = equipment.outage_report(store, as_of="2023-01-22")
     assert report["repeat_failure_units"] == {"SKIM-1": 2}
     assert report["open_outages"][0]["days_down"] == 2
 
@@ -180,7 +180,7 @@ def test_redundancy_report_names_single_points_and_gaps() -> None:
         name="Backup pump",
         kind="pump",
         tank_code="REEF-1",
-        installed_on="2026-01-02",
+        installed_on="2023-01-02",
     )
     equipment.set_status(
         store,
@@ -188,7 +188,7 @@ def test_redundancy_report_names_single_points_and_gaps() -> None:
         "FILTER-1",
         "down",
         reason="media collapse",
-        on="2026-01-03",
+        on="2023-01-03",
     )
     report = equipment.redundancy_report(store)
     tank = next(t for t in report["tanks"] if t["tank_code"] == "REEF-1")

@@ -9,7 +9,7 @@ from reefly import acoustics, equipment, keepers, ops, specimens
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
+DAY = "2023-08-03"
 
 
 def seeded():
@@ -168,25 +168,25 @@ def test_sensor_lifecycle_and_calibration():
     store = seeded()
     sensor = acoustics.get_sensor(store, "HYD-1", as_of=DAY)
     assert sensor["status"] == "active"
-    assert sensor["next_calibration_due_on"] == "2027-08-03"
+    assert sensor["next_calibration_due_on"] == "2024-08-03"
     assert sensor["check_overdue"] is False
-    later = acoustics.get_sensor(store, "HYD-1", as_of="2026-08-20")
+    later = acoustics.get_sensor(store, "HYD-1", as_of="2023-08-20")
     assert later["check_overdue"] is True
     with pytest.raises(ConflictError):
         acoustics.create_sensor(
             store, ACTOR, code="HYD-1", tank_code="REEF-1", name="dup"
         )
     calibrated = acoustics.record_calibration(
-        store, ACTOR, "HYD-1", keeper_code="ANA", calibrated_on="2026-08-10"
+        store, ACTOR, "HYD-1", keeper_code="ANA", calibrated_on="2023-08-10"
     )
-    assert calibrated["next_calibration_due_on"] == "2027-08-10"
+    assert calibrated["next_calibration_due_on"] == "2024-08-10"
     with pytest.raises(ValidationError):
         acoustics.record_calibration(
             store,
             ACTOR,
             "HYD-1",
             keeper_code="ANA",
-            calibrated_on="2026-08-09",
+            calibrated_on="2023-08-09",
         )
     acoustics.set_sensor_status(store, ACTOR, "HYD-1", "maintenance")
     with pytest.raises(ConflictError):
@@ -247,7 +247,7 @@ def test_readings_open_and_extend_exceedance():
         keeper_code="BEN",
         rms_db=124,
         peak_db=150,
-        read_on="2026-08-04",
+        read_on="2023-08-04",
         dominant_source="pump",
     )
     assert worse["exceedance_id"] == exceedance_id
@@ -276,7 +276,7 @@ def test_readings_open_and_extend_exceedance():
             keeper_code="ANA",
             rms_db=120,
             peak_db=110,
-            read_on="2026-08-05",
+            read_on="2023-08-05",
         )
     readings = acoustics.list_readings(store, tank_code="REEF-1")
     assert len(readings) == 3
@@ -325,7 +325,7 @@ def test_reading_equipment_must_serve_tank():
             keeper_code="ANA",
             rms_db=116,
             peak_db=138,
-            read_on="2026-08-04",
+            read_on="2023-08-04",
             dominant_source="pump",
             equipment_code="PUMP-2",
         )
@@ -358,7 +358,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
             exceedance_id,
             keeper_code="BEN",
             mitigation="fitted mounts",
-            resolved_on="2026-08-05",
+            resolved_on="2023-08-05",
         )
     assert exc.value.code == "mitigation_required"
     mitigation = acoustics.add_mitigation(
@@ -368,7 +368,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
         kind="isolation-mount",
         description="Fit anti-vibration mounts under chiller",
         owner_code="ANA",
-        due_on="2026-08-06",
+        due_on="2023-08-06",
         cost_cents=4500,
     )
     assert (
@@ -380,7 +380,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
         ACTOR,
         mitigation["id"],
         keeper_code="ANA",
-        completed_on="2026-08-05",
+        completed_on="2023-08-05",
     )
     with pytest.raises(ConflictError) as exc:
         acoustics.resolve_exceedance(
@@ -389,7 +389,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
             exceedance_id,
             keeper_code="BEN",
             mitigation="fitted mounts",
-            resolved_on="2026-08-05",
+            resolved_on="2023-08-05",
         )
     assert exc.value.code == "recovery_unproven"
     acoustics.record_reading(
@@ -399,7 +399,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
         keeper_code="ANA",
         rms_db=108,
         peak_db=130,
-        read_on="2026-08-06",
+        read_on="2023-08-06",
     )
     resolved = acoustics.resolve_exceedance(
         store,
@@ -407,7 +407,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
         exceedance_id,
         keeper_code="BEN",
         mitigation="isolation mounts fitted; tank back under budget",
-        resolved_on="2026-08-06",
+        resolved_on="2023-08-06",
     )
     assert resolved["status"] == "resolved"
     assert resolved["done_mitigations"] == 1
@@ -419,7 +419,7 @@ def test_resolution_needs_mitigation_and_quiet_proof():
             kind="barrier",
             description="too late",
             owner_code="ANA",
-            due_on="2026-08-07",
+            due_on="2023-08-07",
         )
     assert ops.domain_violations(store) == []
 
@@ -445,7 +445,7 @@ def test_warning_resolves_without_mitigation_action():
         keeper_code="ANA",
         rms_db=104,
         peak_db=126,
-        read_on="2026-08-04",
+        read_on="2023-08-04",
     )
     resolved = acoustics.resolve_exceedance(
         store,
@@ -453,7 +453,7 @@ def test_warning_resolves_without_mitigation_action():
         loud["exceedance_id"],
         keeper_code="BEN",
         mitigation="school group moved on; levels normal",
-        resolved_on="2026-08-04",
+        resolved_on="2023-08-04",
     )
     assert resolved["status"] == "resolved"
 
@@ -476,9 +476,9 @@ def test_mitigation_cancel_and_overdue():
         kind="pump-service",
         description="Service return pump bearings",
         owner_code="ANA",
-        due_on="2026-08-05",
+        due_on="2023-08-05",
     )
-    overdue = acoustics.list_mitigations(store, status="open", as_of="2026-08-09")
+    overdue = acoustics.list_mitigations(store, status="open", as_of="2023-08-09")
     assert overdue[0]["overdue"] is True
     cancelled = acoustics.cancel_mitigation(
         store, ACTOR, mitigation["id"], reason="pump replaced instead"
@@ -518,13 +518,13 @@ def test_due_checks_and_report():
         keeper_code="ANA",
         rms_db=106,
         peak_db=127,
-        read_on="2026-08-04",
+        read_on="2023-08-04",
     )
-    due = acoustics.due_checks(store, as_of="2026-08-20")
+    due = acoustics.due_checks(store, as_of="2023-08-20")
     kinds = {row["kind"] for row in due}
     assert "hydrophone" in kinds
     assert "unmonitored-tank" in kinds
-    report = acoustics.acoustic_report(store, as_of="2026-08-20", days=30)
+    report = acoustics.acoustic_report(store, as_of="2023-08-20", days=30)
     assert report["readings"] == 2
     assert report["compliant_percent"] == 50.0
     assert report["open_exceedances"] == 1
@@ -657,6 +657,6 @@ def test_cli_acoustic_flow(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "critical" in out
     assert main(base + ["acoustic", "budget", "REEF-1"]) == 0
-    assert main(base + ["acoustic", "due", "--as-of", "2026-09-01"]) == 0
+    assert main(base + ["acoustic", "due", "--as-of", "2023-09-01"]) == 0
     assert main(base + ["acoustic", "report", "--as-of", DAY]) == 0
     assert main(base + ["validate"]) == 0

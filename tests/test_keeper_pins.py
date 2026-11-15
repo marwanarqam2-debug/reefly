@@ -59,8 +59,8 @@ def test_migration_61_to_62_on_existing_database(tmp_path) -> None:  # type: ign
     conn.execute(
         "INSERT INTO keepers (code, name, role, status, hired_on,"
         " dive_cert_level, max_weekly_hours, notes, created_at, updated_at)"
-        " VALUES ('ANA', 'Ana', 'keeper', 'active', '2026-01-01', 'none',"
-        " 40, '', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+        " VALUES ('ANA', 'Ana', 'keeper', 'active', '2023-01-01', 'none',"
+        " 40, '', '2023-01-01T00:00:00Z', '2023-01-01T00:00:00Z')"
     )
     conn.commit()
     conn.close()
@@ -307,8 +307,8 @@ def test_export_excludes_credentials_and_import_refuses_them() -> None:
             "iterations": 1,
             "failed_attempts": 0,
             "locked_until": None,
-            "set_at": "2026-01-01T00:00:00Z",
-            "updated_at": "2026-01-01T00:00:00Z",
+            "set_at": "2023-01-01T00:00:00Z",
+            "updated_at": "2023-01-01T00:00:00Z",
         }
     ]
     fresh = make_store()

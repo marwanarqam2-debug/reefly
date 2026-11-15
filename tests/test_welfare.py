@@ -54,16 +54,16 @@ def test_record_observation_and_summary_flags():
             specimen_code="CLOWNS-1",
             behavior="stereotypy",
             duration_minutes=10,
-            on="2026-07-01",
+            on="2023-07-01",
         )
     welfare.record_observation(
         store,
         ACTOR,
         specimen_code="CLOWNS-1",
         behavior="feeding",
-        on="2026-07-01",
+        on="2023-07-01",
     )
-    summary = welfare.behavior_summary(store, "CLOWNS-1", days=7, as_of="2026-07-02")
+    summary = welfare.behavior_summary(store, "CLOWNS-1", days=7, as_of="2023-07-02")
     assert summary["observations"] == 4
     assert summary["stereotypy_percent"] == 75.0
     assert summary["status"] == "flagged"
@@ -98,14 +98,14 @@ def test_enrichment_item_rotation():
         kind="food-puzzle",
         tank_code="REEF-1",
         rotation_days=7,
-        introduced_on="2026-07-01",
+        introduced_on="2023-07-01",
     )
-    assert item["next_rotation_on"] == "2026-07-08"
-    due = welfare.list_items(store, rotation_due=True, as_of="2026-07-09")
+    assert item["next_rotation_on"] == "2023-07-08"
+    due = welfare.list_items(store, rotation_due=True, as_of="2023-07-09")
     assert [i["code"] for i in due] == ["PUZZLE-1"]
-    rotated = welfare.rotate_item(store, ACTOR, "PUZZLE-1", on="2026-07-09")
-    assert rotated["next_rotation_on"] == "2026-07-16"
-    assert welfare.list_items(store, rotation_due=True, as_of="2026-07-09") == []
+    rotated = welfare.rotate_item(store, ACTOR, "PUZZLE-1", on="2023-07-09")
+    assert rotated["next_rotation_on"] == "2023-07-16"
+    assert welfare.list_items(store, rotation_due=True, as_of="2023-07-09") == []
     with pytest.raises(ConflictError):
         welfare.create_item(store, ACTOR, code="PUZZLE-1", name="dup", kind="toy")
     with pytest.raises(ValidationError):
@@ -176,18 +176,18 @@ def test_assessment_spawns_actions_for_low_domains():
         health=4,
         behavior=4,
         mental_state=4,
-        on="2026-07-01",
+        on="2023-07-01",
         action_owner="ana",
     )
     assert result["low_domains"] == ["environment"]
     assert len(result["action_ids"]) == 1
     actions = welfare.list_actions(store, status="open")
     assert actions[0]["owner"] == "ana"
-    assert actions[0]["due_on"] == "2026-07-15"
+    assert actions[0]["due_on"] == "2023-07-15"
     done = welfare.set_action_status(
-        store, ACTOR, actions[0]["id"], status="done", on="2026-07-10"
+        store, ACTOR, actions[0]["id"], status="done", on="2023-07-10"
     )
-    assert done["completed_on"] == "2026-07-10"
+    assert done["completed_on"] == "2023-07-10"
     with pytest.raises(ConflictError):
         welfare.set_action_status(store, ACTOR, actions[0]["id"], status="done")
 
@@ -204,10 +204,10 @@ def test_assessment_grade_sets_reassessment_date():
         health=5,
         behavior=5,
         mental_state=5,
-        on="2026-07-01",
+        on="2023-07-01",
     )
     assert good["grade"] == "A"
-    assert good["next_due_on"] == "2026-09-29"  # +90 days
+    assert good["next_due_on"] == "2023-09-29"  # +90 days
     poor = welfare.assess_welfare(
         store,
         ACTOR,
@@ -217,10 +217,10 @@ def test_assessment_grade_sets_reassessment_date():
         health=1,
         behavior=1,
         mental_state=1,
-        on="2026-07-02",
+        on="2023-07-02",
     )
     assert poor["grade"] == "E"
-    assert poor["next_due_on"] == "2026-07-09"  # +7 days
+    assert poor["next_due_on"] == "2023-07-09"  # +7 days
     assert len(poor["action_ids"]) == 5
     with pytest.raises(ValidationError):
         welfare.assess_welfare(
@@ -238,7 +238,7 @@ def test_assessment_grade_sets_reassessment_date():
 def test_overdue_assessments_and_actions():
     store = make_store()
     _specimen(store)
-    overdue = welfare.overdue_assessments(store, as_of="2026-07-01")
+    overdue = welfare.overdue_assessments(store, as_of="2023-07-01")
     assert overdue[0]["reason"] == "never assessed"
     welfare.assess_welfare(
         store,
@@ -249,20 +249,20 @@ def test_overdue_assessments_and_actions():
         health=5,
         behavior=5,
         mental_state=5,
-        on="2026-01-01",
+        on="2023-01-01",
     )
-    assert welfare.overdue_assessments(store, as_of="2026-02-01") == []
-    overdue = welfare.overdue_assessments(store, as_of="2026-07-01")
+    assert welfare.overdue_assessments(store, as_of="2023-02-01") == []
+    overdue = welfare.overdue_assessments(store, as_of="2023-07-01")
     assert overdue[0]["reason"] == "reassessment overdue"
     action = welfare.add_action(
         store,
         ACTOR,
         specimen_code="CLOWNS-1",
         title="Add hiding places",
-        due_on="2026-06-01",
+        due_on="2023-06-01",
     )
-    assert welfare.get_action(store, action["id"], as_of="2026-07-01")["overdue"]
-    assert len(welfare.list_actions(store, overdue_only=True, as_of="2026-07-01")) == 1
+    assert welfare.get_action(store, action["id"], as_of="2023-07-01")["overdue"]
+    assert len(welfare.list_actions(store, overdue_only=True, as_of="2023-07-01")) == 1
 
 
 def test_welfare_report():
@@ -273,7 +273,7 @@ def test_welfare_report():
         ACTOR,
         specimen_code="CLOWNS-1",
         behavior="stereotypy",
-        on="2026-07-01",
+        on="2023-07-01",
     )
     welfare.assess_welfare(
         store,
@@ -284,9 +284,9 @@ def test_welfare_report():
         health=3,
         behavior=3,
         mental_state=3,
-        on="2026-07-01",
+        on="2023-07-01",
     )
-    report = welfare.welfare_report(store, as_of="2026-07-02", days=7)
+    report = welfare.welfare_report(store, as_of="2023-07-02", days=7)
     assert report["assessments"] == 1
     assert report["grades"] == {"C": 1}
     assert report["domain_averages"]["overall"] == 3.0

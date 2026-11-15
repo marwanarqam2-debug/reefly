@@ -19,7 +19,7 @@ def make_asset(store: Store, **overrides: object) -> dict:
         "exhibit_code": "REEF",
         "location": "gallery door",
         "spec": "6 kg ABC powder",
-        "installed_on": "2026-01-01",
+        "installed_on": "2023-01-01",
     }
     kwargs.update(overrides)
     return firesafety.create_asset(store, ACTOR, **kwargs)
@@ -40,7 +40,7 @@ def test_create_defaults_and_refusals() -> None:
     store = make_store()
     asset = make_asset(store)
     assert asset["interval_days"] == 30
-    assert asset["next_inspection_due_on"] == "2026-01-31"
+    assert asset["next_inspection_due_on"] == "2023-01-31"
     assert asset["status"] == "in-service"
     with pytest.raises(ConflictError):
         make_asset(store)
@@ -60,7 +60,7 @@ def test_failed_reading_impairs_and_opens_defect() -> None:
         inspector="ana",
         result="pass",
         reading=6.0,
-        on="2026-01-20",
+        on="2023-01-20",
     )
     assert result["verdict"] == "fail"  # gauge below band
     assert result["asset_status"] == "impaired"
@@ -75,7 +75,7 @@ def test_failed_reading_impairs_and_opens_defect() -> None:
         defects[0]["id"],
         rectified_by="tech",
         rectification="recharged and resealed",
-        on="2026-01-22",
+        on="2023-01-22",
     )
     assert firesafety.get_asset(store, "EXT-1")["status"] == "impaired"
     passed = firesafety.record_inspection(
@@ -84,7 +84,7 @@ def test_failed_reading_impairs_and_opens_defect() -> None:
         "EXT-1",
         inspector="ana",
         reading=12.5,
-        on="2026-01-23",
+        on="2023-01-23",
     )
     assert passed["verdict"] == "pass"
     assert passed["asset_status"] == "in-service"
@@ -101,12 +101,12 @@ def test_critical_defect_needs_verified_repair() -> None:
         result="fail",
         defect_severity="critical",
         defect_description="closer torn from frame",
-        on="2026-01-10",
+        on="2023-01-10",
     )
     assert result["asset_status"] == "out-of-service"
     # A pass while the critical defect is open changes nothing.
     passed = firesafety.record_inspection(
-        store, ACTOR, "DOOR-1", inspector="ana", on="2026-01-11"
+        store, ACTOR, "DOOR-1", inspector="ana", on="2023-01-11"
     )
     assert passed["asset_status"] == "out-of-service"
     firesafety.rectify_defect(
@@ -115,11 +115,11 @@ def test_critical_defect_needs_verified_repair() -> None:
         result["defect_id"],
         rectified_by="tech",
         rectification="new closer fitted",
-        on="2026-01-12",
+        on="2023-01-12",
     )
     assert firesafety.get_asset(store, "DOOR-1")["status"] == "out-of-service"
     verified = firesafety.record_inspection(
-        store, ACTOR, "DOOR-1", inspector="ana", on="2026-01-13"
+        store, ACTOR, "DOOR-1", inspector="ana", on="2023-01-13"
     )
     assert verified["asset_status"] == "in-service"
     with pytest.raises(ConflictError):
@@ -129,7 +129,7 @@ def test_critical_defect_needs_verified_repair() -> None:
             result["defect_id"],
             rectified_by="tech",
             rectification="again",
-            on="2026-01-14",
+            on="2023-01-14",
         )
 
 
@@ -142,7 +142,7 @@ def test_impairment_fire_watch_and_restore() -> None:
             ACTOR,
             "SPR-1",
             reason="valve replacement",
-            on="2026-02-01",
+            on="2023-02-01",
         )
     assert exc.value.code == "fire_watch_required"
     impairment = firesafety.impair_asset(
@@ -151,7 +151,7 @@ def test_impairment_fire_watch_and_restore() -> None:
         "SPR-1",
         reason="valve replacement",
         fire_watch_by="night-keeper",
-        on="2026-02-01",
+        on="2023-02-01",
     )
     assert impairment["restored_on"] is None
     with pytest.raises(ConflictError):
@@ -161,18 +161,18 @@ def test_impairment_fire_watch_and_restore() -> None:
             "SPR-1",
             reason="again",
             fire_watch_by="x",
-            on="2026-02-01",
+            on="2023-02-01",
         )
-    due = firesafety.fire_due(store, as_of="2026-02-04")
+    due = firesafety.fire_due(store, as_of="2023-02-04")
     assert due["open_impairments"][0]["days_open"] == 3
     assert due["open_impairments"][0]["escalated"] is True
     restored = firesafety.restore_asset(
-        store, ACTOR, "SPR-1", restored_by="tech", on="2026-02-04"
+        store, ACTOR, "SPR-1", restored_by="tech", on="2023-02-04"
     )
     assert restored["status"] == "in-service"
     with pytest.raises(ConflictError):
         firesafety.restore_asset(
-            store, ACTOR, "SPR-1", restored_by="tech", on="2026-02-05"
+            store, ACTOR, "SPR-1", restored_by="tech", on="2023-02-05"
         )
 
 
@@ -183,14 +183,14 @@ def test_coverage_due_and_report() -> None:
         store,
         code="AED-1",
         kind="aed",
-        consumable_expires_on="2026-02-15",
+        consumable_expires_on="2023-02-15",
     )
     coverage = firesafety.coverage(store)
     reef = next(c for c in coverage if c["exhibit_code"] == "REEF")
     assert reef["missing_coverage"] == ["detector", "emergency-light"]
-    due = firesafety.fire_due(store, as_of="2026-02-10")
+    due = firesafety.fire_due(store, as_of="2023-02-10")
     overdue = {a["code"] for a in due["overdue_inspections"]}
-    assert "EXT-1" in overdue  # due 2026-01-31
+    assert "EXT-1" in overdue  # due 2023-01-31
     assert {a["code"] for a in due["consumables_expiring"]} == {"AED-1"}
     assert len(due["coverage_gaps"]) == 1
     firesafety.record_inspection(
@@ -199,9 +199,9 @@ def test_coverage_due_and_report() -> None:
         "EXT-1",
         inspector="ana",
         reading=12,
-        on="2026-02-10",
+        on="2023-02-10",
     )
-    report = firesafety.fire_report(store, as_of="2026-02-10")
+    report = firesafety.fire_report(store, as_of="2023-02-10")
     assert report["inspections"] == 1
     assert report["inspection_pass_rate_percent"] == 100.0
     assert report["assets_by_status"] == {"in-service": 2}
@@ -216,7 +216,7 @@ def test_decommission_blocked_by_open_defect() -> None:
         "EXT-1",
         inspector="ana",
         result="fail",
-        on="2026-01-15",
+        on="2023-01-15",
     )
     with pytest.raises(ConflictError) as exc:
         firesafety.decommission_asset(store, ACTOR, "EXT-1", reason="replaced")
@@ -228,7 +228,7 @@ def test_decommission_blocked_by_open_defect() -> None:
         defect["id"],
         rectified_by="tech",
         rectification="serviced",
-        on="2026-01-16",
+        on="2023-01-16",
     )
     gone = firesafety.decommission_asset(
         store, ACTOR, "EXT-1", reason="replaced by EXT-9"
@@ -236,7 +236,7 @@ def test_decommission_blocked_by_open_defect() -> None:
     assert gone["status"] == "decommissioned"
     with pytest.raises(ConflictError):
         firesafety.record_inspection(
-            store, ACTOR, "EXT-1", inspector="ana", on="2026-01-17"
+            store, ACTOR, "EXT-1", inspector="ana", on="2023-01-17"
         )
     listed = firesafety.list_assets(store, kind="extinguisher")
     assert [a["code"] for a in listed] == ["EXT-1"]

@@ -38,15 +38,15 @@ def active_project(store, code="GENE-1", scope="non-invasive", **approval_kwargs
         ACTOR,
         code,
         body="University ethics board",
-        reference="ETH-2026-31",
+        reference="ETH-2023-31",
         scope=scope,
-        approved_on="2026-01-01",
-        expires_on="2027-01-01",
+        approved_on="2023-01-01",
+        expires_on="2024-01-01",
         **approval_kwargs,
     )
-    research.set_project_status(store, ACTOR, code, "ethics-review", on="2026-01-02")
-    research.set_project_status(store, ACTOR, code, "approved", on="2026-01-03")
-    research.set_project_status(store, ACTOR, code, "active", on="2026-01-04")
+    research.set_project_status(store, ACTOR, code, "ethics-review", on="2023-01-02")
+    research.set_project_status(store, ACTOR, code, "approved", on="2023-01-03")
+    research.set_project_status(store, ACTOR, code, "active", on="2023-01-04")
     return research.get_project(store, code)
 
 
@@ -66,8 +66,8 @@ def test_project_creation_validation():
         code="GENE-1",
         title="Genetics",
         budget="5000.00",
-        starts_on="2026-02-01",
-        ends_on="2026-12-01",
+        starts_on="2023-02-01",
+        ends_on="2023-12-01",
     )
     assert project["status"] == "proposed"
     assert project["remaining_cents"] == 500000
@@ -79,8 +79,8 @@ def test_project_creation_validation():
             ACTOR,
             code="P2",
             title="x",
-            starts_on="2026-12-01",
-            ends_on="2026-01-01",
+            starts_on="2023-12-01",
+            ends_on="2023-01-01",
         )
     with pytest.raises(ValidationError):
         research.create_project(store, ACTOR, code="P3", title="x", kind="magic")
@@ -93,7 +93,7 @@ def test_animal_project_needs_approval_to_approve():
     research.create_project(store, ACTOR, code="GENE-1", title="Genetics")
     research.set_project_status(store, ACTOR, "GENE-1", "ethics-review")
     with pytest.raises(ConflictError) as exc:
-        research.set_project_status(store, ACTOR, "GENE-1", "approved", on="2026-06-01")
+        research.set_project_status(store, ACTOR, "GENE-1", "approved", on="2023-06-01")
     assert exc.value.code == "ethics_approval_required"
 
 
@@ -111,7 +111,7 @@ def test_non_animal_project_skips_ethics():
     active = research.set_project_status(store, ACTOR, "EDU-1", "active")
     assert active["status"] == "active"
     sample = research.record_sample(
-        store, ACTOR, "EDU-1", kind="observation", sampled_on="2026-06-01"
+        store, ACTOR, "EDU-1", kind="observation", sampled_on="2023-06-01"
     )
     assert sample["kind"] == "observation"
 
@@ -144,8 +144,8 @@ def test_approval_dates_and_expiry_listing():
             "GENE-1",
             body="Board",
             reference="ETH-1",
-            approved_on="2026-06-01",
-            expires_on="2026-01-01",
+            approved_on="2023-06-01",
+            expires_on="2023-01-01",
         )
     research.record_approval(
         store,
@@ -153,14 +153,14 @@ def test_approval_dates_and_expiry_listing():
         "GENE-1",
         body="Board",
         reference="ETH-1",
-        approved_on="2026-01-01",
-        expires_on="2026-07-01",
+        approved_on="2023-01-01",
+        expires_on="2023-07-01",
     )
-    research.set_project_status(store, ACTOR, "GENE-1", "approved", on="2026-02-01")
-    expiring = research.expiring_approvals(store, as_of="2026-06-15", within_days=60)
+    research.set_project_status(store, ACTOR, "GENE-1", "approved", on="2023-02-01")
+    expiring = research.expiring_approvals(store, as_of="2023-06-15", within_days=60)
     assert [r["project_code"] for r in expiring] == ["GENE-1"]
     assert expiring[0]["days_left"] == 16
-    assert research.current_approval(store, "GENE-1", as_of="2026-08-01") is None
+    assert research.current_approval(store, "GENE-1", as_of="2023-08-01") is None
 
 
 def test_sampling_within_scope():
@@ -172,7 +172,7 @@ def test_sampling_within_scope():
         "GENE-1",
         kind="mucus-swab",
         specimen_code="CLOWNS-A",
-        sampled_on="2026-06-01",
+        sampled_on="2023-06-01",
     )
     assert sample["specimen_code"] == "CLOWNS-A"
     assert research.get_project(store, "GENE-1")["sample_count"] == 1
@@ -189,7 +189,7 @@ def test_sampling_beyond_scope_blocked():
             kind="blood",
             specimen_code="CLOWNS-A",
             supervisor="Dr. Vet",
-            sampled_on="2026-06-01",
+            sampled_on="2023-06-01",
         )
     assert exc.value.code == "approval_scope"
 
@@ -204,7 +204,7 @@ def test_invasive_sample_needs_supervisor():
             "GENE-1",
             kind="fin-clip",
             specimen_code="CLOWNS-A",
-            sampled_on="2026-06-01",
+            sampled_on="2023-06-01",
         )
     sample = research.record_sample(
         store,
@@ -213,7 +213,7 @@ def test_invasive_sample_needs_supervisor():
         kind="fin-clip",
         specimen_code="CLOWNS-A",
         supervisor="Dr. Vet",
-        sampled_on="2026-06-01",
+        sampled_on="2023-06-01",
     )
     assert sample["supervisor"] == "Dr. Vet"
 
@@ -228,7 +228,7 @@ def test_expired_approval_blocks_sampling():
             "GENE-1",
             kind="faecal",
             specimen_code="CLOWNS-A",
-            sampled_on="2027-06-01",
+            sampled_on="2024-06-01",
         )
     assert exc.value.code == "ethics_approval_expired"
 
@@ -238,7 +238,7 @@ def test_sample_needs_active_project_and_specimen():
     research.create_project(store, ACTOR, code="GENE-1", title="Genetics")
     with pytest.raises(ConflictError):
         research.record_sample(
-            store, ACTOR, "GENE-1", kind="observation", sampled_on="2026-06-01"
+            store, ACTOR, "GENE-1", kind="observation", sampled_on="2023-06-01"
         )
     active_project(store, code="GENE-2")
     with pytest.raises(ValidationError):
@@ -248,7 +248,7 @@ def test_sample_needs_active_project_and_specimen():
             "GENE-2",
             kind="blood",
             supervisor="Dr. Vet",
-            sampled_on="2026-06-01",
+            sampled_on="2023-06-01",
         )
     with pytest.raises(NotFoundError):
         research.record_sample(
@@ -257,7 +257,7 @@ def test_sample_needs_active_project_and_specimen():
             "GENE-2",
             kind="faecal",
             specimen_code="NOPE",
-            sampled_on="2026-06-01",
+            sampled_on="2023-06-01",
         )
 
 
@@ -289,7 +289,7 @@ def test_threatened_species_guard():
             kind="blood",
             specimen_code="SEA-1",
             supervisor="Dr. Vet",
-            sampled_on="2026-06-01",
+            sampled_on="2023-06-01",
         )
     assert exc.value.code == "threatened_species_guard"
     # Non-invasive work on the same animal is fine.
@@ -299,7 +299,7 @@ def test_threatened_species_guard():
         "GENE-1",
         kind="mucus-swab",
         specimen_code="SEA-1",
-        sampled_on="2026-06-01",
+        sampled_on="2023-06-01",
     )
     # A renewed approval covering threatened species lifts the guard.
     research.record_approval(
@@ -307,11 +307,11 @@ def test_threatened_species_guard():
         ACTOR,
         "GENE-1",
         body="Board",
-        reference="ETH-2026-99",
+        reference="ETH-2023-99",
         scope="invasive",
         covers_threatened=True,
-        approved_on="2026-06-02",
-        expires_on="2027-06-02",
+        approved_on="2023-06-02",
+        expires_on="2024-06-02",
     )
     sample = research.record_sample(
         store,
@@ -320,7 +320,7 @@ def test_threatened_species_guard():
         kind="blood",
         specimen_code="SEA-1",
         supervisor="Dr. Vet",
-        sampled_on="2026-06-03",
+        sampled_on="2023-06-03",
     )
     assert sample["kind"] == "blood"
 
@@ -329,22 +329,22 @@ def test_milestones_block_completion():
     store = seeded()
     active_project(store)
     milestone = research.add_milestone(
-        store, ACTOR, "GENE-1", title="First sampling round", due_on="2026-03-01"
+        store, ACTOR, "GENE-1", title="First sampling round", due_on="2023-03-01"
     )
     with pytest.raises(ConflictError):
         research.set_project_status(
-            store, ACTOR, "GENE-1", "completed", on="2026-06-01"
+            store, ACTOR, "GENE-1", "completed", on="2023-06-01"
         )
-    overdue = research.list_milestones(store, overdue_as_of="2026-06-01")
+    overdue = research.list_milestones(store, overdue_as_of="2023-06-01")
     assert [m["id"] for m in overdue] == [milestone["id"]]
     done = research.set_milestone_status(
-        store, ACTOR, milestone["id"], "done", on="2026-06-02"
+        store, ACTOR, milestone["id"], "done", on="2023-06-02"
     )
-    assert done["completed_on"] == "2026-06-02"
+    assert done["completed_on"] == "2023-06-02"
     with pytest.raises(ConflictError):
         research.set_milestone_status(store, ACTOR, milestone["id"], "dropped")
     completed = research.set_project_status(
-        store, ACTOR, "GENE-1", "completed", on="2026-06-03"
+        store, ACTOR, "GENE-1", "completed", on="2023-06-03"
     )
     assert completed["status"] == "completed"
 
@@ -360,12 +360,12 @@ def test_suspend_needs_reason():
         "GENE-1",
         "suspended",
         reason="tank refurbishment",
-        on="2026-06-01",
+        on="2023-06-01",
     )
     assert suspended["status"] == "suspended"
     with pytest.raises(ConflictError):
         research.record_sample(
-            store, ACTOR, "GENE-1", kind="observation", sampled_on="2026-06-02"
+            store, ACTOR, "GENE-1", kind="observation", sampled_on="2023-06-02"
         )
 
 
@@ -378,7 +378,7 @@ def test_expenses_draw_against_budget():
         "GENE-1",
         amount="1250.50",
         category="sequencing",
-        spent_on="2026-06-01",
+        spent_on="2023-06-01",
     )
     assert expense["amount_cents"] == 125050
     assert expense["remaining_cents"] == 1000000 - 125050
@@ -399,13 +399,13 @@ def test_outputs_and_report():
         "GENE-1",
         kind="faecal",
         specimen_code="CLOWNS-A",
-        sampled_on="2026-06-01",
+        sampled_on="2023-06-01",
     )
     research.add_milestone(
-        store, ACTOR, "GENE-1", title="Write-up", due_on="2026-05-01"
+        store, ACTOR, "GENE-1", title="Write-up", due_on="2023-05-01"
     )
     research.record_expense(
-        store, ACTOR, "GENE-1", amount="2000.00", category="lab", spent_on="2026-06-01"
+        store, ACTOR, "GENE-1", amount="2000.00", category="lab", spent_on="2023-06-01"
     )
     research.record_output(
         store,
@@ -414,9 +414,9 @@ def test_outputs_and_report():
         kind="publication",
         title="Clownfish microbiome",
         reference="doi:10.1/x",
-        published_on="2026-06-05",
+        published_on="2023-06-05",
     )
-    report = research.research_report(store, as_of="2026-06-10", days=90)
+    report = research.research_report(store, as_of="2023-06-10", days=90)
     assert report["active_projects"] == ["GENE-1"]
     assert report["samples_in_window"] == 1
     assert report["outputs_in_window"] == 1

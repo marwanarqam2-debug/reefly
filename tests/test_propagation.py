@@ -9,8 +9,8 @@ from reefly import keepers, ops, propagation, specimens
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"
-HEALED = "2026-08-24"  # DAY + 21 healing days
+DAY = "2023-08-03"
+HEALED = "2023-08-24"  # DAY + 21 healing days
 
 
 def seeded():
@@ -117,15 +117,15 @@ def test_cut_creates_labelled_frags_and_starts_recovery():
     assert labels == ["F-01", "F-02", "F-03", "F-04"]
     colony = propagation.get_colony(store, "MOTHER-1", as_of=DAY)
     assert colony["last_cut_on"] == DAY
-    assert colony["next_cut_on"] == "2026-11-01"
+    assert colony["next_cut_on"] == "2023-11-01"
     assert colony["recovering"] is True
     assert colony["cuttable"] is False
     assert colony["frags_cut"] == 4
     with pytest.raises(ConflictError) as exc:
-        cut(store, code="BATCH-2", on="2026-09-01")
+        cut(store, code="BATCH-2", on="2023-09-01")
     assert exc.value.code == "colony_recovering"
     # After recovery the mother may be cut again.
-    batch2 = cut(store, code="BATCH-2", frags=2, on="2026-11-01")
+    batch2 = cut(store, code="BATCH-2", frags=2, on="2023-11-01")
     assert batch2["frags"] == 2
 
 
@@ -204,7 +204,7 @@ def test_observations_growth_and_disease_override():
         keeper_code="ANA",
         size_cm=2.5,
         polyp_extension=4,
-        observed_on="2026-08-13",
+        observed_on="2023-08-13",
     )
     assert observed["status"] == "healing"
     assert observed["growth_mm_per_month"] == 15.0
@@ -228,7 +228,7 @@ def test_observations_growth_and_disease_override():
             frag["id"],
             keeper_code="ANA",
             size_cm=2.4,
-            observed_on="2026-08-20",
+            observed_on="2023-08-20",
         )
     with pytest.raises(ValidationError):
         propagation.record_observation(
@@ -249,7 +249,7 @@ def test_readiness_criteria_and_promotion():
     cut(store)
     # Too early, too small, unobserved: nothing promotes.
     result = propagation.mark_ready(
-        store, ACTOR, batch_code="BATCH-1", as_of="2026-08-10"
+        store, ACTOR, batch_code="BATCH-1", as_of="2023-08-10"
     )
     assert result["promoted_count"] == 0
     assert len(result["blocked"]) == 4
@@ -257,15 +257,15 @@ def test_readiness_criteria_and_promotion():
     result = propagation.mark_ready(store, ACTOR, batch_code="BATCH-1", as_of=HEALED)
     assert result["promoted_count"] == 0
     assert "under ready size" in result["blocked"][0]["blockers"][0]
-    observe_all(store, on="2026-09-07", size=3.4, polyp_extension=4)
+    observe_all(store, on="2023-09-07", size=3.4, polyp_extension=4)
     result = propagation.mark_ready(
-        store, ACTOR, batch_code="BATCH-1", as_of="2026-09-07"
+        store, ACTOR, batch_code="BATCH-1", as_of="2023-09-07"
     )
     assert result["promoted_count"] == 4
-    frags = propagation.list_frags(store, status="ready", as_of="2026-09-07")
+    frags = propagation.list_frags(store, status="ready", as_of="2023-09-07")
     assert len(frags) == 4
     with pytest.raises(ConflictError) as exc:
-        propagation.mark_ready(store, ACTOR, frag_id=frags[0]["id"], as_of="2026-09-07")
+        propagation.mark_ready(store, ACTOR, frag_id=frags[0]["id"], as_of="2023-09-07")
     assert exc.value.code == "no_change"
     with pytest.raises(ValidationError):
         propagation.mark_ready(store, ACTOR, as_of=HEALED)
@@ -284,7 +284,7 @@ def test_diseased_ready_frag_drops_back():
         keeper_code="ANA",
         size_cm=3.5,
         tissue_loss_percent=80,
-        observed_on="2026-08-25",
+        observed_on="2023-08-25",
     )
     assert observed["status"] == "growing"
     assert observed["ready_eligible"] is False
@@ -402,13 +402,13 @@ def test_retired_colony_cannot_be_cut():
 def test_due_observations_and_report():
     store = seeded()
     cut(store)
-    assert propagation.due_observations(store, as_of="2026-08-10") == []
-    due = propagation.due_observations(store, as_of="2026-09-01")
+    assert propagation.due_observations(store, as_of="2023-08-10") == []
+    due = propagation.due_observations(store, as_of="2023-09-01")
     assert len(due) == 4
     assert due[0]["overdue_days"] == 15
-    observe_all(store, on="2026-09-01")
-    assert propagation.due_observations(store, as_of="2026-09-01") == []
-    propagation.mark_ready(store, ACTOR, batch_code="BATCH-1", as_of="2026-09-01")
+    observe_all(store, on="2023-09-01")
+    assert propagation.due_observations(store, as_of="2023-09-01") == []
+    propagation.mark_ready(store, ACTOR, batch_code="BATCH-1", as_of="2023-09-01")
     frag = propagation.list_frags(store, status="ready")[0]
     propagation.dispose_frag(
         store,
@@ -416,11 +416,11 @@ def test_due_observations_and_report():
         frag["id"],
         disposition="sold",
         keeper_code="ANA",
-        disposed_on="2026-09-02",
+        disposed_on="2023-09-02",
         price="40.00",
         recipient="Reef Shop",
     )
-    report = propagation.propagation_report(store, as_of="2026-09-02", days=90)
+    report = propagation.propagation_report(store, as_of="2023-09-02", days=90)
     assert report["colonies"] == 1
     assert report["colonies_recovering"] == 1
     assert report["batches_cut"] == 1

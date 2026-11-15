@@ -8,8 +8,8 @@ from helpers import ACTOR, make_store, seed_exhibit
 from reefly import cli, events, keepers, volunteers
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-03"  # a Monday
-FAR = "2027-08-01"
+DAY = "2023-08-03"  # a Monday
+FAR = "2024-08-01"
 
 
 def seeded():
@@ -41,7 +41,7 @@ def add_volunteer(
         code=code,
         name=f"Volunteer {code}",
         role=role,
-        joined_on="2026-07-01",
+        joined_on="2023-07-01",
         **overrides,
     )
     for kind in volunteers.requirements_for(role):
@@ -50,12 +50,12 @@ def add_volunteer(
             ACTOR,
             code,
             kind=kind,
-            completed_on="2026-07-15",
+            completed_on="2023-07-15",
             expires_on=None if kind == "induction" else expires,
             reference=f"REF-{kind}",
         )
     if activate:
-        volunteers.set_volunteer_status(store, ACTOR, code, "active", on="2026-07-20")
+        volunteers.set_volunteer_status(store, ACTOR, code, "active", on="2023-07-20")
     return volunteers.get_volunteer(store, code, as_of=DAY)
 
 
@@ -79,11 +79,11 @@ def test_activation_requires_core_and_role_checks():
         code="DIVER-1",
         name="Dana Diver",
         role="diver",
-        joined_on="2026-07-01",
+        joined_on="2023-07-01",
     )
     with pytest.raises(ConflictError, match="cannot be activated"):
         volunteers.set_volunteer_status(
-            store, ACTOR, "DIVER-1", "active", on="2026-07-20"
+            store, ACTOR, "DIVER-1", "active", on="2023-07-20"
         )
     for kind in ("induction", "safeguarding", "background-check"):
         volunteers.record_check(
@@ -91,13 +91,13 @@ def test_activation_requires_core_and_role_checks():
             ACTOR,
             "DIVER-1",
             kind=kind,
-            completed_on="2026-07-15",
+            completed_on="2023-07-15",
             expires_on=None if kind == "induction" else FAR,
         )
     # Core checks alone are not enough for a diver.
     with pytest.raises(ConflictError, match="dive-cert"):
         volunteers.set_volunteer_status(
-            store, ACTOR, "DIVER-1", "active", on="2026-07-20"
+            store, ACTOR, "DIVER-1", "active", on="2023-07-20"
         )
     for kind in ("dive-cert", "first-aid"):
         volunteers.record_check(
@@ -105,11 +105,11 @@ def test_activation_requires_core_and_role_checks():
             ACTOR,
             "DIVER-1",
             kind=kind,
-            completed_on="2026-07-16",
+            completed_on="2023-07-16",
             expires_on=FAR,
         )
     volunteer = volunteers.set_volunteer_status(
-        store, ACTOR, "DIVER-1", "active", on="2026-07-20"
+        store, ACTOR, "DIVER-1", "active", on="2023-07-20"
     )
     assert volunteer["status"] == "active"
     assert volunteer["eligible"] is True
@@ -137,7 +137,7 @@ def test_check_record_rules_and_failed_check_suspends():
             ACTOR,
             "VOL-1",
             kind="induction",
-            completed_on="2026-07-15",
+            completed_on="2023-07-15",
             expires_on=FAR,
         )
     with pytest.raises(ValidationError, match="needs an expiry"):
@@ -146,7 +146,7 @@ def test_check_record_rules_and_failed_check_suspends():
             ACTOR,
             "VOL-1",
             kind="first-aid",
-            completed_on="2026-07-15",
+            completed_on="2023-07-15",
         )
     with pytest.raises(ValidationError, match="after completed_on"):
         volunteers.record_check(
@@ -154,8 +154,8 @@ def test_check_record_rules_and_failed_check_suspends():
             ACTOR,
             "VOL-1",
             kind="first-aid",
-            completed_on="2026-07-15",
-            expires_on="2026-07-15",
+            completed_on="2023-07-15",
+            expires_on="2023-07-15",
         )
     failed = volunteers.record_check(
         store,
@@ -163,7 +163,7 @@ def test_check_record_rules_and_failed_check_suspends():
         "VOL-1",
         kind="safeguarding",
         outcome="failed",
-        completed_on="2026-08-01",
+        completed_on="2023-08-01",
     )
     assert failed["volunteer_suspended"] is True
     assert volunteers.get_volunteer(store, "VOL-1")["status"] == "suspended"
@@ -189,8 +189,8 @@ def test_check_record_rules_and_failed_check_suspends():
 def test_rostering_eligibility_on_shift_date():
     store = seeded()
     # Safeguarding expires before the shift date: blocked today.
-    add_volunteer(store, expires="2026-08-01")
-    with pytest.raises(ConflictError, match="expired on 2026-08-01"):
+    add_volunteer(store, expires="2023-08-01")
+    with pytest.raises(ConflictError, match="expired on 2023-08-01"):
         roster(store)
     # Renewing the expiring checks unblocks the same shift.
     for kind in ("safeguarding", "background-check"):
@@ -199,7 +199,7 @@ def test_rostering_eligibility_on_shift_date():
             ACTOR,
             "VOL-1",
             kind=kind,
-            completed_on="2026-08-02",
+            completed_on="2023-08-02",
             expires_on=FAR,
         )
     assert roster(store)["status"] == "rostered"
@@ -207,7 +207,7 @@ def test_rostering_eligibility_on_shift_date():
     with pytest.raises(ConflictError, match="dive-cert"):
         roster(
             store,
-            shift_date="2026-08-04",
+            shift_date="2023-08-04",
             role="diver",
             start_time="09:00",
             end_time="11:00",
@@ -220,7 +220,7 @@ def test_rostering_eligibility_on_shift_date():
         store, ACTOR, "VOL-1", "inactive", reason="away for a term"
     )
     with pytest.raises(ConflictError, match="inactive"):
-        roster(store, shift_date="2026-08-05")
+        roster(store, shift_date="2023-08-05")
 
 
 def test_shift_clash_weekly_cap_and_supervisor():
@@ -234,13 +234,13 @@ def test_shift_clash_weekly_cap_and_supervisor():
     with pytest.raises(ConflictError, match="hour cap"):
         roster(
             store,
-            shift_date="2026-08-04",
+            shift_date="2023-08-04",
             start_time="09:00",
             end_time="13:00",
         )
     roster(
         store,
-        shift_date="2026-08-04",
+        shift_date="2023-08-04",
         start_time="09:00",
         end_time="12:00",
     )
@@ -277,7 +277,7 @@ def test_event_shift_rules():
     with pytest.raises(ConflictError, match="runs on"):
         roster(
             store,
-            shift_date="2026-08-04",
+            shift_date="2023-08-04",
             exhibit_code=None,
             event_code="FEED-1",
             start_time="10:30",
@@ -343,7 +343,7 @@ def test_shift_needs_fill_and_cancel():
         code="NEED-2",
         role="guide",
         supervisor_keeper_code="BEN",
-        shift_date="2026-08-04",
+        shift_date="2023-08-04",
         start_time="09:00",
         end_time="13:00",
         exhibit_code="REEF",
@@ -353,7 +353,7 @@ def test_shift_needs_fill_and_cancel():
         store,
         code="VOL-3",
         need_code="NEED-2",
-        shift_date="2026-08-04",
+        shift_date="2023-08-04",
     )
     cancelled = volunteers.cancel_need(
         store, ACTOR, "NEED-2", reason="gallery closed that day"
@@ -373,7 +373,7 @@ def test_hours_recognition_and_report():
     # milestone. Dates step a week apart to stay under the cap.
     from datetime import date, timedelta
 
-    first = date(2026, 8, 3)
+    first = date(2023, 8, 3)
     for week in range(13):
         day = (first + timedelta(days=7 * week)).isoformat()
         shift = roster(store, shift_date=day)
@@ -382,12 +382,12 @@ def test_hours_recognition_and_report():
     assert done["pending_recognitions"] == [50]
     with pytest.raises(ConflictError, match="not earned"):
         volunteers.award_recognition(
-            store, ACTOR, "VOL-1", milestone_hours=100, on="2026-11-03"
+            store, ACTOR, "VOL-1", milestone_hours=100, on="2023-11-03"
         )
     with pytest.raises(ValidationError, match="must be one of"):
         volunteers.award_recognition(store, ACTOR, "VOL-1", milestone_hours=75)
     award = volunteers.award_recognition(
-        store, ACTOR, "VOL-1", milestone_hours=50, on="2026-11-03"
+        store, ACTOR, "VOL-1", milestone_hours=50, on="2023-11-03"
     )
     assert award["milestone_hours"] == 50
     with pytest.raises(ConflictError, match="already holds"):
@@ -399,7 +399,7 @@ def test_hours_recognition_and_report():
     volunteers.complete_shift(store, ACTOR, shift["id"], hours=3.5)
     with pytest.raises(ConflictError, match="cannot be completed"):
         volunteers.complete_shift(store, ACTOR, shift["id"])
-    shift = roster(store, code="VOL-2", shift_date="2026-08-04")
+    shift = roster(store, code="VOL-2", shift_date="2023-08-04")
     volunteers.no_show_shift(store, ACTOR, shift["id"], reason="ill")
     report = volunteers.volunteer_report(store, as_of=DAY)
     assert report["active_volunteers"] == 2
@@ -449,7 +449,7 @@ def test_cli_volunteer_round_trip(tmp_path, capsys):
         "--role",
         "guide",
         "--joined-on",
-        "2026-07-01",
+        "2023-07-01",
     )
     assert "applicant" in out
     run(
@@ -459,7 +459,7 @@ def test_cli_volunteer_round_trip(tmp_path, capsys):
         "--kind",
         "induction",
         "--completed-on",
-        "2026-07-15",
+        "2023-07-15",
     )
     for kind in ("safeguarding", "background-check"):
         run(
@@ -469,12 +469,12 @@ def test_cli_volunteer_round_trip(tmp_path, capsys):
             "--kind",
             kind,
             "--completed-on",
-            "2026-07-15",
+            "2023-07-15",
             "--expires-on",
             FAR,
         )
     assert "safeguarding" in run("volunteer", "checks", "VOL-1")
-    run("volunteer", "status", "VOL-1", "active", "--on", "2026-07-20")
+    run("volunteer", "status", "VOL-1", "active", "--on", "2023-07-20")
     run(
         "volunteer",
         "need-create",

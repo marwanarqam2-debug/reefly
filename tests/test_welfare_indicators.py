@@ -22,7 +22,7 @@ def seed_live(store) -> None:  # type: ignore[no-untyped-def]
         species_code="CLOWN",
         tank_code="REEF-1",
         quantity=2,
-        acquired_on="2026-01-01",
+        acquired_on="2023-01-01",
     )
     welfare.create_profile(
         store,
@@ -46,7 +46,7 @@ def assess(store, code: str = "WA-1", **overrides: object) -> dict:  # type: ign
         "appetite": 5,
         "social_interaction": 5,
         "environment_use": 5,
-        "on": "2026-02-01",
+        "on": "2023-02-01",
     }
     kwargs.update(overrides)
     return welfare.record_indicator_assessment(store, ACTOR, **kwargs)
@@ -170,7 +170,7 @@ def test_concern_opens_plan_and_critical_escalates_it() -> None:
     plan = welfare.get_action_plan(store, concern["action_plan_code"])
     assert plan["status"] == "open"
     assert plan["owner_code"] == "EVE"
-    assert plan["due_on"] == "2026-02-08"  # critical: 7 days
+    assert plan["due_on"] == "2023-02-08"  # critical: 7 days
     assert "body condition" in plan["required_actions"]
     # A second poor assessment extends/escalates the same plan.
     worse = assess(
@@ -181,17 +181,17 @@ def test_concern_opens_plan_and_critical_escalates_it() -> None:
         appetite=1,
         social_interaction=2,
         environment_use=2,
-        on="2026-02-05",
+        on="2023-02-05",
     )
     assert worse["band"] == "critical"
     assert worse["plan_action"] == "escalated"
     assert worse["action_plan_code"] == plan["code"]
     assert len(welfare.list_action_plans(store)) == 1
-    plan = welfare.get_action_plan(store, plan["code"], as_of="2026-02-20")
+    plan = welfare.get_action_plan(store, plan["code"], as_of="2023-02-20")
     assert plan["status"] == "escalated"
     assert plan["escalation_count"] == 1
-    assert plan["due_on"] == "2026-02-08"  # pulled in, never pushed out
-    assert "[2026-02-05 critical]" in plan["required_actions"]
+    assert plan["due_on"] == "2023-02-08"  # pulled in, never pushed out
+    assert "[2023-02-05 critical]" in plan["required_actions"]
     assert plan["overdue"] is True
     assert plan["days_overdue"] == 12
     assert ops.domain_violations(store) == []
@@ -211,24 +211,24 @@ def test_plan_state_machine() -> None:
     assert result["band"] == "concern"  # 3.0 weighted
     code = result["action_plan_code"]
     plan = welfare.get_action_plan(store, code)
-    assert plan["due_on"] == "2026-02-15"  # concern: 14 days
+    assert plan["due_on"] == "2023-02-15"  # concern: 14 days
     # Cannot resolve straight from open, nor without an outcome.
     with pytest.raises(ConflictError) as exc:
         welfare.set_action_plan_status(
-            store, ACTOR, code, status="resolved", outcome="done", on="2026-02-03"
+            store, ACTOR, code, status="resolved", outcome="done", on="2023-02-03"
         )
     assert exc.value.code == "invalid_transition"
     welfare.set_action_plan_status(
-        store, ACTOR, code, status="in-progress", on="2026-02-03"
+        store, ACTOR, code, status="in-progress", on="2023-02-03"
     )
     with pytest.raises(ValidationError) as exc:
         welfare.set_action_plan_status(
-            store, ACTOR, code, status="resolved", on="2026-02-04"
+            store, ACTOR, code, status="resolved", on="2023-02-04"
         )
     assert exc.value.code == "outcome_required"
     with pytest.raises(ValidationError) as exc:
         welfare.set_action_plan_status(
-            store, ACTOR, code, status="escalated", on="2026-02-04"
+            store, ACTOR, code, status="escalated", on="2023-02-04"
         )
     assert exc.value.code == "reason_required"
     welfare.set_action_plan_status(
@@ -237,10 +237,10 @@ def test_plan_state_machine() -> None:
         code,
         status="escalated",
         reason="no improvement",
-        on="2026-02-04",
+        on="2023-02-04",
     )
     welfare.set_action_plan_status(
-        store, ACTOR, code, status="in-progress", on="2026-02-05"
+        store, ACTOR, code, status="in-progress", on="2023-02-05"
     )
     resolved = welfare.set_action_plan_status(
         store,
@@ -248,10 +248,10 @@ def test_plan_state_machine() -> None:
         code,
         status="resolved",
         outcome="appetite restored, re-assessed watch",
-        on="2026-02-10",
+        on="2023-02-10",
     )
     assert resolved["status"] == "resolved"
-    assert resolved["resolved_on"] == "2026-02-10"
+    assert resolved["resolved_on"] == "2023-02-10"
     with pytest.raises(ConflictError):
         welfare.assign_action_plan(store, ACTOR, code, owner_code="EVE")
     assert ops.domain_violations(store) == []
@@ -346,7 +346,7 @@ def test_superseding_assessment_is_immutable_correction() -> None:
     seed_live(store)
     original = assess(store, appetite=1)  # capped at concern, plan opens
     assert original["band"] == "concern"
-    corrected = assess(store, "WA-2", on="2026-02-02", supersedes_code="WA-1")
+    corrected = assess(store, "WA-2", on="2023-02-02", supersedes_code="WA-1")
     assert corrected["band"] == "good"
     assert corrected["supersedes_code"] == "WA-1"
     # The original is untouched and points at its correction.
@@ -356,10 +356,10 @@ def test_superseding_assessment_is_immutable_correction() -> None:
     current = welfare.list_indicator_assessments(store, include_superseded=False)
     assert [row["code"] for row in current] == ["WA-2"]
     with pytest.raises(ConflictError) as exc:
-        assess(store, "WA-3", on="2026-02-03", supersedes_code="WA-1")
+        assess(store, "WA-3", on="2023-02-03", supersedes_code="WA-1")
     assert exc.value.code == "already_superseded"
     with pytest.raises(ValidationError) as exc:
-        assess(store, "WA-4", on="2026-01-01", supersedes_code="WA-2")
+        assess(store, "WA-4", on="2023-01-01", supersedes_code="WA-2")
     assert exc.value.code == "date_order"
     assert ops.domain_violations(store) == []
 
@@ -367,12 +367,12 @@ def test_superseding_assessment_is_immutable_correction() -> None:
 def test_due_and_report() -> None:
     store = make_store()
     seed_live(store)
-    # Never assessed: acquired 2026-01-01 + 30-day interval.
-    due = welfare.welfare_due(store, as_of="2026-02-15")
+    # Never assessed: acquired 2023-01-01 + 30-day interval.
+    due = welfare.welfare_due(store, as_of="2023-02-15")
     assert [(row["code"], row["kind"]) for row in due] == [
         ("CLOWNS-1", "never-assessed")
     ]
-    assert due[0]["due_on"] == "2026-01-31"
+    assert due[0]["due_on"] == "2023-01-31"
     assess(
         store,
         body_condition=2,
@@ -381,11 +381,11 @@ def test_due_and_report() -> None:
         social_interaction=2,
         environment_use=2,
     )
-    due = welfare.welfare_due(store, as_of="2026-03-10")
+    due = welfare.welfare_due(store, as_of="2023-03-10")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("WP-WA-1", "overdue-plan") in kinds
     assert ("CLOWNS-1", "assessment-due") in kinds
-    report = welfare.indicator_report(store, as_of="2026-03-10")
+    report = welfare.indicator_report(store, as_of="2023-03-10")
     assert report["bands"] == {"good": 0, "watch": 0, "concern": 0, "critical": 1}
     assert report["bands_by_tank"]["REEF-1"]["critical"] == 1
     assert report["bands_by_exhibit"]["REEF"]["critical"] == 1
@@ -394,7 +394,7 @@ def test_due_and_report() -> None:
     assert report["coverage"]["with_active_profile"] == 1
     assert report["coverage"]["assessed_within_interval"] == 0
     # The five-domain report carries the indicator section too.
-    full = welfare.welfare_report(store, as_of="2026-03-10")
+    full = welfare.welfare_report(store, as_of="2023-03-10")
     assert full["indicator"]["bands"]["critical"] == 1
 
 

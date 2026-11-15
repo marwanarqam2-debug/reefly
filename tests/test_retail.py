@@ -37,7 +37,7 @@ def seed_cafe(store: Store) -> dict:
         cost="4.00",
         stock=6,
         reorder_level=2,
-        expires_on="2026-07-10",
+        expires_on="2023-07-10",
     )
 
 
@@ -56,7 +56,7 @@ def seed_member(store: Store, discount: int = 10) -> dict:
         code="MEM-1",
         plan_code="FAMILY",
         name="Pat Member",
-        joined_on="2026-01-01",
+        joined_on="2023-01-01",
     )
 
 
@@ -127,10 +127,10 @@ def test_restock_can_set_new_expiry() -> None:
         "SANDWICH",
         quantity=4,
         reason="morning delivery",
-        expires_on="2026-07-12",
+        expires_on="2023-07-12",
     )
     assert updated["stock"] == 10
-    assert updated["expires_on"] == "2026-07-12"
+    assert updated["expires_on"] == "2023-07-12"
 
 
 # -- sales ------------------------------------------------------------------
@@ -144,7 +144,7 @@ def test_multi_line_sale_stock_totals_and_ledger() -> None:
         store,
         ACTOR,
         lines=[("PLUSH", 2), ("SANDWICH", 1), ("PLUSH", 1)],
-        sold_on="2026-07-09",
+        sold_on="2023-07-09",
     )
     assert sale["receipt_number"] == "RET-000001"
     assert sale["subtotal_cents"] == 6950
@@ -171,14 +171,14 @@ def test_sale_refusals() -> None:
     seed_product(store, stock=2)
     seed_cafe(store)
     with pytest.raises(ConflictError):  # insufficient stock
-        retail.create_sale(store, ACTOR, lines=[("PLUSH", 3)], sold_on="2026-07-09")
+        retail.create_sale(store, ACTOR, lines=[("PLUSH", 3)], sold_on="2023-07-09")
     with pytest.raises(ConflictError):  # expired on sale date
-        retail.create_sale(store, ACTOR, lines=[("SANDWICH", 1)], sold_on="2026-07-11")
+        retail.create_sale(store, ACTOR, lines=[("SANDWICH", 1)], sold_on="2023-07-11")
     retail.set_product_active(store, ACTOR, "PLUSH", False)
     with pytest.raises(ConflictError):  # deactivated cannot be sold
-        retail.create_sale(store, ACTOR, lines=[("PLUSH", 1)], sold_on="2026-07-09")
+        retail.create_sale(store, ACTOR, lines=[("PLUSH", 1)], sold_on="2023-07-09")
     with pytest.raises(ValidationError):
-        retail.create_sale(store, ACTOR, lines=[], sold_on="2026-07-09")
+        retail.create_sale(store, ACTOR, lines=[], sold_on="2023-07-09")
     with pytest.raises(ValidationError):
         retail.parse_sale_lines(["PLUSH"])
     with pytest.raises(ValidationError):
@@ -196,7 +196,7 @@ def test_member_and_manual_discount_rules() -> None:
         store,
         ACTOR,
         lines=[("PLUSH", 2)],
-        sold_on="2026-07-09",
+        sold_on="2023-07-09",
         member_code="MEM-1",
     )
     assert sale["discount_percent"] == 10
@@ -226,7 +226,7 @@ def test_member_and_manual_discount_rules() -> None:
             store,
             ACTOR,
             lines=[("PLUSH", 1)],
-            sold_on="2025-12-01",
+            sold_on="2022-12-01",
             member_code="MEM-1",
         )
 
@@ -242,7 +242,7 @@ def test_partial_and_full_refund_restock_rules() -> None:
         store,
         ACTOR,
         lines=[("PLUSH", 2), ("SANDWICH", 2)],
-        sold_on="2026-07-09",
+        sold_on="2023-07-09",
     )
     assert retail.get_product(store, "PLUSH")["stock"] == 8
     partial = retail.refund_sale(
@@ -251,7 +251,7 @@ def test_partial_and_full_refund_restock_rules() -> None:
         sale["id"],
         reason="changed mind",
         lines=[("PLUSH", 1), ("SANDWICH", 1)],
-        on="2026-07-09",
+        on="2023-07-09",
     )
     assert partial["status"] == "partially-refunded"
     assert partial["refund_amount_cents"] == 2000 + 950
@@ -265,7 +265,7 @@ def test_partial_and_full_refund_restock_rules() -> None:
             sale["id"],
             reason="again",
             lines=[("PLUSH", 2)],
-            on="2026-07-09",
+            on="2023-07-09",
         )
     with pytest.raises(ValidationError):  # line not on the sale
         retail.refund_sale(
@@ -274,9 +274,9 @@ def test_partial_and_full_refund_restock_rules() -> None:
             sale["id"],
             reason="wrong",
             lines=[("MUG", 1)],
-            on="2026-07-09",
+            on="2023-07-09",
         )
-    full = retail.refund_sale(store, ACTOR, sale["id"], reason="rest", on="2026-07-09")
+    full = retail.refund_sale(store, ACTOR, sale["id"], reason="rest", on="2023-07-09")
     assert full["status"] == "refunded"
     assert full["refund_cents"] == full["total_cents"]
     ledger = store.scalar(
@@ -308,13 +308,13 @@ def test_expired_nonperishable_refund_not_restocked() -> None:
         store,
         "GUIDE",
         name="Guidebook",
-        expires_on="2026-07-10",
+        expires_on="2023-07-10",
         perishable=False,
         stock=5,
     )
-    sale = retail.create_sale(store, ACTOR, lines=[("GUIDE", 2)], sold_on="2026-07-09")
+    sale = retail.create_sale(store, ACTOR, lines=[("GUIDE", 2)], sold_on="2023-07-09")
     refund = retail.refund_sale(
-        store, ACTOR, sale["id"], reason="late return", on="2026-07-15"
+        store, ACTOR, sale["id"], reason="late return", on="2023-07-15"
     )
     assert refund["restocked_units"] == 0
     assert retail.get_product(store, "GUIDE")["stock"] == 3
@@ -335,7 +335,7 @@ def test_reports_low_stock_expiring_sales_waste() -> None:
         price="5.00",
         cost="2.00",
         stock=4,
-        expires_on="2026-07-01",
+        expires_on="2023-07-01",
     )
     retail.adjust_stock(
         store,
@@ -344,10 +344,10 @@ def test_reports_low_stock_expiring_sales_waste() -> None:
         delta=-2,
         kind="waste",
         reason="unsold",
-        on="2026-07-09",
+        on="2023-07-09",
     )
     assert [p["sku"] for p in retail.low_stock(store)] == ["PLUSH"]
-    expiring = retail.expiring_products(store, days=7, as_of="2026-07-09")
+    expiring = retail.expiring_products(store, days=7, as_of="2023-07-09")
     assert [p["sku"] for p in expiring["expiring"]] == ["SANDWICH"]
     assert [p["sku"] for p in expiring["expired"]] == ["OLDCAKE"]
     assert expiring["expired_stock_value_cents"] == 800
@@ -356,11 +356,11 @@ def test_reports_low_stock_expiring_sales_waste() -> None:
         store,
         ACTOR,
         lines=[("PLUSH", 2), ("SANDWICH", 1)],
-        sold_on="2026-07-09",
+        sold_on="2023-07-09",
     )
-    sale2 = retail.create_sale(store, ACTOR, lines=[("PLUSH", 1)], sold_on="2026-07-10")
-    retail.refund_sale(store, ACTOR, sale2["id"], reason="return", on="2026-07-10")
-    report = retail.sales_report(store, date_from="2026-07-01", date_to="2026-07-31")
+    sale2 = retail.create_sale(store, ACTOR, lines=[("PLUSH", 1)], sold_on="2023-07-10")
+    retail.refund_sale(store, ACTOR, sale2["id"], reason="return", on="2023-07-10")
+    report = retail.sales_report(store, date_from="2023-07-01", date_to="2023-07-31")
     assert report["units"] == 3
     assert report["revenue_cents"] == 4950
     assert report["cogs_cents"] == 2000

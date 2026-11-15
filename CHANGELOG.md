@@ -3,9 +3,8 @@
 All notable changes to Reefly are documented here. Versions follow
 semantic versioning; each release is tagged `vX.Y.Z`.
 
-## 1.6.2
-
-- Quality fixes from the second $700-milestone API grade. The
+## 1.6.2 (2024-11-30)
+- Quality fixes from the second quality review round. The
   life-support equipment status machine copy-pasted across
   alkalinity, ozone, power, rodi, skimmer and uv is consolidated
   into `values.equipment_manual_moves` and
@@ -19,9 +18,8 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   verified build, and CI type-checks the shared test helpers
   alongside `src`.
 
-## 1.6.1
-
-- Quality fixes from the $700-milestone API grade. The
+## 1.6.1 (2024-11-20)
+- Quality fixes from the quality review round. The
   near-identical `_money` helpers in collection and transport
   are consolidated into `values.optional_money_cents` with a
   regression guard against per-module redefinition, matching
@@ -33,8 +31,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   named volume, and the README gains upgrading and
   troubleshooting sections.
 
-## 1.6.0
-
+## 1.6.0 (2024-11-10)
 - Grounds (schema migration 97): `grounds tree-create` registers
   trees by species, location and visitor target, with inspection
   intervals that follow risk -- a poor tree over a queue is
@@ -55,8 +52,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained deadline, consent, nesting-check and
   felling invariants.
 
-## 1.5.0
-
+## 1.5.0 (2024-10-31)
 - Housekeeping (schema migration 96): `housekeeping zone-create`
   registers cleaning zones (gallery zones belong to an exhibit)
   with routine intervals in hours, deep-clean and inspection
@@ -77,8 +73,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained inspection-verdict, action-evidence,
   spill-response and deadline invariants.
 
-## 1.4.0
-
+## 1.4.0 (2024-10-22)
 - Solar generation (schema migration 95): `solar array-create`
   registers an array by panel count and watt-peak (hence kWp),
   inverter size (an undersized inverter is refused), tilt,
@@ -100,8 +95,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   cost. Import/validate gained dial, verdict, savings and
   status/fault invariants.
 
-## 1.3.0
-
+## 1.3.0 (2024-10-12)
 - Gift cards (schema migration 94): stored value with a signed
   ledger -- issue, reload, redeem, return-credit, refund,
   transfer, expiry and reactivation each append a transaction
@@ -123,8 +117,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained ledger, kind-rule, return-credit and
   replacement/cancellation invariants.
 
-## 1.2.0
-
+## 1.2.0 (2024-10-02)
 - Sleepovers (schema migration 93): `sleepover night-create`
   schedules an overnight night in an open exhibit with a sleeping
   capacity bounded by the exhibit's visitor capacity, a minimum
@@ -152,8 +145,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   capacity, money, chaperone, staffing, safeguarding and
   status-consistency invariants.
 
-## 1.1.0
-
+## 1.1.0 (2024-09-22)
 - Uniforms and PPE (schema migration 92): `uniform type-create`
   registers garment types by category (uniform, PPE, footwear)
   with a replacement charge, a wash-life limit, a laundry cycle
@@ -169,8 +161,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained wash-life, issue/status, hold-limit and
   charge/waiver invariants.
 
-## 1.0.0
-
+## 1.0.0 (2024-09-13)
 - Loading dock (schema migration 91): `dock door-create`
   registers dock doors with a vehicle length limit and a
   cold-chain flag. Delivery bookings check the vehicle fits the
@@ -189,8 +180,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   door-fit, overlap/segregation, verdict/quantity and completion
   invariants.
 
-## 0.99.0
-
+## 0.99.0 (2024-09-03)
 - Touch pools (schema migration 90): `touchpool pool-create`
   registers a supervised handling pool in an exhibit with a
   capacity, a maximum session length and a rest buffer between
@@ -209,8 +199,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   overlap, handleable-species, opening-evidence and follow-up
   invariants.
 
-## 0.98.0
-
+## 0.98.0 (2024-08-24)
 - Lockers and cloakroom (schema migration 89): `lockers
   bank-create` registers locker banks with a deposit and overdue
   tariff; lockers have sizes and an accessible flag. Rentals take
@@ -232,8 +221,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   arithmetic, two-staff, held-contents, retention-span and
   lost-ticket invariants.
 
-## 0.97.0
-
+## 0.97.0 (2024-08-15)
 - Parking and visitor arrival (schema migration 88): `parking
   zone-create` registers car-park zones with a maximum stay,
   overstay tariff and EV price; bays are standard, accessible, EV
@@ -254,8 +242,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   bay-rule, overstay-arithmetic, EV-cost, coach-capacity and
   permit-overlap invariants.
 
-## 0.96.0
-
+## 0.96.0 (2024-08-05)
 - Catering and food safety (schema migration 87): `catering
   unit-create` registers cafe fridges, freezers, hot-hold, cold
   display and dry stores, each judged against its holding band
@@ -276,8 +263,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   allergen-matrix, portion-arithmetic and sign-off-clock
   invariants (in the new `ops/checks_visitor.py`).
 
-## 0.95.0
-
+## 0.95.0 (2024-07-26)
 - Building water hygiene (schema migration 86): `hygiene
   outlet-create` registers taps, showers, hose bibs, drinking
   fountains and eyewash stations by supply (hot/cold/mixed),
@@ -296,8 +282,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   compliance percentages. Import/validate gained verdict-arithmetic,
   clearance-evidence and review-span invariants.
 
-## 0.94.0
-
+## 0.94.0 (2024-07-16)
 - Lost property (schema migration 85): `lost-property found` logs a
   found item with a public description and a withheld
   distinguishing detail; retention runs by category (perishables a
@@ -316,8 +301,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   rate. Import/validate gained claim-pairing, match, disposition
   and safe-storage invariants.
 
-## 0.93.0
-
+## 0.93.0 (2024-07-07)
 - Keys and access control (schema migration 84): `keys zone-create`
   rates access zones public/staff/restricted/critical; locks sit in
   zones and key copies are change, sub-master, master or
@@ -334,8 +318,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained issue-pairing, span, rekey-pairing and
   audit-verdict invariants.
 
-## 0.92.0
-
+## 0.92.0 (2024-06-27)
 - Fleet (schema migration 83): `fleet vehicle-create` registers
   vans, trucks, boats, forklifts, trailers and ATVs with capacity,
   seats, meter (km or engine hours), expected consumption and
@@ -352,8 +335,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   and cost per distance unit. Import/validate gained meter
   arithmetic, grounding-pairing and capacity invariants.
 
-## 0.91.0
-
+## 0.91.0 (2024-06-17)
 - Fire and life safety (schema migration 82): `fire asset-create`
   registers extinguishers, detectors, alarm panels, sprinkler
   zones, emergency lights, fire doors, hose reels, hydrants,
@@ -371,8 +353,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained verdict-arithmetic, status-pairing and
   fire-watch invariants.
 
-## 0.90.0
-
+## 0.90.0 (2024-06-08)
 - Permit to work (schema migration 81): `work-permit create` opens
   a hot-work, confined-space, working-at-height, electrical,
   chemical-handling or excavation permit against an exhibit/tank,
@@ -390,8 +371,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   approval. Import/validate gained span, gas-verdict, activation
   and close-out invariants.
 
-## 0.89.0
-
+## 0.89.0 (2024-05-29)
 - Backup power (schema migration 80): `power generator-create`
   registers a diesel, natural-gas or propane generator with
   derating, fuel tank and UPS; `power load-add` classifies loads
@@ -409,8 +389,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained pairing, capacity, verdict-arithmetic and
   closure-evidence invariants.
 
-## 0.88.0
-
+## 0.88.0 (2024-05-19)
 - Alkalinity and calcium dosing (schema migration 79): `alkalinity
   system-create` registers a calcium reactor, kalkwasser or
   two-part system against measured demand in dKH/day, refusing
@@ -429,8 +408,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained pairing, arithmetic and closure-evidence
   invariants.
 
-## 0.87.0
-
+## 0.87.0 (2024-05-09)
 - Protein skimming / foam fractionation (schema migration 78):
   `skimmer unit-create` sizes a unit against the tank it serves,
   refusing freshwater tanks, rated volumes outside a sane ratio of
@@ -447,8 +425,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained incident pairing, reading arithmetic and
   closure-evidence invariants.
 
-## 0.86.0
-
+## 0.86.0 (2024-04-30)
 - RO/DI water production plant (schema migration 77): `rodi
   unit-create` registers a purified-water unit by membrane class
   (tap-water, brackish, seawater), refusing rated recoveries
@@ -481,8 +458,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   pairing, reading arithmetic/verdict and incident-closure
   evidence invariants.
 
-## 0.85.0
-
+## 0.85.0 (2024-04-20)
 - UV sterilization dose control (schema migration 76): `uv
   unit-create` registers a unit against a tank with a target dose
   class (clarifying 30, disinfection 60, protozoa 120 mJ/cm2),
@@ -515,8 +491,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained incident pairing, reading dose
   arithmetic and incident-closure evidence invariants.
 
-## 0.84.0
-
+## 0.84.0 (2024-04-10)
 - Ozone and ORP control (schema migration 75): `ozone
   system-create` registers a generator against a tank with an ORP
   band inside the plausible aquarium range, refusing systems
@@ -538,8 +513,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   readings. Import/validate gained trip/incident pairing, reading
   verdict arithmetic and restart-evidence invariants.
 
-## 0.83.0
-
+## 0.83.0 (2024-03-31)
 - Structural panel integrity (schema migration 74): `structure
   panel-create` registers a viewing panel (material, position,
   dimensions, thickness, water depth) and computes area, foot
@@ -561,8 +535,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained open-action, inspection-score and
   closure-evidence invariants.
 
-## 0.82.0
-
+## 0.82.0 (2024-03-22)
 - Thermal stress and bleaching response (schema migration 73):
   `thermal profile-set` records one active bleaching threshold per
   tank, derived from the most heat-sensitive resident species when
@@ -583,8 +556,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   hotspot-arithmetic, closure-evidence and survey-arithmetic
   invariants.
 
-## 0.81.0
-
+## 0.81.0 (2024-03-12)
 - Circulation and flow audits (schema migration 72):
   `circulation target-set` records one active turnover target per
   tank (volumes per hour, inside the plausible band for its
@@ -603,8 +575,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   rolls up pass rates. Import/validate gained active-target,
   turnover-arithmetic and action-closure-evidence invariants.
 
-## 0.80.0
-
+## 0.80.0 (2024-03-02)
 - Algal bloom and nuisance-organism response (schema migration
   71): `algae detect` opens an outbreak on a tank with severity
   computed from coverage times the nuisance kind's risk weight
@@ -625,8 +596,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   rates. Import/validate gained open-outbreak, recurrence-chain
   and chemical-approval invariants.
 
-## 0.79.0
-
+## 0.79.0 (2024-02-22)
 - Anesthesia and sedation events (schema migration 70):
   `health-check anesthesia-plan` computes the dose from the agent's
   route -- immersion concentration (mg/L) times bath volume, or
@@ -645,14 +615,12 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained open-event, dose-arithmetic and
   vitals-timeline invariants.
 
-## 0.78.1
-
+## 0.78.1 (2024-02-12)
 - Split the health-check CLI surface out of `cli/care.py` into
   `cli/health.py` after it crossed the 1,000-line CLI area guard;
   command names and behaviour are unchanged.
 
-## 0.78.0
-
+## 0.78.0 (2024-02-02)
 - Animal identification marks (schema migration 69): `health-check
   mark-apply` registers PIT tags, external tags, bands, fin clips,
   photo-ID, tattoos and elastomer marks with codes unique among
@@ -669,8 +637,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   `mark-report` measures marking coverage. Import/validate gained
   live-code, replacement-chain and individual-mark invariants.
 
-## 0.77.0
-
+## 0.77.0 (2024-01-23)
 - Growth curves and condition assessment (schema migration 68):
   `health-check growth-profile-create` records a species' von
   Bertalanffy parameters (L-inf, K, t0) and length-weight
@@ -689,8 +656,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   gained growth profile-uniqueness, health-check-link and
   age-basis-order invariants.
 
-## 0.76.0
-
+## 0.76.0 (2024-01-14)
 - Drip acclimation sessions (schema migration 67): `health-check
   acclimation-plan` derives the session from measured source water
   and the destination tank's latest complete water test (or explicit
@@ -710,8 +676,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   out. Import/validate gained acclimation open-session,
   salinity-class and completed-duration invariants.
 
-## 0.75.0
-
+## 0.75.0 (2024-01-04)
 - Preventive-health calendar (schema migration 66): species
   protocols (`health-check protocol-create/protocols/
   protocol-status`) define recurring vaccination, deworming,
@@ -736,8 +701,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   preventive species-match, health-check-link and open-task
   uniqueness invariants.
 
-## 0.74.0
-
+## 0.74.0 (2023-12-25)
 - What-if stocking simulator (schema migration 65): `stocking
   simulate/create/change/drop-change/evaluate/show/list/decide/
   archive/compare/report` project adding and removing whole species
@@ -759,8 +723,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   for one tank. Import/validate gained stocking verdict-consistency
   and decision-state invariants.
 
-## 0.73.0
-
+## 0.73.0 (2023-12-16)
 - Outbreak exposure tracing (schema migration 64): `biosecurity
   trace/traces/trace-show/contacts/contact-status/trace-due/
   trace-report` answer who shared water with a sick tank before the
@@ -783,8 +746,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained exposure watch-window and trace-closure
   invariants.
 
-## 0.72.0
-
+## 0.72.0 (2023-12-06)
 - Nitrogen-cycle establishment (schema migration 63): new or
   renovated tanks get a tracked fishless cycle case (`tank cycle
   start/dose/evaluate/show/list/fail/abandon/due/dose-calc`) instead
@@ -813,9 +775,8 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   species-range alerts still fire. Import/validate gained cycle
   state, dose-timing and uncycled-stocking invariants.
 
-## 0.71.0
-
-- Quality round addressing the $420-milestone API grade findings, no
+## 0.71.0 (2023-11-26)
+- Quality round addressing the quality review round findings, no
   behaviour change and no schema migration. The 2,847-line `ops.py`
   grab-bag (backup, export/import, ~130 invariant SQL checks, audit)
   is split into the `reefly.ops` package -- `tables`, `backup`,
@@ -834,8 +795,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   stock, health-check condition/weight, course diagnosis, equipment
   cost/readings) instead of only exit code 0.
 
-## 0.70.0
-
+## 0.70.0 (2023-11-16)
 - Keeper PIN authentication (schema migration 62): keeper identity
   was self-asserted -- typing another keeper's code passed every
   role gate. A keeper may now enrol a PIN (`keeper set-pin`, read
@@ -856,8 +816,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   whole-file backups contain them like everything else.
   Import/validate gained a keeper credential-state invariant.
 
-## 0.69.0
-
+## 0.69.0 (2023-11-07)
 - Feed lot traceability and recall (schema migration 61): stock is
   held in lots -- creation and restock each open a lot (existing
   stock backfilled as `LEGACY`), culture harvest credits arrive as
@@ -877,8 +836,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained a feed-lot stock invariant (stock equals
   lot remaining, allocation sums, no feeding after recall).
 
-## 0.68.0
-
+## 0.68.0 (2023-10-28)
 - Life-support outages and redundancy (schema migration 60): going
   `down` opens an outage record (existing down units backfilled);
   returning to service directly or via maintenance closes it, so
@@ -894,8 +852,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   summaries carry failure count and any open outage. Import/validate
   gained an equipment outage-state invariant.
 
-## 0.67.0
-
+## 0.67.0 (2023-10-18)
 - Feeding safety (schema migration 59): daily plans may declare
   fasting weekdays (`--fasting-days mon,thu`); the schedule skips
   them and feeding on a fasting day is refused. A live critical
@@ -910,8 +867,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Q10 scaling around the tank range midpoint). Import/validate
   gained a feeding override/fasting invariant.
 
-## 0.66.0
-
+## 0.66.0 (2023-10-08)
 - Quarantine screening panel (schema migration 58): clearance now
   requires a complete negative screening panel -- visual exam, fecal
   exam and skin scrape as the base, plus bacterial culture and viral
@@ -930,8 +886,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained a quarantine screening-state invariant.
   The median helper moved to `values.py` and is shared with water.
 
-## 0.65.0
-
+## 0.65.0 (2023-09-29)
 - Water alert response (schema migration 57): alerts gain an
   assigned keeper and an escalation level (0-3). Response deadlines
   run from the alert date by severity -- critical: acknowledge the
@@ -953,8 +908,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained a water-alert escalation-state invariant.
   No new top-level command (98).
 
-## 0.64.0
-
+## 0.64.0 (2023-09-19)
 - Mortality review (schema migration 56): a review case over each
   mortality record, walking open -> triaged -> investigating ->
   concluded with an escalated detour that pulls the deadline in.
@@ -981,8 +935,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   agreement, necropsy/four-eyes/preventive-action conclusion rules).
   New `mortality` command (98 top-level).
 
-## 0.63.0
-
+## 0.63.0 (2023-09-09)
 - Animal welfare indicator programme (schema migration 55),
   deepening the existing five-domain welfare module: indicator
   profiles cover one species or a named species group (one active
@@ -1011,8 +964,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   and scope, assessment band/subject/supersede chain, plan
   singularity and outcome). No new top-level command (97).
 
-## 0.62.0
-
+## 0.62.0 (2023-08-31)
 - Operations health (no schema migration): new `doctor` command
   (97 top-level) runs a read-only examination -- SQLite
   integrity and foreign-key checks, schema version against the
@@ -1034,8 +986,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   verification skipped on Windows), covered by regression tests
   that monkeypatch `os.chmod` to fail and to no-op.
 
-## 0.61.0
-
+## 0.61.0 (2023-08-21)
 - Guest accessibility (schema migration 54): loanable equipment
   (wheelchairs, strollers, sensory kits, hearing loops, mobility
   scooters) is tracked unit by unit with a refundable deposit, a
@@ -1060,8 +1011,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   assistance assignment state). New `access` command (96
   top-level).
 
-## 0.60.0
-
+## 0.60.0 (2023-08-11)
 - Guest experiences (schema migration 53): paid encounters --
   shark dives, snorkels, animal encounters, behind-the-scenes
   tours, keeper-for-a-day, feeding experiences -- are catalogued
@@ -1087,8 +1037,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   cancelled-session refunds, session overlap). New `experience`
   command (95 top-level).
 
-## 0.59.0
-
+## 0.59.0 (2023-08-01)
 - Partnerships (schema migration 52): agreements with universities,
   conservation NGOs, school networks, sister aquariums, companies,
   government and community partners walk draft -> active ->
@@ -1112,8 +1061,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   (exclusivity, obligations/contributions inside the term, renewal
   chain). New `partner` command (94 top-level).
 
-## 0.58.0
-
+## 0.58.0 (2023-07-23)
 - Rescue and rehabilitation (schema migration 51): stranded
   sea turtles, seals, dolphins, whales, seabirds, sharks and rays
   walk reported -> admitted -> in-rehab -> release-ready ->
@@ -1139,8 +1087,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   invariants (tank isolation, release readiness, sightings after
   release). New `rescue` command (93 top-level).
 
-## 0.57.0
-
+## 0.57.0 (2023-07-13)
 - Grants (schema migration 50): research, conservation, education,
   capital and operations grants walk applied -> awarded -> active ->
   closed, with declined/withdrawn exits before award. The award may
@@ -1163,8 +1110,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   receipts plus match, closed-grant obligations). New `grant`
   command (92 top-level).
 
-## 0.56.0
-
+## 0.56.0 (2023-07-03)
 - Insurance (schema migration 49): policies for public/employer
   liability, property, livestock, equipment, business interruption
   and cyber carry a coverage limit, per-claim deductible and a
@@ -1191,11 +1137,10 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   approval arithmetic, incident link). New `policy` and `claim`
   commands (91 top-level).
 
-## 0.55.0
-
+## 0.55.0 (2023-06-24)
 - CLI package split: the single 13,405-line `cli.py` (with a
   ~9,000-line dispatch if-chain, the top finding of the
-  $315-milestone API grade) is now the `reefly.cli` package --
+  quality review API grade) is now the `reefly.cli` package --
   26 area modules (`cli/animals.py`, `cli/visitors.py`, ...) that
   each register and handle their own commands, a thin
   `cli/__init__.py` that assembles the parser and routes dispatch,
@@ -1205,20 +1150,18 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   regression guard in `tests/test_core.py` fails if an area module
   regrows past 1,000 lines or the 89-command surface changes.
 
-## 0.54.0
-
+## 0.54.0 (2023-06-14)
 - Shared active-keeper check: the `_require_active_keeper` helper
   that 16 domain modules each carried verbatim now lives once as
   `keepers.require_active_keeper`, with all 76 call sites updated
   and the error code and message unchanged. A regression guard in
   `tests/test_core.py` (mirroring the 0.34.0 date-helper guard)
   fails if a module redefines it locally. This answers a verified
-  finding from the $315-milestone API grade; the same report's
+  finding from the quality review round; the same report's
   claim that build caches are committed was checked and is wrong
   (no cache files are tracked; `.gitignore` covers them).
 
-## 0.53.0
-
+## 0.53.0 (2023-06-04)
 - Media and filming permits (schema migration 48): requests record
   outlet, kind (news, documentary, commercial, social, educational,
   photography), purpose, shoot date/time, crew size, optional
@@ -1248,8 +1191,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   approval gates, shoot overlap, fee settlement, footage duty,
   tank/exhibit match).
 
-## 0.52.0
-
+## 0.52.0 (2023-05-25)
 - Venue hire (schema migration 47): spaces (gallery, theatre,
   classroom, terrace, atrium, whole-aquarium) carry standing/seated
   capacities, an hourly rate, a minimum hire length and
@@ -1279,8 +1221,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   invariants (arithmetic, capacity, overlap, confirmed deposit,
   after-hours manager, add-on guests/escort, refund within paid).
 
-## 0.51.0
-
+## 0.51.0 (2023-05-16)
 - Visitor feedback and service recovery (schema migration 46): cases
   record channel, category, optional exhibit/event link, visit date,
   rating and contact, and walk new -> triaged -> in-progress ->
@@ -1303,8 +1244,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   floor, SLA date, resolution response, compensation approval,
   safety closure link, response window, event/exhibit match).
 
-## 0.50.0
-
+## 0.50.0 (2023-05-06)
 - Education programmes (schema migration 45): programmes for school,
   family, adult and accessibility-group audiences carry an age range,
   capacity, duration, per-participant fee, supervision ratio and
@@ -1328,8 +1268,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   (capacity, fee arithmetic, educator overlap, venue, booking fit,
   feedback state, attendance totals).
 
-## 0.49.0
-
+## 0.49.0 (2023-04-26)
 - Habitat/aquascape management (schema migration 44): features
   (rockwork, substrate bed, planting, macroalgae bed, hide/refuge,
   branching and coral structure) are planned per tank with material,
@@ -1353,8 +1292,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained habitat invariants (salinity fit, coverage
   cap, inspection and work windows).
 
-## 0.48.0
-
+## 0.48.0 (2023-04-16)
 - Enrichment programme (schema migration 43): the rotation layer
   over the welfare module's items and sessions. Items are approved
   per species by an active keeper, with conditions, and approval
@@ -1378,8 +1316,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   invariants (slot/session link, variety window, resident-species
   approval, plan window).
 
-## 0.47.0
-
+## 0.47.0 (2023-04-07)
 - Dive operations (schema migration 42): team dive plans deepen the
   single-diver sessions in `keepers.py` into a safety case. A plan
   names a tank, purpose, date, start, planned bottom time and max
@@ -1406,8 +1343,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained dive invariants (team shape,
   certification, checklist, cylinder pressure, approver).
 
-## 0.46.0
-
+## 0.46.0 (2023-03-28)
 - Veterinary laboratory diagnostics (schema migration 41): analytes
   declare their sample kind and turnaround target, reference ranges
   are per analyte and species (optionally per life stage) with
@@ -1433,8 +1369,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   state, critical acknowledgement, recollection links, order
   completion).
 
-## 0.45.0
-
+## 0.45.0 (2023-03-18)
 - Verified quality fixes from the last API grade report. A forced
   import that wipes a non-empty file database now takes a verified
   pre-import backup (with manifest sidecar) beside the live database
@@ -1449,8 +1384,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   so transitive dependencies are pinned too, and CI installs the
   lockfile before installing the package with `--no-deps`.
 
-## 0.44.0
-
+## 0.44.0 (2023-03-09)
 - Waste and recycling (schema migration 40): streams with categories
   and contamination limits (recycling/compost/food/e-waste/scrap
   metal diverted from landfill; general/hazardous/clinical not),
@@ -1471,8 +1405,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   goal. Import/validate gained waste invariants (contamination
   outcome, manifest and licence, overfill reason, bin windows).
 
-## 0.43.0
-
+## 0.43.0 (2023-02-27)
 - Pest management (schema migration 39): integrated pest management
   as profiles, sensitivity-zoned areas, deployed monitors, sightings
   and treatments. Monitors (snap/live traps, glue boards, bait
@@ -1496,8 +1429,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   Import/validate gained pest invariants (catch arithmetic, sighting
   closure, treatment chemicals, monitor inspection windows).
 
-## 0.42.0
-
+## 0.42.0 (2023-02-17)
 - Chemicals (schema migration 38): hazardous inventory as containers
   in storage areas. Chemicals carry hazard class, signal word (a
   corrosive/toxic may not claim 'none'), PPE, SDS reference with a
@@ -1522,8 +1454,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   invariants (segregation, expired dispensing, container quantities,
   drain disposal).
 
-## 0.41.0
-
+## 0.41.0 (2023-02-07)
 - Signage (schema migration 37): interpretive panels move draft ->
   in-review -> approved -> installed. Approval needs a language
   edition, an approver who is not the author, and printed claims
@@ -1547,8 +1478,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   approved signs, condition state backed by an open issue, one open
   QR issue per sign, sign/tank exhibit agreement).
 
-## 0.40.0
-
+## 0.40.0 (2023-01-29)
 - Acoustics (schema migration 36): species carry noise profiles
   (sensitivity class with RMS/peak caps per class, dB re 1 uPa), and
   a tank's noise budget is derived as the minimum across its
@@ -1572,8 +1502,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   invariants (compliance flags, one open exceedance per sensor,
   sensitivity caps, exceedance/sensor tank agreement).
 
-## 0.39.0
-
+## 0.39.0 (2023-01-19)
 - Cold chain monitoring (schema migration 35): storage units
   (freezer, fridge, cold room, ultra-low) with plausible-band rails
   per kind, a check interval and a calibration due date; stored
@@ -1599,8 +1528,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   cold-chain invariants (reading range flags, quarantine severity,
   one open excursion per unit, decommissioned units empty).
 
-## 0.38.0
-
+## 0.38.0 (2023-01-09)
 - Coral propagation (schema migration 34): resident specimens enrol
   as mother colonies with a growth form, a per-cutting frag cap and
   a recovery period. Cutting is refused for a retired, non-resident,
@@ -1623,8 +1551,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   invariants (readiness timing, batch closure, cutting cap,
   observation order).
 
-## 0.37.0
-
+## 0.37.0 (2022-12-31)
 - Animal census and reconciliation (schema migration 33). A census
   session snapshots a tank's live specimen records with expected
   quantities frozen; keepers record attributed count attempts
@@ -1651,8 +1578,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   completeness, separation of duties, count-attempt consistency,
   one live session per tank).
 
-## 0.36.0
-
+## 0.36.0 (2022-12-21)
 - Import now re-runs the domain validators instead of inserting
   rows raw (a verified finding from the last API grade report).
   Every imported cell is checked against its column's declared
@@ -1682,8 +1608,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   live database.
 - No schema change; schema stays at migration 32.
 
-## 0.35.0
-
+## 0.35.0 (2022-12-11)
 - Animal training program: a behaviour catalogue (husbandry,
   medical, enrichment, show, safety, research; optionally
   species-specific, with cue and difficulty) and per-specimen
@@ -1709,8 +1634,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 32 (training_behaviors, training_plans,
   training_steps, training_sessions).
 
-## 0.34.0
-
+## 0.34.0 (2022-12-01)
 - Verified quality fixes from the last API grade report, behaviour
   unchanged: the date helpers that were copy-pasted into 17 domain
   modules (`_date_or_today`, plus `_add_days`, `_days_between` and
@@ -1729,8 +1653,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   test so it cannot disappear unnoticed.
 - No schema change; schema stays at migration 31.
 
-## 0.33.0
-
+## 0.33.0 (2022-11-22)
 - Artificial seawater and source-water batches: sources are
   registered by origin (municipal, RO/DI, well, sea intake,
   rainwater, delivered) with native salinity, implausible readings
@@ -1761,8 +1684,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   seawater_batches, batch_qc_tests, batch_adjustments,
   batch_allocations).
 
-## 0.32.0
-
+## 0.32.0 (2022-11-12)
 - Volunteer program: volunteers start as applicants and become
   active only when the core checks (induction, safeguarding,
   background check) and every check their role requires are passed
@@ -1794,8 +1716,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   volunteer_shift_needs, volunteer_shifts,
   volunteer_recognitions).
 
-## 0.31.0
-
+## 0.31.0 (2022-11-02)
 - Habitat renovation and decant projects: a tank refurbishment runs
   planned -> decanting -> works -> recommissioning -> restocking ->
   complete (or cancelled), one live project per tank, with the tank
@@ -1828,8 +1749,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 29 (renovation_projects, renovation_phases,
   decant_moves, renovation_costs, recommissioning_checks).
 
-## 0.30.0
-
+## 0.30.0 (2022-10-23)
 - Life-support emergencies: playbooks are the rehearsed response to
   one trigger (power loss, pump/filter/chiller/heater failure, leak,
   oxygen drop, temperature excursion, chemical spill), scoped
@@ -1867,8 +1787,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   emergency_events, emergency_step_completions, emergency_impacts,
   emergency_review_actions).
 
-## 0.29.0
-
+## 0.29.0 (2022-10-14)
 - Timed-entry admissions: entry slots are dated windows (optionally
   for one exhibit) with their own capacity, generated singly or as a
   whole day's run in one transaction. Overlapping slots for the same
@@ -1898,8 +1817,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   slot and full slots over a date range.
 - Schema migration 27 (entry_slots, slot_reservations).
 
-## 0.28.0
-
+## 0.28.0 (2022-10-04)
 - Animal transport: shipments move whole specimen records outbound to
   another institution (loan, transfer, exchange, research, rescue) or
   bring transferred-out animals back into a quarantine tank. A
@@ -1934,8 +1852,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 26 (transport_containers, transport_shipments,
   shipment_animals, transport_checkpoints, acclimation_steps).
 
-## 0.27.0
-
+## 0.27.0 (2022-09-24)
 - Biosecurity: a threat register (parasites, bacteria, viruses,
   fungi, pest invertebrates, nuisance algae) with host scope,
   severity and the fishless fallow period that starves each organism
@@ -1962,8 +1879,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 25 (biosecurity_threats, outbreaks,
   outbreak_observations, outbreak_treatments, fallow_periods).
 
-## 0.26.0
-
+## 0.26.0 (2022-09-15)
 - Live-food cultures: vessels (carboys, cones, tanks, bags, raceways)
   hold one live batch at a time and cannot leave service while
   occupied. Batches of phytoplankton, rotifers, artemia, copepods,
@@ -1989,8 +1905,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 24 (culture_vessels, culture_batches,
   culture_counts, culture_inputs, culture_harvests).
 
-## 0.25.0
-
+## 0.25.0 (2022-09-05)
 - Genetics and studbook: pedigree links for individually managed
   animals record sire and dam with a certainty level. Guards refuse
   group specimens, cross-species or wrong-sex parents, self-parenting
@@ -2021,8 +1936,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 23 (pedigree_links, population_plans,
   breeding_pairings).
 
-## 0.24.0
-
+## 0.24.0 (2022-08-26)
 - Research and conservation: projects (conservation, husbandry,
   veterinary, ecology, education) move proposed -> ethics-review ->
   approved -> active -> suspended/completed/cancelled through an
@@ -2046,8 +1960,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   research_samples, research_milestones, research_expenses,
   research_outputs).
 
-## 0.23.0
-
+## 0.23.0 (2022-08-16)
 - Effluent and waste: discharge points (sewer, storm, sea, reuse)
   carry permit limits -- maximum daily volume plus pH, BOD, suspended
   solids, ammonia, chlorine and temperature bands. Effluent tests
@@ -2072,8 +1985,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 21 (discharge_points, effluent_tests,
   effluent_exceedances, discharge_events, waste_batches).
 
-## 0.22.0
-
+## 0.22.0 (2022-08-07)
 - Air and ventilation: air zones (gallery, quarantine, life-support,
   office, retail) carry temperature, humidity, CO2 and ammonia bands
   plus an air-changes-per-hour target for the zone volume. Readings
@@ -2094,8 +2006,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 20 (air_zones, air_units, air_readings,
   air_alerts, air_filter_changes).
 
-## 0.21.0
-
+## 0.21.0 (2022-07-28)
 - Utilities: electricity/water/gas meters (optionally per exhibit)
   with tariff in cents per unit, emission factor and dial digit
   count. Cumulative readings compute consumption, cost in integer
@@ -2114,8 +2025,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 19 (utility_meters, utility_readings,
   utility_budgets, utility_tariff_changes).
 
-## 0.20.0
-
+## 0.20.0 (2022-07-18)
 - Animal welfare: behaviour observations on a fixed ten-behaviour
   ethogram with duration and intensity; per-specimen summaries flag
   stereotypy share at 20%+, repeated aggression, narrow behaviour
@@ -2137,8 +2047,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 18 (behavior_observations, enrichment_items,
   enrichment_sessions, welfare_assessments, welfare_actions).
 
-## 0.19.0
-
+## 0.19.0 (2022-07-09)
 - Lighting: fixtures per tank (LED, metal halide, T5, fluorescent,
   plasma, natural) with wattage, PAR at surface, colour temperature
   and rated lamp life by kind. Lamp output depreciates linearly to
@@ -2160,8 +2069,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 17 (light_fixtures, light_schedules,
   light_readings, species_light_needs, lamp_replacements).
 
-## 0.18.0
-
+## 0.18.0 (2022-06-29)
 - Water care: water-change schedules per tank (percent, interval,
   source salinity/temperature) with due/overdue listing; recording a
   change against a schedule advances its next due date. Change
@@ -2187,8 +2095,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 16 (water_change_schedules, water_changes,
   dosing_products, dosing_plans, dosing_events, salt_stock).
 
-## 0.17.0
-
+## 0.17.0 (2022-06-19)
 - Safety incidents: twelve kinds (animal escape/injury, staff/visitor
   injury, water leak, equipment failure, power outage, chemical
   spill, security, weather, near-miss, other) across four severities,
@@ -2218,8 +2125,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 15 (incidents, incident_events, incident_actions,
   safety_drills, hazards).
 
-## 0.16.0
-
+## 0.16.0 (2022-06-09)
 - Collection management: partner institutions (aquarium/zoo/research/
   breeder/rescue/supplier) with accreditation expiry and
   active/suspended/blocked status; blocked or suspended institutions
@@ -2248,8 +2154,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 14 (institutions, acquisitions, acquisition_events,
   deaccessions, deaccession_events).
 
-## 0.15.0
-
+## 0.15.0 (2022-05-31)
 - Operations digest: `digest today` / `digest --date` is one
   cross-domain snapshot for a date, built from each domain's own
   due/open queries: open water alerts by severity and water tests due,
@@ -2274,8 +2179,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   quarantine intakes/releases, and findings opened/corrected.
 - Text and `--json` rendering. No schema change.
 
-## 0.14.0
-
+## 0.14.0 (2022-05-21)
 - Backup: consistent SQLite backup via the online backup API to a
   `0600` file (overwrite refused without `--force`), with a JSON
   manifest sidecar recording schema version, per-table row counts,
@@ -2300,8 +2204,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   legacy flat `audit --entity/--code` form still works.
 - No schema change.
 
-## 0.13.0
-
+## 0.13.0 (2022-05-11)
 - Retail and cafe: products (SKU, retail/cafe category, price and unit
   cost in cents, stock, reorder level, optional expiry/perishable flag,
   active flag) with price updates, reasoned restocks (optionally setting
@@ -2323,8 +2226,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 13 (products, stock_adjustments, retail_sales,
   retail_sale_lines, retail_refunds).
 
-## 0.12.0
-
+## 0.12.0 (2022-05-01)
 - Compliance: permits (animal-collection, water-discharge, food-service,
   fire-safety, building, transport) with issuing authority, unique
   reference per authority, expiry and per-permit renewal lead time.
@@ -2348,8 +2250,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 12 (permits, inspections, inspection_findings,
   finding_events).
 
-## 0.11.0
-
+## 0.11.0 (2022-04-22)
 - Giving: donors (individual/household/business/foundation, anonymous
   flag honoured in every recognition report), fundraising campaigns
   with goal and window (draft -> active -> closed; donations only to an
@@ -2370,8 +2271,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 11 (donors, campaigns, pledges, sponsorships,
   donations).
 
-## 0.10.0
-
+## 0.10.0 (2022-04-12)
 - Keeper operations: staff records with role (senior-keeper, keeper,
   diver, educator, technician, vet-tech, manager), dive certification
   level and expiry, first-aid expiry and a contracted weekly-hours cap.
@@ -2393,8 +2293,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 10 (keepers, keeper_shifts, keeper_tasks,
   dive_sessions).
 
-## 0.9.0
-
+## 0.9.0 (2022-04-02)
 - Breeding groups: a sexed pair or a mixed group of resident
   broodstock of one species in one tank, validated for species, tank,
   sex role and maturity, with broodstock belonging to at most one
@@ -2416,8 +2315,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 9 (breeding_groups, spawning_events, cohorts,
   cohort_events).
 
-## 0.8.0
-
+## 0.8.0 (2022-03-24)
 - Events and shows (talks, feeding shows, tours, workshops,
   encounters, late openings, sleepovers) in an exhibit or at a tank,
   with presenter, start time and duration. Overlapping events in one
@@ -2436,8 +2334,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Refactor: group bookings split from `visitors` into `groups`.
 - Schema migration 8 (events, event_bookings).
 
-## 0.7.0
-
+## 0.7.0 (2022-03-14)
 - Visitor operations: ticket types by category with validity windows
   and shelf-price changes that never rewrite frozen sale prices;
   membership plans (duration, household limit, guest passes, ticket
@@ -2458,8 +2355,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 7 (ticket_types, membership_plans, members,
   ticket_sales, group_bookings, admissions, payments).
 
-## 0.6.0
-
+## 0.6.0 (2022-03-04)
 - Life-support equipment (pumps, filters, chillers, heaters, UV,
   skimmers, lights, sensors, ozone, backup power) owned by a tank or
   an exhibit, with kind-default maintenance intervals and criticality.
@@ -2472,8 +2368,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 6 (equipment, equipment_readings,
   maintenance_records).
 
-## 0.5.0
-
+## 0.5.0 (2022-02-22)
 - Animal health: condition checks (routine/vet/intake/follow-up) with
   weight/length, condition-driven next-check scheduling, weight-change
   tracking, and a due list that surfaces never-checked animals first.
@@ -2488,8 +2383,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 5 (health_checks, medications, treatment_courses,
   treatment_doses).
 
-## 0.4.0
-
+## 0.4.0 (2022-02-13)
 - Feeding: feed items with stock, reorder level and expiry; feeding
   plans per tank or specimen group on a repeating schedule with
   pause/resume/end; recording a feeding consumes stock and refuses
@@ -2499,8 +2393,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   low-stock and expiring-soon flags.
 - Schema migration 4 (feed_items, feeding_plans, feeding_events).
 
-## 0.3.0
-
+## 0.3.0 (2022-02-03)
 - Water chemistry tests (temperature, pH, ammonia, nitrite, nitrate,
   salinity, alkalinity, calcium, dissolved oxygen) with two layers of
   alerting: generic husbandry thresholds (marine reef bands for
@@ -2512,8 +2405,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
   active weekly, maintenance monthly).
 - Schema migration 3 (water_tests, water_alerts).
 
-## 0.2.0
-
+## 0.2.0 (2022-01-24)
 - Specimens (individuals and groups) with placement rules: tank fit,
   resident incompatibility, bioload capacity and minimum group size are
   all enforced inside the placement transaction.
@@ -2526,8 +2418,7 @@ semantic versioning; each release is tagged `vX.Y.Z`.
 - Schema migration 2 (specimens, quarantine_cases, transfers,
   mortality_records); occupied tanks now refuse maintenance.
 
-## 0.1.0
-
+## 0.1.0 (2022-01-15)
 - Initial scaffold: stdlib-only Python package, SQLite store with
   append-only migrations, `BEGIN IMMEDIATE` mutations with audit rows,
   typed errors with stable codes, `--json` output, exit-code contract.

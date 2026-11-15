@@ -75,8 +75,8 @@ def test_depreciation_and_lamp_state():
 
 
 def test_seasonal_photoperiod_swings():
-    summer = lighting.seasonal_photoperiod(12.0, "2026-06-21")
-    winter = lighting.seasonal_photoperiod(12.0, "2026-12-21")
+    summer = lighting.seasonal_photoperiod(12.0, "2023-06-21")
+    winter = lighting.seasonal_photoperiod(12.0, "2023-12-21")
     assert summer > 12.0 > winter
 
 

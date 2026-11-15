@@ -17,9 +17,9 @@ def seed_permit(store: Store, code: str = "ZOO-1", **overrides: object) -> dict:
         "name": "Zoo licence",
         "kind": "animal-collection",
         "authority": "City Council",
-        "reference_number": "CC-2026-001",
-        "issued_on": "2026-01-01",
-        "expires_on": "2027-01-01",
+        "reference_number": "CC-2023-001",
+        "issued_on": "2023-01-01",
+        "expires_on": "2024-01-01",
     }
     kwargs.update(overrides)
     return compliance.create_permit(store, ACTOR, **kwargs)
@@ -30,7 +30,7 @@ def seed_inspection(store: Store, **overrides: object) -> dict:
         "kind": "regulatory",
         "inspector_name": "Dr Rao",
         "organisation": "City Council",
-        "scheduled_on": "2026-03-01",
+        "scheduled_on": "2023-03-01",
     }
     kwargs.update(overrides)
     return compliance.schedule_inspection(store, ACTOR, **kwargs)
@@ -42,27 +42,27 @@ def seed_inspection(store: Store, **overrides: object) -> dict:
 def test_permit_create_renew_and_expiry() -> None:
     store = make_store()
     permit = seed_permit(store)
-    assert compliance.permit_live_on(permit, "2026-06-01")
-    assert not compliance.permit_live_on(permit, "2027-06-01")
+    assert compliance.permit_live_on(permit, "2023-06-01")
+    assert not compliance.permit_live_on(permit, "2024-06-01")
     with pytest.raises(ConflictError):  # same authority + reference
         seed_permit(store, "ZOO-2")
     with pytest.raises(ValidationError):
-        seed_permit(store, "BAD-1", reference_number="CC-9", expires_on="2025-01-01")
-    expiring = compliance.expiring_permits(store, "2026-12-15")
+        seed_permit(store, "BAD-1", reference_number="CC-9", expires_on="2022-01-01")
+    expiring = compliance.expiring_permits(store, "2023-12-15")
     assert [p["code"] for p in expiring] == ["ZOO-1"]
     assert expiring[0]["days_left"] == 17
-    assert compliance.expiring_permits(store, "2026-06-01") == []
+    assert compliance.expiring_permits(store, "2023-06-01") == []
     with pytest.raises(ValidationError):  # renewal must extend
-        compliance.renew_permit(store, ACTOR, "ZOO-1", new_expires_on="2026-12-01")
+        compliance.renew_permit(store, ACTOR, "ZOO-1", new_expires_on="2023-12-01")
     renewed = compliance.renew_permit(
         store,
         ACTOR,
         "ZOO-1",
         new_expires_on="2028-01-01",
-        reference_number="CC-2027-001",
+        reference_number="CC-2024-001",
     )
     assert renewed["expires_on"] == "2028-01-01"
-    assert renewed["reference_number"] == "CC-2027-001"
+    assert renewed["reference_number"] == "CC-2024-001"
     with pytest.raises(NotFoundError):
         compliance.get_permit(store, "NOPE")
 
@@ -76,24 +76,24 @@ def test_permit_status_and_lapse_sweep() -> None:
         name="Fire certificate",
         kind="fire-safety",
         reference_number="FC-1",
-        expires_on="2026-06-01",
+        expires_on="2023-06-01",
     )
     with pytest.raises(ValidationError):
         compliance.set_permit_status(store, ACTOR, "ZOO-1", "suspended")
     compliance.set_permit_status(
         store, ACTOR, "ZOO-1", "suspended", reason="paperwork query"
     )
-    status = compliance.compliance_status(store, "2026-03-01")
+    status = compliance.compliance_status(store, "2023-03-01")
     assert status["compliant"] is False
     assert any("ZOO-1" in problem for problem in status["problems"])
     compliance.set_permit_status(store, ACTOR, "ZOO-1", "active")
-    result = compliance.expire_lapsed_permits(store, ACTOR, as_of="2026-07-01")
+    result = compliance.expire_lapsed_permits(store, ACTOR, as_of="2023-07-01")
     assert result["expired_codes"] == ["FIRE-1"]
     assert compliance.get_permit(store, "FIRE-1")["status"] == "expired"
     with pytest.raises(ConflictError):  # expired cannot reactivate directly
         compliance.set_permit_status(store, ACTOR, "FIRE-1", "active")
     renewed = compliance.renew_permit(
-        store, ACTOR, "FIRE-1", new_expires_on="2027-06-01"
+        store, ACTOR, "FIRE-1", new_expires_on="2024-06-01"
     )
     assert renewed["status"] == "active"
     compliance.set_permit_status(
@@ -130,16 +130,16 @@ def test_inspection_pass_blocked_by_critical_finding() -> None:
         area="Life support",
         description="Backup pump not starting",
         tank_code="REEF-1",
-        raised_on="2026-03-01",
+        raised_on="2023-03-01",
     )
-    assert finding["due_on"] == "2026-03-08"  # 7 days for critical
+    assert finding["due_on"] == "2023-03-08"  # 7 days for critical
     with pytest.raises(ConflictError):
         compliance.complete_inspection(
             store,
             ACTOR,
             int(inspection["id"]),
             result="pass",
-            completed_on="2026-03-01",
+            completed_on="2023-03-01",
             score_percent=88,
         )
     with pytest.raises(ValidationError):  # regulatory needs a score
@@ -148,14 +148,14 @@ def test_inspection_pass_blocked_by_critical_finding() -> None:
             ACTOR,
             int(inspection["id"]),
             result="conditional",
-            completed_on="2026-03-01",
+            completed_on="2023-03-01",
         )
     done = compliance.complete_inspection(
         store,
         ACTOR,
         int(inspection["id"]),
         result="conditional",
-        completed_on="2026-03-01",
+        completed_on="2023-03-01",
         score_percent=72,
         summary="Fix backup pump",
     )
@@ -174,16 +174,16 @@ def test_inspection_pass_blocked_by_critical_finding() -> None:
         int(finding["id"]),
         days=7,
         reason="parts delayed",
-        on="2026-03-05",
+        on="2023-03-05",
     )
-    assert extended["due_on"] == "2026-03-15"
+    assert extended["due_on"] == "2023-03-15"
     corrected = compliance.correct_finding(
         store,
         ACTOR,
         int(finding["id"]),
         evidence="New pump fitted, test run logged",
         corrected_by="tech-jo",
-        corrected_on="2026-03-10",
+        corrected_on="2023-03-10",
     )
     assert corrected["status"] == "corrected"
     assert [e["kind"] for e in corrected["events"]] == [
@@ -199,7 +199,7 @@ def test_inspection_pass_blocked_by_critical_finding() -> None:
 
 def test_finding_defaults_overdue_repeats_and_risk() -> None:
     store = make_store()
-    first = seed_inspection(store, kind="internal", scheduled_on="2026-01-10")
+    first = seed_inspection(store, kind="internal", scheduled_on="2023-01-10")
     compliance.start_inspection(store, ACTOR, int(first["id"]))
     minor = compliance.add_finding(
         store,
@@ -208,9 +208,9 @@ def test_finding_defaults_overdue_repeats_and_risk() -> None:
         severity="minor",
         area="Signage",
         description="Faded sign",
-        raised_on="2026-01-10",
+        raised_on="2023-01-10",
     )
-    assert minor["due_on"] == "2026-04-10"  # 90 days
+    assert minor["due_on"] == "2023-04-10"  # 90 days
     major = compliance.add_finding(
         store,
         ACTOR,
@@ -218,13 +218,13 @@ def test_finding_defaults_overdue_repeats_and_risk() -> None:
         severity="major",
         area="Signage",
         description="Missing exit sign",
-        raised_on="2026-01-10",
+        raised_on="2023-01-10",
     )
-    assert major["due_on"] == "2026-02-09"  # 30 days
+    assert major["due_on"] == "2023-02-09"  # 30 days
     compliance.complete_inspection(
-        store, ACTOR, int(first["id"]), result="conditional", completed_on="2026-01-10"
+        store, ACTOR, int(first["id"]), result="conditional", completed_on="2023-01-10"
     )
-    second = seed_inspection(store, kind="internal", scheduled_on="2026-02-10")
+    second = seed_inspection(store, kind="internal", scheduled_on="2023-02-10")
     compliance.start_inspection(store, ACTOR, int(second["id"]))
     compliance.add_finding(
         store,
@@ -233,13 +233,13 @@ def test_finding_defaults_overdue_repeats_and_risk() -> None:
         severity="minor",
         area="Signage",
         description="Signage still faded",
-        raised_on="2026-02-10",
+        raised_on="2023-02-10",
     )
     repeats = compliance.repeat_findings(store)
     assert repeats[0]["area"] == "Signage"
     assert repeats[0]["finding_count"] == 3
     assert repeats[0]["inspection_count"] == 2
-    overdue = compliance.list_findings(store, overdue_as_of="2026-03-01")
+    overdue = compliance.list_findings(store, overdue_as_of="2023-03-01")
     assert [f["id"] for f in overdue] == [int(major["id"])]
     assert overdue[0]["days_overdue"] == 20
     accepted = compliance.accept_finding_risk(
@@ -247,7 +247,7 @@ def test_finding_defaults_overdue_repeats_and_risk() -> None:
         ACTOR,
         int(minor["id"]),
         reason="rebrand planned this year",
-        on="2026-02-15",
+        on="2023-02-15",
     )
     assert accepted["status"] == "accepted-risk"
     assert len(compliance.list_findings(store, status="open")) == 2
@@ -259,10 +259,10 @@ def test_finding_defaults_overdue_repeats_and_risk() -> None:
 
 def test_critical_finding_after_pass_downgrades() -> None:
     store = make_store()
-    inspection = seed_inspection(store, kind="internal", scheduled_on="2026-03-01")
+    inspection = seed_inspection(store, kind="internal", scheduled_on="2023-03-01")
     compliance.start_inspection(store, ACTOR, int(inspection["id"]))
     compliance.complete_inspection(
-        store, ACTOR, int(inspection["id"]), result="pass", completed_on="2026-03-01"
+        store, ACTOR, int(inspection["id"]), result="pass", completed_on="2023-03-01"
     )
     compliance.add_finding(
         store,
@@ -271,32 +271,32 @@ def test_critical_finding_after_pass_downgrades() -> None:
         severity="critical",
         area="Barriers",
         description="Cracked viewing panel",
-        raised_on="2026-03-02",
+        raised_on="2023-03-02",
     )
     assert (
         compliance.get_inspection(store, int(inspection["id"]))["result"]
         == "conditional"
     )
-    cancelled = seed_inspection(store, kind="internal", scheduled_on="2026-04-01")
+    cancelled = seed_inspection(store, kind="internal", scheduled_on="2023-04-01")
     compliance.cancel_inspection(
         store, ACTOR, int(cancelled["id"]), reason="inspector ill"
     )
     with pytest.raises(ConflictError):
         compliance.start_inspection(store, ACTOR, int(cancelled["id"]))
     with pytest.raises(ValidationError):  # fail needs a summary
-        third = seed_inspection(store, kind="internal", scheduled_on="2026-05-01")
+        third = seed_inspection(store, kind="internal", scheduled_on="2023-05-01")
         compliance.complete_inspection(
-            store, ACTOR, int(third["id"]), result="fail", completed_on="2026-05-01"
+            store, ACTOR, int(third["id"]), result="fail", completed_on="2023-05-01"
         )
 
 
 def test_compliance_status_and_report() -> None:
     store = make_store()
     seed_permit(store)
-    status = compliance.compliance_status(store, "2026-03-01")
+    status = compliance.compliance_status(store, "2023-03-01")
     assert status["compliant"] is True
     assert status["problems"] == []
-    inspection = seed_inspection(store, scheduled_on="2026-03-10")
+    inspection = seed_inspection(store, scheduled_on="2023-03-10")
     compliance.start_inspection(store, ACTOR, int(inspection["id"]))
     finding = compliance.add_finding(
         store,
@@ -305,17 +305,17 @@ def test_compliance_status_and_report() -> None:
         severity="major",
         area="Water quality",
         description="Test log gaps",
-        raised_on="2026-03-10",
+        raised_on="2023-03-10",
     )
     compliance.complete_inspection(
         store,
         ACTOR,
         int(inspection["id"]),
         result="conditional",
-        completed_on="2026-03-10",
+        completed_on="2023-03-10",
         score_percent=80,
     )
-    status = compliance.compliance_status(store, "2026-05-01")
+    status = compliance.compliance_status(store, "2023-05-01")
     assert status["compliant"] is False
     assert status["overdue_findings"] == 1
     compliance.correct_finding(
@@ -324,9 +324,9 @@ def test_compliance_status_and_report() -> None:
         int(finding["id"]),
         evidence="Log backfilled",
         corrected_by="keeper-ana",
-        corrected_on="2026-04-20",
+        corrected_on="2023-04-20",
     )
-    report = compliance.compliance_report(store, "2026-05-01")
+    report = compliance.compliance_report(store, "2023-05-01")
     assert report["compliant"] is True
     assert report["findings_total"] == 1
     assert report["correction_rate_percent"] == 100.0
@@ -353,15 +353,15 @@ def test_compliance_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no
                 "--reference",
                 "CC-1",
                 "--issued-on",
-                "2026-01-01",
+                "2023-01-01",
                 "--expires-on",
-                "2027-01-01",
+                "2024-01-01",
             ]
         )
         == 0
     )
     assert main(base + ["permit", "list"]) == 0
-    assert main(base + ["permit", "expiring", "--as-of", "2026-12-01"]) == 0
+    assert main(base + ["permit", "expiring", "--as-of", "2023-12-01"]) == 0
     assert (
         main(
             base
@@ -373,7 +373,7 @@ def test_compliance_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no
                 "--inspector",
                 "Dr Rao",
                 "--date",
-                "2026-03-01",
+                "2023-03-01",
                 "--permit",
                 "ZOO-1",
             ]
@@ -395,7 +395,7 @@ def test_compliance_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no
                 "--description",
                 "Faded sign",
                 "--raised-on",
-                "2026-03-01",
+                "2023-03-01",
             ]
         )
         == 0
@@ -411,7 +411,7 @@ def test_compliance_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no
                 "--result",
                 "conditional",
                 "--on",
-                "2026-03-01",
+                "2023-03-01",
                 "--score",
                 "80",
             ]
@@ -430,12 +430,12 @@ def test_compliance_cli_round_trip(tmp_path, capsys) -> None:  # type: ignore[no
                 "--corrected-by",
                 "keeper-ana",
                 "--on",
-                "2026-03-15",
+                "2023-03-15",
             ]
         )
         == 0
     )
-    assert main(base + ["compliance", "status", "--as-of", "2026-03-20"]) == 0
-    assert main(base + ["compliance", "report", "--as-of", "2026-03-20"]) == 0
+    assert main(base + ["compliance", "status", "--as-of", "2023-03-20"]) == 0
+    assert main(base + ["compliance", "report", "--as-of", "2023-03-20"]) == 0
     out = capsys.readouterr().out
     assert "ZOO-1" in out

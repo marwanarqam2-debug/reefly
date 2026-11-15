@@ -69,7 +69,7 @@ def test_rental_clock_fee_capped_at_deposit() -> None:
         ACTOR,
         locker_code="L-1",
         renter_name="Sam Visitor",
-        rented_on="2026-01-05",
+        rented_on="2023-01-05",
         rented_at="10:00",
     )
     assert rental["deposit_cents"] == 1000
@@ -79,16 +79,16 @@ def test_rental_clock_fee_capped_at_deposit() -> None:
             ACTOR,
             locker_code="L-1",
             renter_name="Other",
-            rented_on="2026-01-05",
+            rented_on="2023-01-05",
         )
-    due = lockers.lockers_due(store, as_of="2026-01-05", at="20:30")
+    due = lockers.lockers_due(store, as_of="2023-01-05", at="20:30")
     assert [r["id"] for r in due["rentals_overdue"]] == [rental["id"]]
     assert due["rentals_overdue"][0]["fee_cents_now"] == 600
     returned = lockers.return_locker(
         store,
         ACTOR,
         rental["id"],
-        returned_on="2026-01-05",
+        returned_on="2023-01-05",
         returned_at="20:30",
     )
     # 10.5 h stayed, 8 included: 3 started overdue hours at 200c.
@@ -106,14 +106,14 @@ def test_lost_key_forfeits_from_deposit() -> None:
         ACTOR,
         locker_code="L-1",
         renter_name="Sam Visitor",
-        rented_on="2026-01-05",
+        rented_on="2023-01-05",
         rented_at="10:00",
     )
     returned = lockers.return_locker(
         store,
         ACTOR,
         rental["id"],
-        returned_on="2026-01-05",
+        returned_on="2023-01-05",
         returned_at="12:00",
         key_lost=True,
     )
@@ -132,7 +132,7 @@ def test_forced_opening_needs_two_distinct_staff() -> None:
         ACTOR,
         locker_code="L-1",
         renter_name="Sam Visitor",
-        rented_on="2026-01-05",
+        rented_on="2023-01-05",
         rented_at="10:00",
     )
     with pytest.raises(ValidationError) as exc:
@@ -144,7 +144,7 @@ def test_forced_opening_needs_two_distinct_staff() -> None:
             second_staff="Ana",
             reason="unclaimed at close",
             contents="red backpack with camera",
-            opened_on="2026-01-05",
+            opened_on="2023-01-05",
             opened_at="18:00",
         )
     assert exc.value.code == "two_staff_required"
@@ -157,11 +157,11 @@ def test_forced_opening_needs_two_distinct_staff() -> None:
         reason="unclaimed at close",
         contents="red backpack with camera",
         valuable=True,
-        opened_on="2026-01-05",
+        opened_on="2023-01-05",
         opened_at="18:00",
     )
     assert opened["status"] == "held"
-    assert opened["retention_until"] == "2026-04-05"
+    assert opened["retention_until"] == "2023-04-05"
     assert opened["rental"]["status"] == "forced-open"
     assert opened["rental"]["refund_cents"] == 0
     # The locker stays out of service while contents are held.
@@ -177,7 +177,7 @@ def test_forced_opening_needs_two_distinct_staff() -> None:
             opened["id"],
             claimed_by="Sam Visitor",
             description_match="blue suitcase",
-            claimed_on="2026-01-06",
+            claimed_on="2023-01-06",
         )
     assert exc.value.code == "description_mismatch"
     claimed = lockers.claim_contents(
@@ -186,7 +186,7 @@ def test_forced_opening_needs_two_distinct_staff() -> None:
         opened["id"],
         claimed_by="Sam Visitor",
         description_match="red backpack",
-        claimed_on="2026-01-06",
+        claimed_on="2023-01-06",
     )
     assert claimed["status"] == "claimed"
     assert claimed["deposit_refund_cents"] == 1000
@@ -202,7 +202,7 @@ def test_contents_disposal_waits_out_retention() -> None:
         ACTOR,
         locker_code="L-1",
         renter_name="Sam Visitor",
-        rented_on="2026-01-05",
+        rented_on="2023-01-05",
         rented_at="10:00",
     )
     opened = lockers.force_open(
@@ -213,27 +213,27 @@ def test_contents_disposal_waits_out_retention() -> None:
         second_staff="ben",
         reason="unclaimed at close",
         contents="wet umbrella",
-        opened_on="2026-01-05",
+        opened_on="2023-01-05",
         opened_at="19:00",
     )
-    assert opened["retention_until"] == "2026-02-04"
+    assert opened["retention_until"] == "2023-02-04"
     with pytest.raises(ConflictError) as exc:
         lockers.dispose_contents(
             store,
             ACTOR,
             opened["id"],
             disposed_by="ana",
-            disposed_on="2026-02-04",
+            disposed_on="2023-02-04",
         )
     assert exc.value.code == "retention_not_expired"
-    due = lockers.lockers_due(store, as_of="2026-02-10")
+    due = lockers.lockers_due(store, as_of="2023-02-10")
     assert [c["id"] for c in due["contents_retention_expired"]] == [opened["id"]]
     disposed = lockers.dispose_contents(
         store,
         ACTOR,
         opened["id"],
         disposed_by="ana",
-        disposed_on="2026-02-10",
+        disposed_on="2023-02-10",
     )
     assert disposed["status"] == "disposed"
     assert domain_violations(store) == []
@@ -248,10 +248,10 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
         kind="buggy",
         description="blue folding buggy",
         owner_name="Sam Visitor",
-        checked_on="2026-01-05",
+        checked_on="2023-01-05",
         checked_at="10:00",
     )
-    assert item["retention_until"] == "2026-02-04"
+    assert item["retention_until"] == "2023-02-04"
     with pytest.raises(ConflictError):
         lockers.check_in_cloakroom(
             store,
@@ -259,7 +259,7 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
             ticket="T-101",
             kind="coat",
             description="green coat",
-            checked_on="2026-01-05",
+            checked_on="2023-01-05",
         )
     # Lost ticket: needs a distinct second staff member and a match.
     with pytest.raises(ValidationError) as exc:
@@ -268,7 +268,7 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
             ACTOR,
             "T-101",
             released_by="ana",
-            collected_on="2026-01-05",
+            collected_on="2023-01-05",
             lost_ticket=True,
             description_match="blue buggy",
             second_staff="ana",
@@ -280,7 +280,7 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
             ACTOR,
             "T-101",
             released_by="ana",
-            collected_on="2026-01-05",
+            collected_on="2023-01-05",
             lost_ticket=True,
             description_match="red suitcase",
             second_staff="ben",
@@ -291,7 +291,7 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
         ACTOR,
         "T-101",
         released_by="ana",
-        collected_on="2026-01-05",
+        collected_on="2023-01-05",
         lost_ticket=True,
         description_match="blue buggy",
         second_staff="ben",
@@ -304,7 +304,7 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
         ticket="T-101",
         kind="coat",
         description="green winter coat",
-        checked_on="2026-01-06",
+        checked_on="2023-01-06",
     )
     with pytest.raises(ConflictError) as exc:
         lockers.dispose_cloakroom(
@@ -312,15 +312,15 @@ def test_cloakroom_tickets_and_lost_ticket_release() -> None:
             ACTOR,
             "T-101",
             disposed_by="ana",
-            disposed_on="2026-01-20",
+            disposed_on="2023-01-20",
         )
     assert exc.value.code == "retention_not_expired"
-    due = lockers.lockers_due(store, as_of="2026-02-10")
+    due = lockers.lockers_due(store, as_of="2023-02-10")
     assert [c["ticket"] for c in due["cloakroom_retention_expired"]] == ["T-101"]
     lockers.dispose_cloakroom(
-        store, ACTOR, "T-101", disposed_by="ana", disposed_on="2026-02-10"
+        store, ACTOR, "T-101", disposed_by="ana", disposed_on="2023-02-10"
     )
-    report = lockers.lockers_report(store, as_of="2026-02-10")
+    report = lockers.lockers_report(store, as_of="2023-02-10")
     assert report["cloakroom_collected"] == 1
     assert report["cloakroom_checked_in"] == 0
     assert domain_violations(store) == []
@@ -335,7 +335,7 @@ def test_deposit_below_bank_minimum_refused() -> None:
             ACTOR,
             locker_code="L-1",
             renter_name="Sam",
-            rented_on="2026-01-05",
+            rented_on="2023-01-05",
             deposit="5.00",
         )
     assert exc.value.code == "deposit_too_small"
@@ -371,10 +371,10 @@ def test_lockers_cli_round_trip() -> None:
         "--renter",
         "Sam Visitor",
         "--rented-on",
-        "2026-01-05",
+        "2023-01-05",
         "--rented-at",
         "10:00",
     )
     assert isinstance(rental, dict) and rental["deposit_cents"] == 1000
-    report = run("lockers", "report", "--as-of", "2026-01-05")
+    report = run("lockers", "report", "--as-of", "2023-01-05")
     assert isinstance(report, dict) and report["lockers_rented"] == 1

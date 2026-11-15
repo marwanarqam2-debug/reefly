@@ -40,7 +40,7 @@ def rotifers(store, **kwargs):
         vessel_code="CONE-1",
         organism="rotifer",
         strain="Brachionus plicatilis",
-        started_on="2026-07-01",
+        started_on="2023-07-01",
         inoculum_density=10,
         target_density=200,
         **kwargs,
@@ -98,20 +98,20 @@ def test_growth_forecast_and_readiness():
     store = seeded()
     rotifers(store)
     count = cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=40, counted_on="2026-07-03"
+        store, ACTOR, "ROT-1", density_per_ml=40, counted_on="2023-07-03"
     )
     assert count["growth_rate_per_day"] == pytest.approx(0.6931, abs=0.001)
     stats = cultures.growth_stats(store, "ROT-1")
     assert stats["doubling_time_days"] == pytest.approx(1.0, abs=0.05)
     assert stats["days_to_target"] == pytest.approx(2.3, abs=0.1)
-    assert stats["forecast_ready_on"] == "2026-07-06"
+    assert stats["forecast_ready_on"] == "2023-07-06"
     ready = cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=220, counted_on="2026-07-05"
+        store, ACTOR, "ROT-1", density_per_ml=220, counted_on="2023-07-05"
     )
     assert ready["batch_status"] == "ready"
     # A dip below target (but not a crash) returns it to growing.
     dip = cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=150, counted_on="2026-07-06"
+        store, ACTOR, "ROT-1", density_per_ml=150, counted_on="2023-07-06"
     )
     assert dip["batch_status"] == "growing"
     assert dip["crashed"] is False
@@ -121,10 +121,10 @@ def test_crash_detection_blocks_harvest():
     store = seeded()
     rotifers(store)
     cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=250, counted_on="2026-07-04"
+        store, ACTOR, "ROT-1", density_per_ml=250, counted_on="2023-07-04"
     )
     crash = cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=60, counted_on="2026-07-05"
+        store, ACTOR, "ROT-1", density_per_ml=60, counted_on="2023-07-05"
     )
     assert crash["crashed"] is True
     assert crash["batch_status"] == "crashed"
@@ -133,7 +133,7 @@ def test_crash_detection_blocks_harvest():
     with pytest.raises(ConflictError, match="counts are closed"):
         cultures.record_count(store, ACTOR, "ROT-1", density_per_ml=70)
     ended = cultures.end_batch(
-        store, ACTOR, "ROT-1", reason="crashed, sterilised", on="2026-07-06"
+        store, ACTOR, "ROT-1", reason="crashed, sterilised", on="2023-07-06"
     )
     assert ended["status"] == "ended"
     # Vessel is free again.
@@ -164,7 +164,7 @@ def test_harvest_reserve_topup_and_feed_credit():
     with pytest.raises(ConflictError, match="harvest waits"):
         cultures.record_harvest(store, ACTOR, "ROT-1", volume_litres=10)
     cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=200, counted_on="2026-07-04"
+        store, ACTOR, "ROT-1", density_per_ml=200, counted_on="2023-07-04"
     )
     with pytest.raises(ConflictError, match="reserve"):
         cultures.record_harvest(store, ACTOR, "ROT-1", volume_litres=85)
@@ -173,7 +173,7 @@ def test_harvest_reserve_topup_and_feed_credit():
         ACTOR,
         "ROT-1",
         volume_litres=50,
-        harvested_on="2026-07-04",
+        harvested_on="2023-07-04",
         tank_code="REEF-1",
         credit_grams=400,
     )
@@ -191,7 +191,7 @@ def test_harvest_reserve_topup_and_feed_credit():
         kind="fertiliser",
         amount=25,
         unit="ml",
-        on="2026-07-04",
+        on="2023-07-04",
     )
     topup = cultures.record_input(
         store,
@@ -200,7 +200,7 @@ def test_harvest_reserve_topup_and_feed_credit():
         kind="top-up",
         amount=80,
         unit="litres",
-        on="2026-07-04",
+        on="2023-07-04",
     )
     assert topup["batch_volume_litres"] == 100
     assert len(cultures.list_inputs(store, "ROT-1")) == 2
@@ -238,26 +238,26 @@ def test_demand_and_culture_report():
         feed_code="ROTIFER-LIVE",
         ration_grams=70,
         interval_days=1,
-        starts_on="2026-07-01",
+        starts_on="2023-07-01",
     )
     rotifers(store, feed_code="ROTIFER-LIVE")
     cultures.record_count(
-        store, ACTOR, "ROT-1", density_per_ml=200, counted_on="2026-07-04"
+        store, ACTOR, "ROT-1", density_per_ml=200, counted_on="2023-07-04"
     )
     cultures.record_harvest(
         store,
         ACTOR,
         "ROT-1",
         volume_litres=40,
-        harvested_on="2026-07-04",
+        harvested_on="2023-07-04",
         credit_grams=245,
     )
-    demand = cultures.demand_report(store, as_of="2026-07-05")
+    demand = cultures.demand_report(store, as_of="2023-07-05")
     assert demand["demand_grams_per_day"] == 70
     assert demand["demand_grams_per_week"] == 490
     assert demand["credited_grams_last_week"] == 245
     assert demand["coverage_percent"] == 50.0
-    report = cultures.culture_report(store, as_of="2026-07-05")
+    report = cultures.culture_report(store, as_of="2023-07-05")
     assert report["vessels"] == 2
     assert report["vessels_occupied"] == 1
     assert report["batches_by_status"] == {"harvesting": 1}

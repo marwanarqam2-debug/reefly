@@ -43,7 +43,7 @@ def seed_group(store: Store, **overrides: object) -> dict:
         "male_specimen_code": "CLOWN-M",
         "female_specimen_code": "CLOWN-F",
         "rest_days": 14,
-        "started_on": "2026-06-01",
+        "started_on": "2023-06-01",
     }
     kwargs.update(overrides)
     return breeding.create_group(store, ACTOR, **kwargs)
@@ -96,24 +96,24 @@ def test_spawning_rest_and_hatch() -> None:
     seed_pair(store)
     seed_group(store)
     with pytest.raises(ConflictError) as exc:
-        breeding.record_spawning(store, ACTOR, "PAIR-1", spawned_on="2026-06-10")
+        breeding.record_spawning(store, ACTOR, "PAIR-1", spawned_on="2023-06-10")
     assert exc.value.code == "group_not_paired"
     breeding.set_group_status(store, ACTOR, "PAIR-1", "paired")
     spawn = breeding.record_spawning(
         store,
         ACTOR,
         "PAIR-1",
-        spawned_on="2026-06-10",
+        spawned_on="2023-06-10",
         egg_count=400,
         fertilisation_percent=85,
         incubation_days=8,
     )
-    assert spawn["expected_hatch_on"] == "2026-06-18"
+    assert spawn["expected_hatch_on"] == "2023-06-18"
     assert breeding.get_group(store, "PAIR-1")["status"] == "resting"
-    summary = breeding.group_summary(store, "PAIR-1", on="2026-06-15")
-    assert summary["rest_until"] == "2026-06-24"
+    summary = breeding.group_summary(store, "PAIR-1", on="2023-06-15")
+    assert summary["rest_until"] == "2023-06-24"
     assert summary["rest_days_remaining"] == 9
-    assert breeding.overdue_hatches(store, on="2026-06-20")[0]["days_overdue"] == 2
+    assert breeding.overdue_hatches(store, on="2023-06-20")[0]["days_overdue"] == 2
     with pytest.raises(ConflictError):
         breeding.hatch_spawning(
             store,
@@ -121,7 +121,7 @@ def test_spawning_rest_and_hatch() -> None:
             int(spawn["id"]),
             larval_tank_code="LARVAL-1",
             initial_count=401,
-            hatched_on="2026-06-18",
+            hatched_on="2023-06-18",
         )
     cohort = breeding.hatch_spawning(
         store,
@@ -129,17 +129,17 @@ def test_spawning_rest_and_hatch() -> None:
         int(spawn["id"]),
         larval_tank_code="LARVAL-1",
         initial_count=300,
-        hatched_on="2026-06-18",
+        hatched_on="2023-06-18",
     )
     assert cohort["stage"] == "larva"
     assert cohort["hatch_rate_percent"] == 75.0
     # Rest enforcement: re-pair and try to spawn too soon.
     breeding.set_group_status(store, ACTOR, "PAIR-1", "paired")
     with pytest.raises(ConflictError) as exc:
-        breeding.record_spawning(store, ACTOR, "PAIR-1", spawned_on="2026-06-20")
+        breeding.record_spawning(store, ACTOR, "PAIR-1", spawned_on="2023-06-20")
     assert exc.value.code == "group_resting"
     second = breeding.record_spawning(
-        store, ACTOR, "PAIR-1", spawned_on="2026-06-24", egg_count=100
+        store, ACTOR, "PAIR-1", spawned_on="2023-06-24", egg_count=100
     )
     failed = breeding.fail_spawning(
         store, ACTOR, int(second["id"]), reason="fungal infection"
@@ -157,7 +157,7 @@ def test_cohort_stages_counts_and_graduation() -> None:
         store,
         ACTOR,
         "PAIR-1",
-        spawned_on="2026-06-10",
+        spawned_on="2023-06-10",
         egg_count=400,
         incubation_days=8,
     )
@@ -167,18 +167,18 @@ def test_cohort_stages_counts_and_graduation() -> None:
         int(spawn["id"]),
         larval_tank_code="LARVAL-1",
         initial_count=300,
-        hatched_on="2026-06-18",
+        hatched_on="2023-06-18",
     )
     cid = int(cohort["id"])
     with pytest.raises(ConflictError):  # cannot skip fry
-        breeding.advance_cohort(store, ACTOR, cid, stage="juvenile", on="2026-07-01")
+        breeding.advance_cohort(store, ACTOR, cid, stage="juvenile", on="2023-07-01")
     adjusted = breeding.adjust_cohort_count(
         store,
         ACTOR,
         cid,
         kind="mortality",
         quantity=60,
-        on="2026-06-25",
+        on="2023-06-25",
         reason="first-feeding losses",
     )
     assert adjusted["current_count"] == 240
@@ -193,11 +193,11 @@ def test_cohort_stages_counts_and_graduation() -> None:
         cid,
         kind="recount",
         quantity=235,
-        on="2026-06-26",
+        on="2023-06-26",
         reason="census",
     )
     assert recount["current_count"] == 235
-    breeding.advance_cohort(store, ACTOR, cid, stage="fry", on="2026-07-05")
+    breeding.advance_cohort(store, ACTOR, cid, stage="fry", on="2023-07-05")
     with pytest.raises(ConflictError) as exc:
         breeding.graduate_cohort(
             store,
@@ -205,10 +205,10 @@ def test_cohort_stages_counts_and_graduation() -> None:
             cid,
             specimen_code="CLOWN-BRED",
             destination_tank_code="REEF-1",
-            on="2026-07-06",
+            on="2023-07-06",
         )
     assert exc.value.code == "cohort_not_juvenile"
-    breeding.advance_cohort(store, ACTOR, cid, stage="juvenile", on="2026-08-01")
+    breeding.advance_cohort(store, ACTOR, cid, stage="juvenile", on="2023-08-01")
     graduated = breeding.graduate_cohort(
         store,
         ACTOR,
@@ -216,7 +216,7 @@ def test_cohort_stages_counts_and_graduation() -> None:
         specimen_code="CLOWN-BRED",
         destination_tank_code="REEF-1",
         quantity=100,
-        on="2026-08-02",
+        on="2023-08-02",
     )
     assert graduated["current_count"] == 135
     assert graduated["specimen"]["quantity"] == 100
@@ -227,7 +227,7 @@ def test_cohort_stages_counts_and_graduation() -> None:
         cid,
         specimen_code="CLOWN-BRED-2",
         destination_tank_code="REEF-1",
-        on="2026-08-03",
+        on="2023-08-03",
     )
     assert rest["stage"] == "graduated"
     assert rest["current_count"] == 0
@@ -235,7 +235,7 @@ def test_cohort_stages_counts_and_graduation() -> None:
         breeding.adjust_cohort_count(
             store, ACTOR, cid, kind="mortality", quantity=1, reason="late"
         )
-    report = breeding.breeding_report(store, on="2026-08-10")
+    report = breeding.breeding_report(store, on="2023-08-10")
     assert report["by_species"]["CLOWN"]["hatched"] == 1
     assert report["cohorts_by_stage"]["graduated"]["cohorts"] == 1
     assert breeding.list_cohorts(store, stage="graduated")
@@ -247,7 +247,7 @@ def test_cohort_lost_and_group_retire() -> None:
     seed_group(store)
     breeding.set_group_status(store, ACTOR, "PAIR-1", "paired")
     spawn = breeding.record_spawning(
-        store, ACTOR, "PAIR-1", spawned_on="2026-06-10", egg_count=50
+        store, ACTOR, "PAIR-1", spawned_on="2023-06-10", egg_count=50
     )
     cohort = breeding.hatch_spawning(
         store,
@@ -255,7 +255,7 @@ def test_cohort_lost_and_group_retire() -> None:
         int(spawn["id"]),
         larval_tank_code="LARVAL-1",
         initial_count=40,
-        hatched_on="2026-06-17",
+        hatched_on="2023-06-17",
     )
     lost = breeding.adjust_cohort_count(
         store,
@@ -263,7 +263,7 @@ def test_cohort_lost_and_group_retire() -> None:
         int(cohort["id"]),
         kind="mortality",
         quantity=40,
-        on="2026-06-20",
+        on="2023-06-20",
         reason="system crash",
     )
     assert lost["stage"] == "lost"
@@ -397,7 +397,7 @@ def test_breeding_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "spawn",
             "PAIR-1",
             "--spawned-on",
-            "2026-06-10",
+            "2023-06-10",
             "--egg-count",
             "400",
             "--incubation-days",
@@ -416,7 +416,7 @@ def test_breeding_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--initial-count",
             "300",
             "--hatched-on",
-            "2026-06-18",
+            "2023-06-18",
         )
         == 0
     )
@@ -436,9 +436,9 @@ def test_breeding_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
         )
         == 0
     )
-    assert run("cohort", "advance", "1", "--stage", "fry", "--on", "2026-07-05") == 0
+    assert run("cohort", "advance", "1", "--stage", "fry", "--on", "2023-07-05") == 0
     assert (
-        run("cohort", "advance", "1", "--stage", "juvenile", "--on", "2026-08-01") == 0
+        run("cohort", "advance", "1", "--stage", "juvenile", "--on", "2023-08-01") == 0
     )
     assert (
         run(
@@ -450,7 +450,7 @@ def test_breeding_cli(tmp_path, capsys) -> None:  # type: ignore[no-untyped-def]
             "--to",
             "REEF-1",
             "--on",
-            "2026-08-02",
+            "2023-08-02",
         )
         == 0
     )

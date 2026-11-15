@@ -11,8 +11,8 @@ from reefly import exhibits, keepers, ops, venue
 from reefly.cli import main
 from reefly.errors import ConflictError, NotFoundError, ValidationError
 
-DAY = "2026-08-10"
-EVENT = "2026-10-20"  # 71 days after DAY
+DAY = "2023-08-10"
+EVENT = "2023-10-20"  # 71 days after DAY
 
 
 def seeded():
@@ -129,14 +129,14 @@ def test_pricing_discounts_and_deposit():
         client_name="Ocean Trust",
         client_kind="charity",
         charity_number="CH-123",
-        event_on="2026-10-21",
+        event_on="2023-10-21",
     )
     assert charity["discount_cents"] == 9000
     assert charity["total_cents"] == 27000
-    member = booking(store, "HIRE-3", client_kind="member", event_on="2026-10-22")
+    member = booking(store, "HIRE-3", client_kind="member", event_on="2023-10-22")
     assert member["discount_cents"] == 3600
     with pytest.raises(ValidationError) as exc:
-        booking(store, "HIRE-4", client_kind="charity", event_on="2026-10-23")
+        booking(store, "HIRE-4", client_kind="charity", event_on="2023-10-23")
     assert exc.value.code == "charity_number_required"
     # Short hire bills the two-hour minimum, rounded to the half hour.
     short = booking(
@@ -174,7 +174,7 @@ def test_capacity_layout_and_after_hours_rules():
     with pytest.raises(ValidationError):
         booking(store, "HIRE-3", start_time="22:00", end_time="21:00")
     with pytest.raises(ValidationError):
-        booking(store, "HIRE-3", event_on="2026-08-01")
+        booking(store, "HIRE-3", event_on="2023-08-01")
 
 
 def test_overlap_includes_buffers_and_expired_holds_free_the_space():
@@ -189,8 +189,8 @@ def test_overlap_includes_buffers_and_expired_holds_free_the_space():
     early = booking(store, "HIRE-3", start_time="15:00", end_time="16:00", guests=50)
     assert early["status"] == "enquiry"
     venue.hold_booking(store, ACTOR, "HIRE-3", on=DAY)
-    # The first hold expires 2026-08-24; after that HIRE-2 can hold.
-    venue.hold_booking(store, ACTOR, "HIRE-2", on="2026-08-25")
+    # The first hold expires 2023-08-24; after that HIRE-2 can hold.
+    venue.hold_booking(store, ACTOR, "HIRE-2", on="2023-08-25")
     assert venue.get_booking(store, "HIRE-2")["status"] == "provisional"
 
 
@@ -280,7 +280,7 @@ def test_confirm_gates_deposit_manager_and_exhibit():
     exhibits.set_exhibit_status(store, ACTOR, "REEF", "open")
     row = venue.confirm_booking(store, ACTOR, "HIRE-1", on=DAY)
     assert row["status"] == "confirmed"
-    assert row["balance_due_on"] == "2026-10-06"
+    assert row["balance_due_on"] == "2023-10-06"
 
 
 def test_payments_overpayment_and_completion():
@@ -298,7 +298,7 @@ def test_payments_overpayment_and_completion():
         venue.complete_booking(store, ACTOR, "HIRE-1", actual_guests=90, on=EVENT)
     assert exc.value.code == "balance_unpaid"
     venue.record_payment(
-        store, ACTOR, "HIRE-1", kind="balance", amount_cents=27000, on="2026-10-01"
+        store, ACTOR, "HIRE-1", kind="balance", amount_cents=27000, on="2023-10-01"
     )
     with pytest.raises(ConflictError):
         venue.complete_booking(store, ACTOR, "HIRE-1", actual_guests=201, on=EVENT)
@@ -320,12 +320,12 @@ def test_cancellation_tiers_and_no_show():
     assert row["refund_cents"] == 36000
     # 45 days out: half the deposit is kept.
     confirmed(store, "HIRE-2")
-    row = venue.cancel_booking(store, ACTOR, "HIRE-2", on="2026-09-05")
+    row = venue.cancel_booking(store, ACTOR, "HIRE-2", on="2023-09-05")
     assert row["cancellation_charge_cents"] == 4500
     assert row["refund_cents"] == 4500
     # 20 days out: the whole deposit is kept.
     confirmed(store, "HIRE-3")
-    row = venue.cancel_booking(store, ACTOR, "HIRE-3", on="2026-09-30")
+    row = venue.cancel_booking(store, ACTOR, "HIRE-3", on="2023-09-30")
     assert row["cancellation_charge_cents"] == 9000
     assert row["refund_cents"] == 0
     # 5 days out: deposit plus half the balance.
@@ -333,14 +333,14 @@ def test_cancellation_tiers_and_no_show():
     venue.record_payment(
         store, ACTOR, "HIRE-4", kind="balance", amount_cents=27000, on=DAY
     )
-    row = venue.cancel_booking(store, ACTOR, "HIRE-4", on="2026-10-15")
+    row = venue.cancel_booking(store, ACTOR, "HIRE-4", on="2023-10-15")
     assert row["cancellation_charge_cents"] == 9000 + 13500
     assert row["refund_cents"] == 13500
     # No-show charges the full total, no refund.
     confirmed(store, "HIRE-5")
     with pytest.raises(ValidationError):
         venue.mark_no_show(store, ACTOR, "HIRE-5", on=EVENT)
-    row = venue.mark_no_show(store, ACTOR, "HIRE-5", on="2026-10-21")
+    row = venue.mark_no_show(store, ACTOR, "HIRE-5", on="2023-10-21")
     assert row["status"] == "no-show"
     assert row["cancellation_charge_cents"] == 36000
     assert row["refund_cents"] == 0
@@ -356,20 +356,20 @@ def test_expire_holds_refunds_and_due_list():
     venue.record_payment(
         store, ACTOR, "HIRE-1", kind="deposit", amount_cents=9000, on=DAY
     )
-    due = venue.due_hire(store, as_of="2026-08-22")
+    due = venue.due_hire(store, as_of="2023-08-22")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("HIRE-1", "hold-expiring") in kinds
     assert ("HIRE-1", "duty-manager-missing") in kinds
-    expired = venue.expire_holds(store, ACTOR, as_of="2026-08-25")
+    expired = venue.expire_holds(store, ACTOR, as_of="2023-08-25")
     assert [row["code"] for row in expired] == ["HIRE-1"]
     assert expired[0]["refund_cents"] == 9000
     assert expired[0]["status"] == "cancelled"
     # A confirmed booking with an overdue balance shows in due.
     confirmed(store, "HIRE-2")
-    due = venue.due_hire(store, as_of="2026-10-10")
+    due = venue.due_hire(store, as_of="2023-10-10")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("HIRE-2", "balance-overdue") in kinds
-    due = venue.due_hire(store, as_of="2026-10-21")
+    due = venue.due_hire(store, as_of="2023-10-21")
     kinds = {(row["code"], row["kind"]) for row in due}
     assert ("HIRE-2", "event-passed-open") in kinds
 
@@ -386,10 +386,10 @@ def test_report_rollup():
         "HIRE-2",
         client_kind="charity",
         charity_number="CH-9",
-        event_on="2026-10-21",
+        event_on="2023-10-21",
     )
     venue.cancel_booking(store, ACTOR, "HIRE-2", on=DAY)
-    report = venue.hire_report(store, as_of="2026-10-31", days=90)
+    report = venue.hire_report(store, as_of="2023-10-31", days=90)
     assert report["bookings"] == 2
     assert report["completed"] == 1
     assert report["cancelled"] == 1
@@ -516,5 +516,5 @@ def test_cli_hire_flow(tmp_path, capsys):
     assert [row["code"] for row in listed] == ["HIRE-1"]
     assert main(base + ["hire", "due", "--as-of", DAY]) == 0
     capsys.readouterr()
-    assert main(base + ["hire", "report", "--as-of", "2026-10-31"]) == 0
+    assert main(base + ["hire", "report", "--as-of", "2023-10-31"]) == 0
     capsys.readouterr()

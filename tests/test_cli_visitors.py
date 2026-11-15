@@ -82,7 +82,7 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "--household-size",
             "3",
             "--joined-on",
-            "2026-01-01",
+            "2023-01-01",
         )
         == 0
     )
@@ -97,7 +97,7 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "--party-size",
             "4",
             "--on",
-            "2026-06-01",
+            "2023-06-01",
             "--exhibit",
             "REEF",
         )
@@ -113,7 +113,7 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "--quantity",
             "2",
             "--sold-on",
-            "2026-06-01",
+            "2023-06-01",
             "--member",
             "MEM-1",
         )
@@ -122,7 +122,7 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
     assert run(db, "ticket", "list", "--member", "MEM-1") == 0
     assert run(db, "ticket", "show", "1") == 0
     assert (
-        run(db, "ticket", "admit", "1", "--party-size", "2", "--on", "2026-06-02") == 0
+        run(db, "ticket", "admit", "1", "--party-size", "2", "--on", "2023-06-02") == 0
     )
     assert (
         run(
@@ -132,9 +132,9 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "--type",
             "ADULT",
             "--sold-on",
-            "2026-06-01",
+            "2023-06-01",
             "--valid-from",
-            "2026-07-01",
+            "2023-07-01",
         )
         == 0
     )
@@ -145,7 +145,7 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "refund",
             "2",
             "--on",
-            "2026-06-02",
+            "2023-06-02",
             "--reason",
             "changed plans",
         )
@@ -160,7 +160,7 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "--organisation",
             "School",
             "--visit-on",
-            "2026-07-15",
+            "2023-07-15",
             "--adults",
             "4",
             "--children",
@@ -184,17 +184,17 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "SCHOOL-1",
             "checked-in",
             "--on",
-            "2026-07-15",
+            "2023-07-15",
             "--actual-party-size",
             "28",
         )
         == 0
     )
     assert (
-        run(db, "group", "status", "SCHOOL-1", "completed", "--on", "2026-07-15") == 0
+        run(db, "group", "status", "SCHOOL-1", "completed", "--on", "2023-07-15") == 0
     )
-    assert run(db, "visitor", "summary", "--on", "2026-06-01") == 0
-    assert run(db, "visitor", "admissions", "--on", "2026-06-01") == 0
+    assert run(db, "visitor", "summary", "--on", "2023-06-01") == 0
+    assert run(db, "visitor", "admissions", "--on", "2023-06-01") == 0
     assert (
         run(
             db,
@@ -203,18 +203,18 @@ def test_visitor_cli_flow(tmp_path, capsys) -> None:  # type: ignore[no-untyped-
             "--party-size",
             "2",
             "--on",
-            "2026-06-01",
+            "2023-06-01",
             "--reason",
             "press",
         )
         == 0
     )
     assert (
-        run(db, "visitor", "revenue", "--from", "2026-01-01", "--to", "2026-12-31") == 0
+        run(db, "visitor", "revenue", "--from", "2023-01-01", "--to", "2023-12-31") == 0
     )
     assert run(db, "visitor", "payments", "--kind", "ticket") == 0
-    assert run(db, "member", "renew", "MEM-1", "--renewed-on", "2026-06-01") == 0
-    assert run(db, "member", "lapse-expired", "--on", "2026-06-01") == 0
+    assert run(db, "member", "renew", "MEM-1", "--renewed-on", "2023-06-01") == 0
+    assert run(db, "member", "lapse-expired", "--on", "2023-06-01") == 0
     assert (
         run(db, "member", "status", "MEM-1", "suspended", "--reason", "chargeback") == 0
     )
@@ -238,7 +238,7 @@ def test_visitor_cli_json_and_errors(tmp_path, capsys) -> None:  # type: ignore[
                 "visitor",
                 "summary",
                 "--on",
-                "2026-06-01",
+                "2023-06-01",
             ]
         )
         == 0

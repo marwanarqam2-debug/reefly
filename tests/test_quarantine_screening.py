@@ -24,7 +24,7 @@ def seeded(*, conservation: str = "least-concern") -> Store:
         species_code="CLOWN",
         tank_code="QT-1",
         quantity=2,
-        acquired_on="2026-01-01",
+        acquired_on="2023-01-01",
         quarantine_days=21,
     )
     return store
@@ -34,7 +34,7 @@ def screen(
     store: Store,
     kind: str,
     result: str = "negative",
-    on: str = "2026-01-20",
+    on: str = "2023-01-20",
     by: str = "ANA",
 ) -> dict:
     return quarantine.record_screening(
@@ -48,7 +48,7 @@ def screen(
     )
 
 
-def complete_panel(store: Store, on: str = "2026-01-20") -> None:
+def complete_panel(store: Store, on: str = "2023-01-20") -> None:
     case = quarantine.open_case_for(store, "CLOWNS-Q")
     assert case is not None
     for kind in quarantine.required_panel(store, case):
@@ -70,37 +70,37 @@ def test_migration_58_screening_table_and_extension_columns() -> None:
 def test_clearance_requires_complete_negative_panel() -> None:
     store = seeded()
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "screening_incomplete"
     screen(store, "visual-exam")
     screen(store, "fecal-exam")
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "screening_incomplete"
     assert "skin-scrape" in str(exc.value)
     row = screen(store, "skin-scrape")
     assert row["panel_negative"] == 3
     assert row["panel_total"] == 3
     assert row["ready_to_clear"] is True  # as of today, panel complete
-    case = quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+    case = quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert case["status"] == "cleared"
     assert case["ready_to_clear"] is False
 
 
 def test_screening_after_clearance_date_does_not_count() -> None:
     store = seeded()
-    complete_panel(store, on="2026-01-25")
+    complete_panel(store, on="2023-01-25")
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "screening_incomplete"
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-25")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-25")
 
 
 def test_positive_screening_extends_and_widens_panel() -> None:
     store = seeded()
-    row = screen(store, "skin-scrape", result="positive", on="2026-01-10")
+    row = screen(store, "skin-scrape", result="positive", on="2023-01-10")
     assert row["extension_days"] == quarantine.POSITIVE_EXTENSION_DAYS
-    assert row["earliest_clearance_on"] == "2026-02-05"
+    assert row["earliest_clearance_on"] == "2023-02-05"
     assert set(row["required_panel"]) == {
         "visual-exam",
         "fecal-exam",
@@ -110,11 +110,11 @@ def test_positive_screening_extends_and_widens_panel() -> None:
         "gill-biopsy",
     }
     # Even with the widened panel negative, the extension holds.
-    complete_panel(store, on="2026-01-20")
+    complete_panel(store, on="2023-01-20")
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "observation_incomplete"
-    case = quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-02-05")
+    case = quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-02-05")
     assert case["status"] == "cleared"
     assert ops.domain_violations(store) == []
 
@@ -122,15 +122,15 @@ def test_positive_screening_extends_and_widens_panel() -> None:
 def test_positive_latest_result_blocks_until_negative_retest() -> None:
     store = seeded()
     complete_panel(store)
-    screen(store, "fecal-exam", result="positive", on="2026-01-21")
-    # Panel widened and observation extended to 2026-02-05.
+    screen(store, "fecal-exam", result="positive", on="2023-01-21")
+    # Panel widened and observation extended to 2023-02-05.
     for kind in ("bacterial-culture", "viral-pcr", "gill-biopsy"):
-        screen(store, kind, on="2026-01-22")
+        screen(store, kind, on="2023-01-22")
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-02-05")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-02-05")
     assert exc.value.code == "screening_positive"
-    screen(store, "fecal-exam", on="2026-02-04")
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-02-05")
+    screen(store, "fecal-exam", on="2023-02-04")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-02-05")
 
 
 def test_inconclusive_blocks_until_conclusive_retest() -> None:
@@ -139,10 +139,10 @@ def test_inconclusive_blocks_until_conclusive_retest() -> None:
     screen(store, "fecal-exam")
     screen(store, "skin-scrape")
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "screening_inconclusive"
-    screen(store, "visual-exam", on="2026-01-21")
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+    screen(store, "visual-exam", on="2023-01-21")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
 
 
 def test_threatened_species_needs_wider_panel() -> None:
@@ -159,7 +159,7 @@ def test_threatened_species_needs_wider_panel() -> None:
     for kind in quarantine.BASE_PANEL:
         screen(store, kind)
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "screening_incomplete"
     assert "bacterial-culture" in str(exc.value)
 
@@ -169,15 +169,15 @@ def test_screening_validation() -> None:
     with pytest.raises(ValidationError):
         screen(store, "x-ray")
     with pytest.raises(ValidationError) as exc:
-        screen(store, "visual-exam", on="2025-12-31")
+        screen(store, "visual-exam", on="2022-12-31")
     assert exc.value.code == "screening_before_intake"
     with pytest.raises(Exception) as exc:
         screen(store, "visual-exam", by="NOBODY")
     assert getattr(exc.value, "code", "") in ("keeper_not_found", "not_found")
     complete_panel(store)
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     with pytest.raises(ConflictError) as exc:
-        screen(store, "visual-exam", on="2026-01-23")
+        screen(store, "visual-exam", on="2023-01-23")
     assert exc.value.code == "no_open_case"
 
 
@@ -202,13 +202,13 @@ def test_manual_extension_needs_senior_role_and_reason() -> None:
         reason="slow to feed, recheck appetite",
     )
     assert case["extension_days"] == 7
-    assert case["earliest_clearance_on"] == "2026-01-29"
+    assert case["earliest_clearance_on"] == "2023-01-29"
     assert case["extended_by"] == "ANA"
     complete_panel(store)
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "observation_incomplete"
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-29")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-29")
     assert ops.domain_violations(store) == []
 
 
@@ -232,41 +232,41 @@ def test_active_treatment_and_withdrawal_block_clearance_and_release() -> None:
         dose_basis="flat",
         dose_rate=2,
         total_doses=1,
-        starts_on="2026-01-15",
+        starts_on="2023-01-15",
     )
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-22")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-22")
     assert exc.value.code == "treatment_active"
-    health.administer(store, ACTOR, int(course["id"]), given_on="2026-01-22")
-    # Withdrawal runs until 2026-02-01.
+    health.administer(store, ACTOR, int(course["id"]), given_on="2023-01-22")
+    # Withdrawal runs until 2023-02-01.
     with pytest.raises(ConflictError) as exc:
-        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-01-25")
+        quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-01-25")
     assert exc.value.code == "withdrawal_active"
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-02-02")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-02-02")
     row = quarantine.release_case(
-        store, ACTOR, "CLOWNS-Q", "REEF-1", released_on="2026-02-02"
+        store, ACTOR, "CLOWNS-Q", "REEF-1", released_on="2023-02-02"
     )
     assert row["status"] == "resident"
 
 
 def test_due_cases_and_report() -> None:
     store = seeded()
-    assert quarantine.due_cases(store, as_of="2026-01-21") == []
-    due = quarantine.due_cases(store, as_of="2026-01-22")
+    assert quarantine.due_cases(store, as_of="2023-01-21") == []
+    due = quarantine.due_cases(store, as_of="2023-01-22")
     assert len(due) == 1
     assert due[0]["ready_to_clear"] is False
     assert any("screening" in b for b in due[0]["blockers"])
-    screen(store, "skin-scrape", result="positive", on="2026-01-22")
-    complete_panel(store, on="2026-01-23")
-    report = quarantine.quarantine_report(store, as_of="2026-02-05")
+    screen(store, "skin-scrape", result="positive", on="2023-01-22")
+    complete_panel(store, on="2023-01-23")
+    report = quarantine.quarantine_report(store, as_of="2023-02-05")
     assert report["by_status"]["observing"] == 1
     assert report["ready_to_clear"] == 1
     assert report["extended_cases"] == 1
     assert report["extension_days_total"] == 14
     assert report["positive_rate_percent_by_kind"]["skin-scrape"] == 50.0
     assert report["screenings"] == 7
-    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2026-02-05")
-    report = quarantine.quarantine_report(store, as_of="2026-02-05")
+    quarantine.clear_case(store, ACTOR, "CLOWNS-Q", cleared_on="2023-02-05")
+    report = quarantine.quarantine_report(store, as_of="2023-02-05")
     assert report["awaiting_release"] == 1
     assert report["median_days_to_clear"] == 35.0
     listed = quarantine.list_screenings(store, "CLOWNS-Q")

@@ -32,7 +32,7 @@ def seed_pool(store: Store, **stock_kwargs: object) -> None:
 def schedule(store: Store, **overrides: object) -> dict:
     kwargs: dict = {
         "pool_code": "TOUCH-1",
-        "session_on": "2026-01-05",
+        "session_on": "2023-01-05",
         "start_at": "10:00",
         "duration_minutes": 30,
         "visitor_count": 12,
@@ -110,13 +110,13 @@ def test_handling_cap_and_rest_days() -> None:
         schedule(store, start_at="12:00")
     assert exc.value.code == "handling_cap"
     # Five handled days in a week is the most two rest days allow.
-    for day in ("2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"):
+    for day in ("2023-01-06", "2023-01-07", "2023-01-08", "2023-01-09"):
         schedule(store, session_on=day)
     with pytest.raises(ConflictError) as exc:
-        schedule(store, session_on="2026-01-10")
+        schedule(store, session_on="2023-01-10")
     assert exc.value.code == "rest_days"
     # A week later the window has moved on.
-    schedule(store, session_on="2026-01-12")
+    schedule(store, session_on="2023-01-12")
 
 
 def test_opening_evidence_gates() -> None:
@@ -198,17 +198,17 @@ def test_incident_follow_up_rules() -> None:
             ACTOR,
             int(incident["id"]),
             resolved_by="Ana",
-            resolved_on="2026-01-06",
+            resolved_on="2023-01-06",
         )
     assert exc.value.code == "same_person"
-    due = touchpools.touchpool_due(store, as_of="2026-01-10")
+    due = touchpools.touchpool_due(store, as_of="2023-01-10")
     assert len(due["overdue_follow_ups"]) == 1
     resolved = touchpools.resolve_incident(
         store,
         ACTOR,
         int(incident["id"]),
         resolved_by="ben",
-        resolved_on="2026-01-10",
+        resolved_on="2023-01-10",
         resolution="clinic confirmed healing",
     )
     assert resolved["status"] == "resolved"
@@ -238,7 +238,7 @@ def test_pool_status_and_unstock_guards() -> None:
     pool = touchpools.set_pool_status(store, ACTOR, "TOUCH-1", status="maintenance")
     assert pool["status"] == "maintenance"
     with pytest.raises(ConflictError) as exc:
-        schedule(store, session_on="2026-01-06")
+        schedule(store, session_on="2023-01-06")
     assert exc.value.code == "pool_not_open"
 
 
@@ -264,10 +264,10 @@ def test_due_report_and_invariants() -> None:
         first_aid_by="ana",
     )
     touchpools.close_session(store, ACTOR, int(session["id"]), ended_at="10:30")
-    schedule(store, session_on="2026-01-05", start_at="12:00")
-    due = touchpools.touchpool_due(store, as_of="2026-01-05", at="13:00")
+    schedule(store, session_on="2023-01-05", start_at="12:00")
+    due = touchpools.touchpool_due(store, as_of="2023-01-05", at="13:00")
     assert len(due["unopened_sessions"]) == 1
-    report = touchpools.touchpool_report(store, as_of="2026-01-05")
+    report = touchpools.touchpool_report(store, as_of="2023-01-05")
     assert report["sessions_run"] == 1
     assert report["visitors_handled"] == 12
     assert report["incidents_by_kind"]["slip"] == 1

@@ -278,7 +278,7 @@ def test_counter_rules_and_lamp_replacement() -> None:
     # Lamps are never swapped on a running unit, and mercury lamps
     # never leave without a disposal reference.
     with pytest.raises(ConflictError) as exc:
-        uv.replace_lamp(store, ACTOR, "UV-1", disposal_ref="HW-2026-118")
+        uv.replace_lamp(store, ACTOR, "UV-1", disposal_ref="HW-2023-118")
     assert exc.value.code == "service_while_running"
     uv.set_status(store, ACTOR, "UV-1", status="standby")
     with pytest.raises(ValidationError):
@@ -287,7 +287,7 @@ def test_counter_rules_and_lamp_replacement() -> None:
         store,
         ACTOR,
         "UV-1",
-        disposal_ref="HW-2026-118",
+        disposal_ref="HW-2023-118",
         replaced_on=day(-1),
     )
     assert event["lamp_hours_before"] == 8000
